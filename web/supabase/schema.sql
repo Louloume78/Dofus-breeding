@@ -6,6 +6,9 @@ create table if not exists public.breeding_state (
   updated_at timestamptz not null default now()
 );
 
+-- Droits de base nécessaires pour le rôle anon (clé sb_publishable_...)
+grant select, insert, update on public.breeding_state to anon;
+
 -- Option A (accès simple sans mot de passe, entre Louis et Vincent)
 alter table public.breeding_state enable row level security;
 

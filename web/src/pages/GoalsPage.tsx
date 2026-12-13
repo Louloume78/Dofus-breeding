@@ -1,14 +1,18 @@
 import { useMemo, useState } from 'react';
 import { Plus, Target, Trash2 } from 'lucide-react';
 import type { Goal, MountDefinition, MountInstance, Species } from '../core/types';
+import type { ViewMode } from '../core/uiPrefs';
 import { buildRecipeTree, type RecipeNode } from '../core/optimizer';
 import { GenBadge } from '../components/MountBadge';
+import { MountAvatar } from '../components/MountAvatar';
+import { CatalogPickerModal } from '../components/MountPickerModal';
 
 interface Props {
   species: Species;
   catalog: MountDefinition[];
   mounts: MountInstance[];
   goals: Goal[];
+  viewMode: ViewMode;
   onAddGoal: (
     species: Species,
     targetDefId: string,
@@ -18,29 +22,53 @@ interface Props {
   onDeleteGoal: (id: string) => void;
 }
 
-function RecipeTreeView({ node, depth = 0 }: { node: RecipeNode; depth?: number }) {
+function RecipeTreeView({
+  species,
+  node,
+  depth = 0,
+}: {
+  species: Species;
+  node: RecipeNode;
+  depth?: number;
+}) {
   const owned = node.ownedFertile + node.ownedFeconde;
   const ok = node.missing === 0;
   return (
-    <div className={depth > 0 ? 'ml-4 border-l border-slate-700/70 pl-3 mt-1.5' : ''}>
+    <div
+      className={depth > 0 ? 'mt-1.5 ml-3.5 border-l pl-3' : ''}
+      style={depth > 0 ? { borderColor: 'var(--border-strong)' } : undefined}
+    >
       <div className="flex flex-wrap items-center gap-2 text-xs">
+        <MountAvatar species={species} name={node.def.name} size="xs" />
         <GenBadge gen={node.def.gen} />
-        <span className={ok ? 'text-emerald-300 font-medium' : 'text-slate-100 font-medium'}>
-          {node.def.name}
-        </span>
+        <span className="font-medium">{node.def.name}</span>
         <span
-          className={`rounded px-1.5 py-0.5 font-mono text-[11px] ${
-            ok ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'
-          }`}
+          className="ml-auto rounded-md px-1.5 py-0.5 font-mono text-[11px] font-semibold"
+          style={
+            ok
+              ? {
+                  backgroundColor: 'var(--state-feconde-bg)',
+                  color: 'var(--state-feconde-fg)',
+                }
+              : {
+                  backgroundColor: 'var(--state-sterile-bg)',
+                  color: 'var(--state-sterile-fg)',
+                }
+          }
         >
           {owned}/{node.needed}
-          {node.missing > 0 ? ` (manque ${node.missing})` : ' ✓'}
+          {node.missing > 0 ? ` (-${node.missing})` : ' ✓'}
         </span>
       </div>
       {node.parents.length > 0 && (
         <div className="mt-1">
           {node.parents.map((p) => (
-            <RecipeTreeView key={`${node.def.id}-${p.def.id}-${depth}`} node={p} depth={depth + 1} />
+            <RecipeTreeView
+              key={`${node.def.id}-${p.def.id}-${depth}`}
+              species={species}
+              node={p}
+              depth={depth + 1}
+            />
           ))}
         </div>
       )}
@@ -56,76 +84,100 @@ export function GoalsPage({
   onAddGoal,
   onDeleteGoal,
 }: Props) {
+  const byDefId = useMemo(() => new Map(catalog.map((d) => [d.id, d])), [catalog]);
   const [targetDefId, setTargetDefId] = useState(
     catalog.find((d) => d.gen === 4)?.id ?? catalog[0]?.id ?? ''
   );
   const [targetCount, setTargetCount] = useState(2);
   const [priority, setPriority] = useState<'high' | 'normal'>('high');
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  const effectiveTargetDefId = byDefId.has(targetDefId)
+    ? targetDefId
+    : (catalog.find((d) => d.gen === 4)?.id ?? catalog[0]?.id ?? '');
 
   const speciesGoals = useMemo(
     () => goals.filter((g) => g.species === species),
     [goals, species]
   );
 
+  const selectedDef = byDefId.get(effectiveTargetDefId) ?? catalog[0];
+
   function handleAdd(e: React.FormEvent) {
     e.preventDefault();
-    if (!targetDefId) return;
-    onAddGoal(species, targetDefId, targetCount, priority);
+    if (!selectedDef) return;
+    onAddGoal(species, selectedDef.id, targetCount, priority);
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-white">Objectifs d'élevage</h1>
-        <p className="text-sm text-slate-400">
-          Définis tes montures cibles pour visualiser l'avancement et les maillons manquants dans l'arbre des recettes.
+        <h1 className="text-2xl font-bold tracking-tight">Objectifs d'élevage</h1>
+        <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+          Définis tes montures cibles pour suivre l'avancement et les maillons manquants de chaque recette.
         </p>
       </div>
 
-      {/* Add goal */}
-      <form
-        onSubmit={handleAdd}
-        className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4"
-      >
-        <div className="min-w-[220px] flex-1">
-          <label className="mb-1 block text-xs text-slate-400">Monture cible</label>
-          <select
-            value={targetDefId}
-            onChange={(e) => setTargetDefId(e.target.value)}
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+      {/* Visual Add Goal bar (no <select>) */}
+      <form onSubmit={handleAdd} className="app-card flex flex-wrap items-center gap-3 rounded-2xl p-4">
+        <button
+          type="button"
+          onClick={() => setPickerOpen(true)}
+          className="app-soft flex min-w-[220px] flex-1 cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left transition hover:opacity-90"
+        >
+          {selectedDef && <MountAvatar species={species} name={selectedDef.name} size="sm" />}
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-xs font-bold">{selectedDef?.name ?? 'Choisir une cible'}</div>
+            <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
+              Cliquer pour choisir dans le catalogue
+            </div>
+          </div>
+          {selectedDef && <GenBadge gen={selectedDef.gen} />}
+        </button>
+
+        {/* Qty stepper */}
+        <div className="app-soft flex items-center gap-1 rounded-xl p-1">
+          <button
+            type="button"
+            onClick={() => setTargetCount((c) => Math.max(1, c - 1))}
+            className="app-chip h-7 w-7 cursor-pointer rounded-lg text-xs font-bold"
           >
-            {catalog.map((d) => (
-              <option key={d.id} value={d.id}>
-                G{d.gen} · {d.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="w-28">
-          <label className="mb-1 block text-xs text-slate-400">Quantité</label>
-          <input
-            type="number"
-            min={1}
-            max={50}
-            value={targetCount}
-            onChange={(e) => setTargetCount(Math.max(1, Number(e.target.value)))}
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
-          />
-        </div>
-        <div className="w-36">
-          <label className="mb-1 block text-xs text-slate-400">Priorité</label>
-          <select
-            value={priority}
-            onChange={(e) => setPriority(e.target.value as 'high' | 'normal')}
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white"
+            −
+          </button>
+          <span className="w-8 text-center font-mono text-xs font-bold">{targetCount}</span>
+          <button
+            type="button"
+            onClick={() => setTargetCount((c) => Math.min(50, c + 1))}
+            className="app-chip h-7 w-7 cursor-pointer rounded-lg text-xs font-bold"
           >
-            <option value="high">Haute</option>
-            <option value="normal">Normale</option>
-          </select>
+            +
+          </button>
         </div>
+
+        {/* Priority chips */}
+        <div className="flex items-center gap-1.5">
+          {(
+            [
+              ['high', 'Haute'],
+              ['normal', 'Normale'],
+            ] as const
+          ).map(([k, lbl]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => setPriority(k)}
+              className={`app-chip cursor-pointer rounded-full px-3 py-1.5 text-xs ${
+                priority === k ? 'app-chip-active' : ''
+              }`}
+            >
+              {lbl}
+            </button>
+          ))}
+        </div>
+
         <button
           type="submit"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-amber-400"
+          className="app-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs"
         >
           <Plus className="h-4 w-4" />
           Ajouter l'objectif
@@ -134,9 +186,9 @@ export function GoalsPage({
 
       {/* Goals list */}
       {speciesGoals.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-700 bg-slate-900/40 p-10 text-center">
-          <Target className="mx-auto mb-2 h-8 w-8 text-slate-600" />
-          <p className="text-sm text-slate-400">
+        <div className="app-soft rounded-2xl border-dashed p-10 text-center">
+          <Target className="mx-auto mb-2 h-8 w-8 opacity-40" />
+          <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
             Aucun objectif défini. Ajoute une monture cible ci-dessus pour lancer la planification.
           </p>
         </div>
@@ -148,58 +200,80 @@ export function GoalsPage({
             const owned = tree.ownedFertile + tree.ownedFeconde;
             const pct = Math.min(100, Math.round((owned / goal.targetCount) * 100));
             return (
-              <div
-                key={goal.id}
-                className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3"
-              >
+              <div key={goal.id} className="app-card space-y-3 rounded-2xl p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <GenBadge gen={tree.def.gen} />
-                      <h3 className="font-semibold text-white">{tree.def.name}</h3>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                          goal.priority === 'high'
-                            ? 'bg-amber-500/20 text-amber-300'
-                            : 'bg-slate-700 text-slate-300'
-                        }`}
-                      >
-                        {goal.priority === 'high' ? 'Haute' : 'Normale'}
-                      </span>
+                  <div className="flex items-center gap-3">
+                    <MountAvatar species={species} name={tree.def.name} size="lg" />
+                    <div className="space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-bold">{tree.def.name}</h3>
+                        <GenBadge gen={tree.def.gen} />
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
+                          style={
+                            goal.priority === 'high'
+                              ? { backgroundColor: 'var(--sp-soft)', color: 'var(--sp-text)' }
+                              : { backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }
+                          }
+                        >
+                          {goal.priority === 'high' ? 'Haute' : 'Normale'}
+                        </span>
+                      </div>
+                      <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                        En stock non-stérile : <strong>{owned}</strong> / {goal.targetCount} ({tree.ownedFeconde} fécondes, {tree.ownedFertile} fertiles)
+                      </p>
                     </div>
-                    <p className="text-xs text-slate-400">
-                      En stock non-stérile : {owned} / {goal.targetCount} ({tree.ownedFeconde} fécondes, {tree.ownedFertile} fertiles)
-                    </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => onDeleteGoal(goal.id)}
-                    className="rounded p-1 text-slate-500 hover:bg-rose-500/15 hover:text-rose-300"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-sm font-bold" style={{ color: 'var(--sp-text)' }}>
+                      {pct}%
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteGoal(goal.id)}
+                      className="cursor-pointer rounded-md p-1 transition hover:bg-rose-500/15 hover:text-rose-400"
+                      style={{ color: 'var(--text-faint)' }}
+                      title="Supprimer l'objectif"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
 
-                <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+                <div
+                  className="h-2 overflow-hidden rounded-full"
+                  style={{ backgroundColor: 'var(--surface-2)' }}
+                >
                   <div
-                    className={`h-full rounded-full transition-all ${
-                      pct >= 100 ? 'bg-emerald-400' : 'bg-amber-400'
-                    }`}
-                    style={{ width: `${pct}%` }}
+                    className="h-full rounded-full transition-all"
+                    style={{ width: `${pct}%`, backgroundColor: 'var(--sp)' }}
                   />
                 </div>
 
-                <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3">
-                  <div className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                <div className="app-soft rounded-xl p-3">
+                  <div
+                    className="mb-2 text-[10px] font-semibold uppercase tracking-wide"
+                    style={{ color: 'var(--text-faint)' }}
+                  >
                     Arbre des dépendances
                   </div>
-                  <RecipeTreeView node={tree} />
+                  <RecipeTreeView species={species} node={tree} />
                 </div>
               </div>
             );
           })}
         </div>
       )}
+
+      <CatalogPickerModal
+        open={pickerOpen}
+        title="Choisir la monture cible"
+        species={species}
+        catalog={catalog}
+        selectedDefId={targetDefId}
+        onSelect={setTargetDefId}
+        onClose={() => setPickerOpen(false)}
+      />
     </div>
   );
 }

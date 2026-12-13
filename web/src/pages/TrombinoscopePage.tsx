@@ -1,16 +1,21 @@
 import { useMemo, useRef, useState } from 'react';
 import {
+  CheckSquare,
   Download,
   Plus,
-  RotateCcw,
   Search,
   Send,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import type { Enclos, FertilityState, MountDefinition, MountInstance, Sex, Species } from '../core/types';
+import type { ViewMode } from '../core/uiPrefs';
 import { decodeCode, nextState, normalizeText, stateLabel } from '../core/codes';
 import { GenBadge, SexBadge, StatePill } from '../components/MountBadge';
+import { MountAvatar } from '../components/MountAvatar';
+import { CatalogPickerModal } from '../components/MountPickerModal';
+import { Switch } from '../components/ui/Switch';
 
 interface Props {
   species: Species;
@@ -18,13 +23,15 @@ interface Props {
   mounts: MountInstance[];
   enclos: Enclos[];
   unlockedEnclos: number;
+  viewMode: ViewMode;
   onAddMountsBatch: (payloads: Array<Omit<MountInstance, 'id' | 'createdAt'>>) => void;
   onUpdateState: (id: string, next: FertilityState) => void;
+  onUpdateMount: (id: string, patch: Partial<Omit<MountInstance, 'id'>>) => void;
   onDeleteMount: (id: string) => void;
   onAssignToEnclos: (enclosId: number, mountIds: string[]) => void;
-  onImportSeed: () => void;
   onExportJson: () => string;
   onImportJson: (raw: string) => { ok: boolean; error?: string };
+  onHeavyEditChange?: (active: boolean) => void;
 }
 
 export function TrombinoscopePage({
@@ -33,13 +40,15 @@ export function TrombinoscopePage({
   mounts,
   enclos,
   unlockedEnclos,
+  viewMode,
   onAddMountsBatch,
   onUpdateState,
+  onUpdateMount,
   onDeleteMount,
   onAssignToEnclos,
-  onImportSeed,
   onExportJson,
   onImportJson,
+  onHeavyEditChange,
 }: Props) {
   const byDefId = useMemo(() => new Map(catalog.map((d) => [d.id, d])), [catalog]);
 
@@ -53,9 +62,12 @@ export function TrombinoscopePage({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [targetEnclosId, setTargetEnclosId] = useState<number>(1);
 
-  // Quick-add form (single + qty OR multi-line batch)
+  // Add modal (Visuel mode) + Quick-add form (Rapide mode)
+  const [addModalOpen, setAddModalOpen] = useState(false);
   const [addMode, setAddMode] = useState<'single' | 'paste'>('single');
   const [codeInput, setCodeInput] = useState('');
+  const [pickedDefId, setPickedDefId] = useState<string>(catalog[0]?.id ?? '');
+  const [pickedSex, setPickedSex] = useState<Sex>('M');
   const [qty, setQty] = useState(1);
   const [pasteInput, setPasteInput] = useState('');
   const [addState, setAddState] = useState<FertilityState>('fertile');
@@ -64,7 +76,23 @@ export function TrombinoscopePage({
   const [p2DefId, setP2DefId] = useState('');
   const [note, setNote] = useState('');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
+  const [pickerTarget, setPickerTarget] = useState<null | 'variety' | 'p1' | 'p2'>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Heavy edit mode (fast view)
+  const [heavyEdit, setHeavyEdit] = useState(false);
+  const [heavyDrafts, setHeavyDrafts] = useState<
+    Record<string, { sex: Sex; state: FertilityState; p1DefId: string; p2DefId: string }>
+  >({});
+  const [heavySummary, setHeavySummary] = useState<
+    Array<{
+      id: string;
+      variety: string;
+      oldCode: string;
+      newCode: string;
+      changes: string[];
+    }>
+  >([]);
 
   const decoded = useMemo(() => decodeCode(codeInput, catalog), [codeInput, catalog]);
 
@@ -97,7 +125,37 @@ export function TrombinoscopePage({
     [catalog]
   );
 
-  function handleAdd(e: React.FormEvent) {
+  function handleAddVisual(e: React.FormEvent) {
+    e.preventDefault();
+    const def = byDefId.get(pickedDefId) ?? catalog[0];
+    if (!def) return;
+    const code = `${def.genCode}${def.num}${pickedSex === 'M' ? '1' : '2'}`;
+    const count = Math.max(1, Math.min(50, qty || 1));
+    const payloads: Array<Omit<MountInstance, 'id' | 'createdAt'>> = Array.from(
+      { length: count },
+      () => ({
+        species,
+        defId: def.id,
+        code,
+        sex: pickedSex,
+        state: addState,
+        isWild,
+        p1DefId: !isWild && p1DefId ? p1DefId : undefined,
+        p2DefId: !isWild && p2DefId ? p2DefId : undefined,
+        note: note.trim() || undefined,
+      })
+    );
+    onAddMountsBatch(payloads);
+    setQty(1);
+    setNote('');
+    setAddModalOpen(false);
+    setFeedback({
+      type: 'ok',
+      msg: `${count}× ${code} (${def.name} · G${def.gen} · ${pickedSex === 'M' ? 'Mâle' : 'Femelle'}) ajoutée(s).`,
+    });
+  }
+
+  function handleAddFast(e: React.FormEvent) {
     e.preventDefault();
     if (addMode === 'single') {
       if (!decoded.valid || !decoded.def || !decoded.sex || !decoded.code) {
@@ -130,7 +188,6 @@ export function TrombinoscopePage({
       return;
     }
 
-    // Paste batch mode (comma/space/newline separated GNNS codes)
     const tokens = pasteInput
       .split(/[\s,;]+/)
       .map((t) => t.trim())
@@ -183,12 +240,13 @@ export function TrombinoscopePage({
     }
   }
 
-  function handleSendToEnclos() {
+  function handleSendToEnclos(enclosId?: number) {
+    const target = enclosId ?? targetEnclosId;
     if (selectedIds.length === 0) return;
-    onAssignToEnclos(targetEnclosId, selectedIds);
+    onAssignToEnclos(target, selectedIds);
     setFeedback({
       type: 'ok',
-      msg: `${selectedIds.length} monture(s) envoyée(s) vers Enclos ${targetEnclosId} (max 10 places).`,
+      msg: `${selectedIds.length} monture(s) envoyée(s) vers Enclos ${target} (max 10 places).`,
     });
     setSelectedIds([]);
   }
@@ -221,418 +279,1053 @@ export function TrombinoscopePage({
 
   const allVisibleSelected =
     filtered.length > 0 && filtered.every((m) => selectedIds.includes(m.id));
+  const pickedDef = byDefId.get(pickedDefId) ?? catalog[0];
+  const p1Def = p1DefId ? byDefId.get(p1DefId) : undefined;
+  const p2Def = p2DefId ? byDefId.get(p2DefId) : undefined;
+  const unlockedEnclosList = enclos.filter((e) => e.id <= unlockedEnclos);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 pb-20">
       {/* Header + Backup Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">Trombinoscope</h1>
-          <p className="text-sm text-slate-400">
-            Stock · saisie rapide / batch <code className="text-amber-300">GNNS</code> · envoi groupé vers les Enclos
+          <h1 className="text-2xl font-bold tracking-tight">Trombinoscope</h1>
+          <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+            Clique sur un état pour le faire tourner · coche plusieurs montures pour envoyer en enclos.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {species === 'dragodinde' && (
+          {viewMode === 'visual' && (
             <button
               type="button"
               onClick={() => {
-                onImportSeed();
-                setFeedback({
-                  type: 'ok',
-                  msg: 'Les 85 Dragodindes de Trombinoscope - Louis ont été chargées.',
-                });
+                if (!byDefId.has(pickedDefId) && catalog[0]) setPickedDefId(catalog[0].id);
+                setAddModalOpen(true);
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs font-medium text-amber-200 transition hover:bg-amber-500/20"
+              className="app-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs"
             >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Importer 85 DD (Excel)
+              <Plus className="h-4 w-4" />
+              Ajouter une monture
             </button>
           )}
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+            className="app-chip inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium"
           >
             <Download className="h-3.5 w-3.5" />
-            Export JSON
+            Export
           </button>
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+            className="app-chip inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium"
           >
             <Upload className="h-3.5 w-3.5" />
-            Import JSON
+            Import
           </button>
           <input ref={fileRef} type="file" accept=".json" className="hidden" onChange={handleFileImport} />
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-        {[
-          { label: 'Total', value: stats.total, cls: 'text-white' },
-          { label: 'Mâles', value: stats.males, cls: 'text-indigo-300' },
-          { label: 'Femelles', value: stats.females, cls: 'text-pink-300' },
-          { label: 'Fertiles', value: stats.fertile, cls: 'text-sky-300' },
-          { label: 'Fécondes', value: stats.feconde, cls: 'text-emerald-300' },
-          { label: 'Stériles', value: stats.sterile, cls: 'text-rose-300' },
-        ].map((k) => (
-          <div key={k.label} className="rounded-xl border border-slate-800 bg-slate-900/70 p-3">
-            <div className="text-xs text-slate-400">{k.label}</div>
-            <div className={`mt-1 text-2xl font-bold ${k.cls}`}>{k.value}</div>
-          </div>
-        ))}
-      </div>
-
-      {/* Quick Add Form (with batch support) */}
-      <form
-        onSubmit={handleAdd}
-        className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-3"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-3">
-            <h2 className="text-sm font-semibold text-slate-200">Ajouter des montures</h2>
-            <div className="inline-flex rounded-lg border border-slate-700 bg-slate-950 p-0.5 text-[11px]">
-              <button
-                type="button"
-                onClick={() => setAddMode('single')}
-                className={`rounded px-2 py-0.5 font-medium transition ${
-                  addMode === 'single' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Unité / Qté
-              </button>
-              <button
-                type="button"
-                onClick={() => setAddMode('paste')}
-                className={`rounded px-2 py-0.5 font-medium transition ${
-                  addMode === 'paste' ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Coller plusieurs
-              </button>
+      {/* KPI Strip + Segmented Distribution Bar */}
+      <div className="space-y-2.5">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+          {[
+            { label: 'Total', value: stats.total, color: 'var(--text)' },
+            { label: 'Mâles', value: stats.males, color: 'var(--sex-m-fg)' },
+            { label: 'Femelles', value: stats.females, color: 'var(--sex-f-fg)' },
+            { label: 'Fertiles', value: stats.fertile, color: 'var(--state-fertile-fg)' },
+            { label: 'Fécondes', value: stats.feconde, color: 'var(--state-feconde-fg)' },
+            { label: 'Stériles', value: stats.sterile, color: 'var(--state-sterile-fg)' },
+          ].map((k) => (
+            <div key={k.label} className="app-card rounded-xl px-3.5 py-2.5">
+              <div className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
+                {k.label}
+              </div>
+              <div className="mt-0.5 text-2xl font-bold tabular-nums" style={{ color: k.color }}>
+                {k.value}
+              </div>
             </div>
-          </div>
-          {addMode === 'single' && codeInput && decoded.valid && decoded.def && decoded.sex && (
-            <div className="flex items-center gap-2 text-xs">
-              <GenBadge gen={decoded.def.gen} />
-              <span className="font-medium text-emerald-300">{decoded.def.name}</span>
-              <SexBadge sex={decoded.sex} />
-            </div>
-          )}
+          ))}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-          {addMode === 'single' ? (
-            <>
-              <div className="md:col-span-2">
-                <label className="mb-1 block text-xs text-slate-400">Code GNNS</label>
-                <input
-                  type="text"
-                  maxLength={4}
-                  value={codeInput}
-                  onChange={(e) => setCodeInput(e.target.value)}
-                  placeholder="ex: 0011"
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
-                />
-              </div>
-              <div className="md:col-span-1">
-                <label className="mb-1 block text-xs text-slate-400">Qté</label>
-                <input
-                  type="number"
-                  min={1}
-                  max={50}
-                  value={qty}
-                  onChange={(e) => setQty(Math.max(1, Number(e.target.value)))}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 font-mono text-sm text-white focus:border-amber-500 focus:outline-none"
-                />
-              </div>
-            </>
-          ) : (
-            <div className="md:col-span-3">
-              <label className="mb-1 block text-xs text-slate-400">Codes séparés</label>
-              <input
-                type="text"
-                value={pasteInput}
-                onChange={(e) => setPasteInput(e.target.value)}
-                placeholder="ex: 0011 0012, 0021"
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
+        {stats.total > 0 && (
+          <div className="app-card flex items-center gap-3 rounded-xl px-3.5 py-2">
+            <span className="shrink-0 text-[11px] font-medium" style={{ color: 'var(--text-faint)' }}>
+              Répartition
+            </span>
+            <div
+              className="flex h-2.5 flex-1 overflow-hidden rounded-full"
+              style={{ backgroundColor: 'var(--surface-2)' }}
+            >
+              <div
+                style={{ width: `${(stats.fertile / stats.total) * 100}%`, backgroundColor: '#38bdf8' }}
+                title={`Fertiles : ${stats.fertile}`}
+              />
+              <div
+                style={{ width: `${(stats.feconde / stats.total) * 100}%`, backgroundColor: '#10b981' }}
+                title={`Fécondes : ${stats.feconde}`}
+              />
+              <div
+                style={{ width: `${(stats.sterile / stats.total) * 100}%`, backgroundColor: '#f43f5e' }}
+                title={`Stériles : ${stats.sterile}`}
               />
             </div>
-          )}
-
-          <div className="md:col-span-2">
-            <label className="mb-1 block text-xs text-slate-400">État</label>
-            <select
-              value={addState}
-              onChange={(e) => setAddState(e.target.value as FertilityState)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-2 text-sm text-white"
-            >
-              <option value="fertile">Fertile</option>
-              <option value="feconde">Féconde</option>
-              <option value="sterile">Stérile</option>
-            </select>
-          </div>
-
-          <div className="md:col-span-2 flex items-end pb-2">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-300">
-              <input
-                type="checkbox"
-                checked={isWild}
-                onChange={(e) => setIsWild(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-600 accent-amber-500"
-              />
-              Sauvage (recette)
-            </label>
-          </div>
-
-          {!isWild && (
-            <>
-              <div className="md:col-span-2">
-                <label className="mb-1 block text-xs text-slate-400">Parent 1</label>
-                <select
-                  value={p1DefId}
-                  onChange={(e) => setP1DefId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-white"
-                >
-                  <option value="">-- Recette --</option>
-                  {catalog.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      G{d.gen} · {d.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="md:col-span-2">
-                <label className="mb-1 block text-xs text-slate-400">Parent 2</label>
-                <select
-                  value={p2DefId}
-                  onChange={(e) => setP2DefId(e.target.value)}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-xs text-white"
-                >
-                  <option value="">-- Recette --</option>
-                  {catalog.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      G{d.gen} · {d.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </>
-          )}
-
-          <div className={isWild ? 'md:col-span-3' : 'md:col-span-1'}>
-            <label className="mb-1 block text-xs text-slate-400">Note</label>
-            <input
-              type="text"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="optionnel"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white placeholder-slate-500"
-            />
-          </div>
-
-          <div className="md:col-span-2 flex items-end">
-            <button
-              type="submit"
-              className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-sm font-semibold text-slate-950 transition hover:bg-amber-400"
-            >
-              <Plus className="h-4 w-4" />
-              Ajouter
-            </button>
-          </div>
-        </div>
-
-        {feedback && (
-          <div className={`text-xs ${feedback.type === 'ok' ? 'text-emerald-300' : 'text-rose-300'}`}>
-            {feedback.msg}
+            <span className="hidden text-[11px] tabular-nums sm:inline" style={{ color: 'var(--text-faint)' }}>
+              {Math.round((stats.feconde / stats.total) * 100)}% fécondes
+            </span>
           </div>
         )}
-      </form>
+      </div>
 
-      {/* Batch Enclos Action Bar */}
-      {selectedIds.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-950/25 px-4 py-3 text-xs">
-          <span className="font-medium text-amber-200">
-            {selectedIds.length} monture(s) sélectionnée(s)
-          </span>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={targetEnclosId}
-              onChange={(e) => setTargetEnclosId(Number(e.target.value))}
-              className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-white"
-            >
-              {enclos
-                .filter((e) => e.id <= unlockedEnclos)
-                .map((e) => (
-                  <option key={e.id} value={e.id}>
-                    {e.label} ({e.mountIds.length}/10)
-                  </option>
-                ))}
-            </select>
-            <button
-              type="button"
-              onClick={handleSendToEnclos}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1 font-semibold text-slate-950 hover:bg-amber-400"
-            >
-              <Send className="h-3.5 w-3.5" />
-              Envoyer en enclos
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedIds([])}
-              className="text-slate-400 hover:text-white"
-            >
-              Annuler
-            </button>
-          </div>
+      {/* Feedback banner */}
+      {feedback && (
+        <div
+          className="flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+          style={
+            feedback.type === 'ok'
+              ? {
+                  backgroundColor: 'var(--state-feconde-bg)',
+                  borderColor: 'var(--state-feconde-bd)',
+                  color: 'var(--state-feconde-fg)',
+                }
+              : {
+                  backgroundColor: 'var(--state-sterile-bg)',
+                  borderColor: 'var(--state-sterile-bd)',
+                  color: 'var(--state-sterile-fg)',
+                }
+          }
+        >
+          <span>{feedback.msg}</span>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="cursor-pointer opacity-70 hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
         </div>
       )}
 
-      {/* Filters */}
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Rechercher code, couleur, note..."
-            className="w-full rounded-lg border border-slate-800 bg-slate-900 pl-9 pr-3 py-2 text-sm text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none"
-          />
+      {/* Fast Mode inline GNNS / Paste form */}
+      {viewMode === 'fast' && (
+        <form onSubmit={handleAddFast} className="app-card space-y-3 rounded-xl p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <h2 className="text-sm font-semibold">Saisie rapide (GNNS)</h2>
+              <div
+                className="inline-flex rounded-lg border p-0.5 text-[11px]"
+                style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setAddMode('single')}
+                  className="cursor-pointer rounded px-2.5 py-0.5 font-medium transition"
+                  style={
+                    addMode === 'single'
+                      ? { backgroundColor: 'var(--sp)', color: 'var(--sp-ink)' }
+                      : { color: 'var(--text-muted)' }
+                  }
+                >
+                  Unité / Qté
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAddMode('paste')}
+                  className="cursor-pointer rounded px-2.5 py-0.5 font-medium transition"
+                  style={
+                    addMode === 'paste'
+                      ? { backgroundColor: 'var(--sp)', color: 'var(--sp-ink)' }
+                      : { color: 'var(--text-muted)' }
+                  }
+                >
+                  Coller plusieurs
+                </button>
+              </div>
+            </div>
+            {addMode === 'single' && codeInput && decoded.valid && decoded.def && decoded.sex && (
+              <div className="flex items-center gap-2 text-xs">
+                <MountAvatar species={species} name={decoded.def.name} size="xs" />
+                <GenBadge gen={decoded.def.gen} />
+                <span className="font-semibold" style={{ color: 'var(--sp-text)' }}>
+                  {decoded.def.name}
+                </span>
+                <SexBadge sex={decoded.sex} compact />
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+            {addMode === 'single' ? (
+              <>
+                <div className="md:col-span-2">
+                  <label className="mb-1 block text-xs" style={{ color: 'var(--text-faint)' }}>
+                    Code GNNS
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={4}
+                    value={codeInput}
+                    onChange={(e) => setCodeInput(e.target.value)}
+                    placeholder="ex: 0011"
+                    className="app-input w-full rounded-lg px-3 py-2 font-mono text-sm"
+                  />
+                </div>
+                <div className="md:col-span-1">
+                  <label className="mb-1 block text-xs" style={{ color: 'var(--text-faint)' }}>
+                    Qté
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={qty}
+                    onChange={(e) => setQty(Math.max(1, Number(e.target.value)))}
+                    className="app-input w-full rounded-lg px-2 py-2 font-mono text-sm"
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="md:col-span-3">
+                <label className="mb-1 block text-xs" style={{ color: 'var(--text-faint)' }}>
+                  Codes séparés
+                </label>
+                <input
+                  type="text"
+                  value={pasteInput}
+                  onChange={(e) => setPasteInput(e.target.value)}
+                  placeholder="ex: 0011 0012, 0021"
+                  className="app-input w-full rounded-lg px-3 py-2 font-mono text-sm"
+                />
+              </div>
+            )}
+
+            <div className="md:col-span-3">
+              <label className="mb-1 block text-xs" style={{ color: 'var(--text-faint)' }}>
+                État
+              </label>
+              <div className="flex gap-1">
+                {(['fertile', 'feconde', 'sterile'] as FertilityState[]).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setAddState(st)}
+                    className={`app-chip flex-1 cursor-pointer rounded-lg py-2 text-xs ${
+                      addState === st ? 'app-chip-active' : ''
+                    }`}
+                  >
+                    {stateLabel(st)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-end pb-1 md:col-span-2">
+              <Switch checked={isWild} onChange={setIsWild} label="Sauvage" />
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-xs" style={{ color: 'var(--text-faint)' }}>
+                Note
+              </label>
+              <input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="optionnel"
+                className="app-input w-full rounded-lg px-3 py-2 text-sm"
+              />
+            </div>
+
+            <div className="flex items-end md:col-span-2">
+              <button
+                type="submit"
+                className="app-btn-primary inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm"
+              >
+                <Plus className="h-4 w-4" />
+                Ajouter
+              </button>
+            </div>
+          </div>
+
+          {!isWild && (
+            <div className="grid grid-cols-1 gap-2 border-t pt-3 sm:grid-cols-2" style={{ borderColor: 'var(--border)' }}>
+              <button
+                type="button"
+                onClick={() => setPickerTarget('p1')}
+                className="app-soft flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs"
+              >
+                <span style={{ color: 'var(--text-faint)' }}>Parent 1 :</span>
+                <span className="font-semibold">{p1Def ? `G${p1Def.gen} · ${p1Def.name}` : 'Recette auto'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPickerTarget('p2')}
+                className="app-soft flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-left text-xs"
+              >
+                <span style={{ color: 'var(--text-faint)' }}>Parent 2 :</span>
+                <span className="font-semibold">{p2Def ? `G${p2Def.gen} · ${p2Def.name}` : 'Recette auto'}</span>
+              </button>
+            </div>
+          )}
+        </form>
+      )}
+
+      {/* Interactive Filter Bar (Chips, zero <select>) */}
+      <div className="app-card space-y-2.5 rounded-xl p-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-[200px] flex-1">
+            <Search
+              className="pointer-events-none absolute top-2.5 left-3 h-4 w-4"
+              style={{ color: 'var(--text-faint)' }}
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Rechercher code, variété, note…"
+              className="app-input w-full rounded-lg py-2 pr-3 pl-9 text-xs"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1">
+            {(
+              [
+                ['all', 'Tous'],
+                ['fertile', 'Fertile'],
+                ['feconde', 'Féconde'],
+                ['sterile', 'Stérile'],
+              ] as const
+            ).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setStateFilter(k)}
+                className={`app-chip cursor-pointer rounded-full px-2.5 py-1 text-xs ${
+                  stateFilter === k ? 'app-chip-active' : ''
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1">
+            {(
+              [
+                ['all', '♂/♀'],
+                ['M', '♂'],
+                ['F', '♀'],
+              ] as const
+            ).map(([k, lbl]) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setSexFilter(k)}
+                className={`app-chip cursor-pointer rounded-full px-2.5 py-1 text-xs ${
+                  sexFilter === k ? 'app-chip-active' : ''
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
         </div>
-        <select
-          value={genFilter}
-          onChange={(e) => setGenFilter(e.target.value)}
-          className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-white"
+
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 border-t pt-2"
+          style={{ borderColor: 'var(--border)' }}
         >
-          <option value="all">Toutes générations</option>
-          {gens.map((g) => (
-            <option key={g} value={String(g)}>
-              Génération {g}
-            </option>
-          ))}
-        </select>
-        <select
-          value={sexFilter}
-          onChange={(e) => setSexFilter(e.target.value as 'all' | Sex)}
-          className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-white"
-        >
-          <option value="all">M &amp; F</option>
-          <option value="M">Mâles</option>
-          <option value="F">Femelles</option>
-        </select>
-        <select
-          value={stateFilter}
-          onChange={(e) => setStateFilter(e.target.value as 'all' | FertilityState)}
-          className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-white"
-        >
-          <option value="all">Tous états</option>
-          <option value="fertile">Fertile</option>
-          <option value="feconde">Féconde</option>
-          <option value="sterile">Stérile</option>
-        </select>
-        <span className="ml-auto text-xs text-slate-400">
-          {filtered.length} / {mounts.length} affichées
-        </span>
+          <div className="flex flex-wrap items-center gap-1">
+            <span className="mr-1 text-[11px]" style={{ color: 'var(--text-faint)' }}>
+              Générations :
+            </span>
+            <button
+              type="button"
+              onClick={() => setGenFilter('all')}
+              className={`app-chip cursor-pointer rounded-md px-2 py-0.5 text-[11px] ${
+                genFilter === 'all' ? 'app-chip-active' : ''
+              }`}
+            >
+              Toutes
+            </button>
+            {gens.map((g) => (
+              <button
+                key={g}
+                type="button"
+                onClick={() => setGenFilter(String(g))}
+                className={`app-chip cursor-pointer rounded-md px-2 py-0.5 text-[11px] ${
+                  genFilter === String(g) ? 'app-chip-active' : ''
+                }`}
+              >
+                G{g}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-faint)' }}>
+            {viewMode === 'visual' && filtered.length > 0 && (
+              <button
+                type="button"
+                onClick={toggleAllVisible}
+                className="app-chip inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-[11px]"
+              >
+                <CheckSquare className="h-3 w-3" />
+                {allVisibleSelected ? 'Tout décocher' : 'Tout cocher'}
+              </button>
+            )}
+            <span>
+              {filtered.length} / {mounts.length}
+            </span>
+          </div>
+        </div>
       </div>
 
-      {/* Table */}
-      <div className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/60">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-800 bg-slate-900 text-xs uppercase tracking-wide text-slate-400">
-              <tr>
-                <th className="px-3 py-3 w-10">
-                  <input
-                    type="checkbox"
-                    checked={allVisibleSelected}
-                    onChange={toggleAllVisible}
-                    className="h-4 w-4 rounded border-slate-600 accent-amber-500"
-                    title="Tout sélectionner"
-                  />
-                </th>
-                <th className="px-3 py-3">Code</th>
-                <th className="px-3 py-3">Gén</th>
-                <th className="px-3 py-3">Variété</th>
-                <th className="px-3 py-3">Sexe</th>
-                <th className="px-3 py-3">État (clic)</th>
-                <th className="px-3 py-3">Parents (futurs GP)</th>
-                <th className="px-3 py-3">Note</th>
-                <th className="px-3 py-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/70">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={9} className="px-4 py-10 text-center text-sm text-slate-500">
-                    Aucune monture ne correspond aux filtres.
-                  </td>
-                </tr>
+      {/* Main list: Visual Card Grid OR Fast Compact Table */}
+      {filtered.length === 0 ? (
+        <div
+          className="app-soft rounded-2xl border-dashed p-10 text-center text-sm"
+          style={{ color: 'var(--text-faint)' }}
+        >
+          Aucune monture ne correspond aux filtres.
+        </div>
+      ) : viewMode === 'visual' ? (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {filtered.map((m) => {
+            const def = byDefId.get(m.defId);
+            const p1 = m.p1DefId ? byDefId.get(m.p1DefId) : undefined;
+            const p2 = m.p2DefId ? byDefId.get(m.p2DefId) : undefined;
+            const checked = selectedIds.includes(m.id);
+            return (
+              <div
+                key={m.id}
+                className={`app-mount-card flex flex-col gap-3 rounded-2xl p-3.5 ${
+                  checked ? 'app-mount-card-selected' : ''
+                }`}
+              >
+                <div className="flex items-start justify-between gap-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleRow(m.id)}
+                      className="h-4 w-4 shrink-0 cursor-pointer rounded accent-emerald-500"
+                    />
+                    <MountAvatar species={species} name={def?.name ?? m.defId} size="lg" />
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-bold">{def?.name ?? m.defId}</div>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                        {def && <GenBadge gen={def.gen} />}
+                        <span className="font-mono text-xs" style={{ color: 'var(--text-faint)' }}>
+                          {m.code}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  <SexBadge sex={m.sex} compact />
+                </div>
+
+                {(p1 || p2 || m.note) && (
+                  <div className="app-soft rounded-lg px-2.5 py-1.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    {p1 || p2 ? (
+                      <div className="truncate">
+                        Parents : {p1?.name ?? '?'} × {p2?.name ?? '?'}
+                      </div>
+                    ) : null}
+                    {m.note && <div className="truncate italic">{m.note}</div>}
+                  </div>
+                )}
+
+                <div
+                  className="mt-auto flex items-center justify-between gap-2 border-t pt-2.5"
+                  style={{ borderColor: 'var(--border)' }}
+                >
+                  <span className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
+                    {p1 || p2 ? 'Lignée' : 'Sauvage'}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <StatePill
+                      state={m.state}
+                      title={`Passer à ${stateLabel(nextState(m.state))}`}
+                      onClick={() => onUpdateState(m.id, nextState(m.state))}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => onDeleteMount(m.id)}
+                      title="Supprimer"
+                      className="cursor-pointer rounded-md p-1 transition hover:bg-rose-500/15 hover:text-rose-400"
+                      style={{ color: 'var(--text-faint)' }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {/* Heavy edit toolbar */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {!heavyEdit ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHeavyEdit(true);
+                    setHeavyDrafts({});
+                    setHeavySummary([]);
+                    onHeavyEditChange?.(true);
+                  }}
+                  className="app-card cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition hover:opacity-90"
+                  style={{ color: 'var(--sp-text)' }}
+                >
+                  Édition lourde
+                </button>
               ) : (
-                filtered.map((m) => {
+                <div className="flex flex-wrap items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
+                  <span className="font-semibold text-amber-600 dark:text-amber-400">
+                    Mode édition lourde actif ({Object.keys(heavyDrafts).length} ligne(s) modifiée(s))
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const summary: Array<{
+                        id: string;
+                        variety: string;
+                        oldCode: string;
+                        newCode: string;
+                        changes: string[];
+                      }> = [];
+                      for (const m of mounts) {
+                        const draft = heavyDrafts[m.id];
+                        if (!draft) continue;
+                        const def = byDefId.get(m.defId);
+                        const newCode = def
+                          ? `${def.genCode}${def.num}${draft.sex === 'M' ? '1' : '2'}`
+                          : m.code;
+                        const changes: string[] = [];
+                        if (draft.sex !== m.sex) {
+                          changes.push(`Sexe: ${m.sex} → ${draft.sex}`);
+                        }
+                        if (draft.state !== m.state) {
+                          changes.push(`Fertilité: ${stateLabel(m.state)} → ${stateLabel(draft.state)}`);
+                        }
+                        const oldP1 = m.p1DefId ?? '';
+                        const oldP2 = m.p2DefId ?? '';
+                        if (draft.p1DefId !== oldP1 || draft.p2DefId !== oldP2) {
+                          const np1 = draft.p1DefId ? (byDefId.get(draft.p1DefId)?.name ?? draft.p1DefId) : 'Sauvage';
+                          const np2 = draft.p2DefId ? (byDefId.get(draft.p2DefId)?.name ?? draft.p2DefId) : 'Sauvage';
+                          changes.push(`GP: ${np1} × ${np2}`);
+                        }
+                        if (changes.length > 0) {
+                          const isWildNext = !draft.p1DefId && !draft.p2DefId;
+                          onUpdateMount(m.id, {
+                            sex: draft.sex,
+                            state: draft.state,
+                            code: newCode,
+                            isWild: isWildNext,
+                            p1DefId: draft.p1DefId || undefined,
+                            p2DefId: draft.p2DefId || undefined,
+                          });
+                          summary.push({
+                            id: m.id,
+                            variety: def?.name ?? m.defId,
+                            oldCode: m.code,
+                            newCode,
+                            changes,
+                          });
+                        }
+                      }
+                      setHeavySummary(summary);
+                      setHeavyDrafts({});
+                      setHeavyEdit(false);
+                      onHeavyEditChange?.(false);
+                    }}
+                    className="cursor-pointer rounded-lg bg-emerald-600 px-3 py-1 font-semibold text-white transition hover:bg-emerald-500"
+                  >
+                    Valider et quitter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setHeavyDrafts({});
+                      setHeavyEdit(false);
+                      onHeavyEditChange?.(false);
+                    }}
+                    className="cursor-pointer rounded-lg px-2.5 py-1 font-medium opacity-80 transition hover:opacity-100"
+                    style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
+                  >
+                    Annuler
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {heavySummary.length > 0 && (
+            <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                  Modifications validées ({heavySummary.length}) — Noms (GNNS) à vérifier / modifier en jeu :
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setHeavySummary([])}
+                  className="cursor-pointer opacity-75 hover:opacity-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <ul className="space-y-1">
+                {heavySummary.map((item) => (
+                  <li key={item.id} className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono font-bold">
+                      {item.oldCode !== item.newCode ? `${item.oldCode} → ${item.newCode}` : item.newCode}
+                    </span>
+                    <span className="opacity-75">({item.variety})</span>
+                    <span>— {item.changes.join(' · ')}</span>
+                    {item.oldCode !== item.newCode && (
+                      <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                        Renommer en jeu : {item.newCode}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="app-card overflow-hidden rounded-xl">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead
+                className="border-b uppercase tracking-wide"
+                style={{
+                  backgroundColor: 'var(--surface-2)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text-faint)',
+                }}
+              >
+                <tr>
+                  <th className="w-10 px-3 py-2.5">
+                    <input
+                      type="checkbox"
+                      checked={allVisibleSelected}
+                      onChange={toggleAllVisible}
+                      className="h-4 w-4 cursor-pointer rounded"
+                      title="Tout sélectionner"
+                    />
+                  </th>
+                  <th className="px-3 py-2.5">Code</th>
+                  <th className="px-3 py-2.5">Gén</th>
+                  <th className="px-3 py-2.5">Variété</th>
+                  <th className="px-3 py-2.5">Sexe</th>
+                  <th className="px-3 py-2.5">État (clic)</th>
+                  <th className="px-3 py-2.5">Parents</th>
+                  <th className="px-3 py-2.5">Note</th>
+                  <th className="px-3 py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((m) => {
                   const def = byDefId.get(m.defId);
-                  const p1 = m.p1DefId ? byDefId.get(m.p1DefId) : undefined;
-                  const p2 = m.p2DefId ? byDefId.get(m.p2DefId) : undefined;
+                  const draft = heavyDrafts[m.id];
+                  const effSex = draft?.sex ?? m.sex;
+                  const effState = draft?.state ?? m.state;
+                  const effP1 = draft !== undefined ? draft.p1DefId : (m.p1DefId ?? '');
+                  const effP2 = draft !== undefined ? draft.p2DefId : (m.p2DefId ?? '');
+                  const p1 = effP1 ? byDefId.get(effP1) : undefined;
+                  const p2 = effP2 ? byDefId.get(effP2) : undefined;
                   const checked = selectedIds.includes(m.id);
+                  const isModified = Boolean(draft);
+                  const updateRowDraft = (
+                    patch: Partial<{ sex: Sex; state: FertilityState; p1DefId: string; p2DefId: string }>
+                  ) => {
+                    setHeavyDrafts((prev) => {
+                      const cur = prev[m.id] ?? {
+                        sex: m.sex,
+                        state: m.state,
+                        p1DefId: m.p1DefId ?? '',
+                        p2DefId: m.p2DefId ?? '',
+                      };
+                      return { ...prev, [m.id]: { ...cur, ...patch } };
+                    });
+                  };
                   return (
                     <tr
                       key={m.id}
-                      className={`hover:bg-slate-800/40 ${checked ? 'bg-amber-500/5' : ''}`}
+                      className="border-t transition"
+                      style={{
+                        borderColor: 'var(--border)',
+                        backgroundColor: isModified
+                          ? 'rgba(245, 158, 11, 0.1)'
+                          : checked
+                            ? 'var(--sp-soft)'
+                            : undefined,
+                      }}
                     >
-                      <td className="px-3 py-2.5">
+                      <td className="px-3 py-2">
                         <input
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleRow(m.id)}
-                          className="h-4 w-4 rounded border-slate-600 accent-amber-500"
+                          className="h-4 w-4 cursor-pointer rounded"
                         />
                       </td>
-                      <td className="px-3 py-2.5 font-mono text-xs text-amber-300">{m.code}</td>
-                      <td className="px-3 py-2.5">{def && <GenBadge gen={def.gen} />}</td>
-                      <td className="px-3 py-2.5 font-medium text-slate-100">
-                        {def?.name ?? m.defId}
+                      <td className="px-3 py-2 font-mono font-semibold" style={{ color: 'var(--sp-text)' }}>
+                        {m.code}
                       </td>
-                      <td className="px-3 py-2.5">
-                        <SexBadge sex={m.sex} />
+                      <td className="px-3 py-2">{def && <GenBadge gen={def.gen} />}</td>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2 font-medium">
+                          <MountAvatar species={species} name={def?.name ?? m.defId} size="xs" />
+                          <span>{def?.name ?? m.defId}</span>
+                        </div>
                       </td>
-                      <td className="px-3 py-2.5">
-                        <StatePill
-                          state={m.state}
-                          title={`Passer à ${stateLabel(nextState(m.state))}`}
-                          onClick={() => onUpdateState(m.id, nextState(m.state))}
-                        />
+                      <td className="px-3 py-2">
+                        {heavyEdit ? (
+                          <select
+                            value={effSex}
+                            onChange={(e) => updateRowDraft({ sex: e.target.value as Sex })}
+                            className="rounded border px-1.5 py-0.5 text-xs"
+                            style={{
+                              backgroundColor: 'var(--surface-2)',
+                              borderColor: 'var(--border)',
+                              color: 'var(--text)',
+                            }}
+                          >
+                            <option value="M">M</option>
+                            <option value="F">F</option>
+                          </select>
+                        ) : (
+                          <SexBadge sex={m.sex} compact />
+                        )}
                       </td>
-                      <td className="px-3 py-2.5 text-xs text-slate-400">
-                        {p1 || p2 ? (
+                      <td className="px-3 py-2">
+                        {heavyEdit ? (
+                          <StatePill
+                            state={effState}
+                            title={`Passer à ${stateLabel(nextState(effState))}`}
+                            onClick={() => updateRowDraft({ state: nextState(effState) })}
+                          />
+                        ) : (
+                          <StatePill
+                            state={m.state}
+                            title={`Passer à ${stateLabel(nextState(m.state))}`}
+                            onClick={() => onUpdateState(m.id, nextState(m.state))}
+                          />
+                        )}
+                      </td>
+                      <td className="px-3 py-2" style={{ color: 'var(--text-muted)' }}>
+                        {heavyEdit ? (
+                          <div className="flex flex-wrap items-center gap-1">
+                            <select
+                              value={effP1}
+                              onChange={(e) => updateRowDraft({ p1DefId: e.target.value })}
+                              className="max-w-[120px] rounded border px-1.5 py-0.5 text-[11px]"
+                              style={{
+                                backgroundColor: 'var(--surface-2)',
+                                borderColor: 'var(--border)',
+                                color: 'var(--text)',
+                              }}
+                            >
+                              <option value="">Sauvage (P1)</option>
+                              {catalog.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.name}
+                                </option>
+                              ))}
+                            </select>
+                            <span>×</span>
+                            <select
+                              value={effP2}
+                              onChange={(e) => updateRowDraft({ p2DefId: e.target.value })}
+                              className="max-w-[120px] rounded border px-1.5 py-0.5 text-[11px]"
+                              style={{
+                                backgroundColor: 'var(--surface-2)',
+                                borderColor: 'var(--border)',
+                                color: 'var(--text)',
+                              }}
+                            >
+                              <option value="">Sauvage (P2)</option>
+                              {catalog.map((c) => (
+                                <option key={c.id} value={c.id}>
+                                  {c.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        ) : p1 || p2 ? (
                           <span>
                             {p1?.name ?? '?'} × {p2?.name ?? '?'}
                           </span>
                         ) : (
-                          <span className="italic text-slate-500">Sauvage (recette)</span>
+                          <span className="italic" style={{ color: 'var(--text-faint)' }}>
+                            Sauvage
+                          </span>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-xs text-slate-400">{m.note ?? ''}</td>
-                      <td className="px-3 py-2.5 text-right">
+                      <td className="px-3 py-2" style={{ color: 'var(--text-muted)' }}>
+                        {m.note ?? ''}
+                      </td>
+                      <td className="px-3 py-2 text-right">
                         <button
                           type="button"
                           onClick={() => onDeleteMount(m.id)}
                           title="Supprimer"
-                          className="rounded p-1 text-slate-500 transition hover:bg-rose-500/15 hover:text-rose-300"
+                          className="cursor-pointer rounded p-1 transition hover:bg-rose-500/15 hover:text-rose-400"
+                          style={{ color: 'var(--text-faint)' }}
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
                       </td>
                     </tr>
                   );
-                })
-              )}
-            </tbody>
-          </table>
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+        </div>
+      )}
+
+      {/* Floating Bottom Action Bar for Multi-Select */}
+      {selectedIds.length > 0 && (
+        <div
+          className="fixed bottom-4 left-1/2 z-40 flex max-w-[95vw] -translate-x-1/2 flex-wrap items-center gap-2.5 rounded-2xl border px-4 py-2.5 shadow-2xl"
+          style={{ backgroundColor: 'var(--surface)', borderColor: 'var(--sp)' }}
+        >
+          <span className="text-xs font-bold">
+            {selectedIds.length} sélectionnée{selectedIds.length > 1 ? 's' : ''}
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {unlockedEnclosList.map((e) => (
+              <button
+                key={e.id}
+                type="button"
+                onClick={() => {
+                  setTargetEnclosId(e.id);
+                  handleSendToEnclos(e.id);
+                }}
+                className="app-btn-primary inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs"
+              >
+                <Send className="h-3 w-3" />
+                Enclos {e.id} ({e.mountIds.length}/10)
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={() => setSelectedIds([])}
+              className="app-chip cursor-pointer rounded-lg px-2 py-1.5 text-xs"
+              title="Annuler la sélection"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Visual Add Modal (Visuel mode) */}
+      {addModalOpen && (
+        <div
+          className="fixed inset-0 z-40 flex items-center justify-center p-4"
+          style={{ backgroundColor: 'var(--modal-backdrop)', backdropFilter: 'blur(4px)' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setAddModalOpen(false);
+          }}
+        >
+          <form
+            onSubmit={handleAddVisual}
+            className="app-card w-full max-w-lg space-y-4 rounded-2xl p-5"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold">Ajouter une monture</h2>
+              <button
+                type="button"
+                onClick={() => setAddModalOpen(false)}
+                className="app-chip cursor-pointer rounded-lg p-1"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Pick variety */}
+            <div>
+              <label className="mb-1.5 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                Variété
+              </label>
+              <button
+                type="button"
+                onClick={() => setPickerTarget('variety')}
+                className="app-soft flex w-full cursor-pointer items-center gap-3 rounded-xl p-2.5 text-left transition hover:opacity-90"
+              >
+                {pickedDef && <MountAvatar species={species} name={pickedDef.name} size="md" />}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-bold">{pickedDef?.name ?? 'Choisir…'}</div>
+                  <div className="mt-0.5 flex items-center gap-1.5">
+                    {pickedDef && <GenBadge gen={pickedDef.gen} />}
+                    <span className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
+                      Cliquer pour changer
+                    </span>
+                  </div>
+                </div>
+              </button>
+            </div>
+
+            {/* Sex + Qty */}
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1.5 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                  Sexe
+                </label>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(['M', 'F'] as Sex[]).map((sx) => (
+                    <button
+                      key={sx}
+                      type="button"
+                      onClick={() => setPickedSex(sx)}
+                      className={`app-chip cursor-pointer rounded-lg py-2 text-xs font-semibold ${
+                        pickedSex === sx ? 'app-chip-active' : ''
+                      }`}
+                    >
+                      {sx === 'M' ? '♂ Mâle' : '♀ Femelle'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                  Quantité
+                </label>
+                <div className="app-soft flex items-center justify-between rounded-lg p-1">
+                  <button
+                    type="button"
+                    onClick={() => setQty((q) => Math.max(1, q - 1))}
+                    className="app-chip h-7 w-8 cursor-pointer rounded-md text-xs font-bold"
+                  >
+                    −
+                  </button>
+                  <span className="font-mono text-sm font-bold">{qty}</span>
+                  <button
+                    type="button"
+                    onClick={() => setQty((q) => Math.min(50, q + 1))}
+                    className="app-chip h-7 w-8 cursor-pointer rounded-md text-xs font-bold"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* State pills */}
+            <div>
+              <label className="mb-1.5 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                État initial
+              </label>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(['fertile', 'feconde', 'sterile'] as FertilityState[]).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setAddState(st)}
+                    className={`app-chip cursor-pointer rounded-lg py-1.5 text-xs ${
+                      addState === st ? 'app-chip-active' : ''
+                    }`}
+                  >
+                    {stateLabel(st)}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Wild switch + optional parents */}
+            <div className="space-y-2">
+              <Switch checked={isWild} onChange={setIsWild} label="Monture sauvage (parents par recette)" />
+              {!isWild && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPickerTarget('p1')}
+                    className="app-soft cursor-pointer rounded-lg px-3 py-2 text-left text-xs"
+                  >
+                    <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                      Parent 1
+                    </div>
+                    <div className="truncate font-semibold">{p1Def?.name ?? 'Recette auto'}</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPickerTarget('p2')}
+                    className="app-soft cursor-pointer rounded-lg px-3 py-2 text-left text-xs"
+                  >
+                    <div className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                      Parent 2
+                    </div>
+                    <div className="truncate font-semibold">{p2Def?.name ?? 'Recette auto'}</div>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                Note (optionnel)
+              </label>
+              <input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Ex: Reproductrice, Caméléone…"
+                className="app-input w-full rounded-lg px-3 py-2 text-xs"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setAddModalOpen(false)}
+                className="app-chip cursor-pointer rounded-lg px-3.5 py-2 text-xs font-medium"
+              >
+                Annuler
+              </button>
+              <button
+                type="submit"
+                className="app-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-2 text-xs"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Ajouter au stock
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Visual Catalog Picker Modal */}
+      <CatalogPickerModal
+        open={pickerTarget !== null}
+        title={
+          pickerTarget === 'variety'
+            ? 'Choisir une variété'
+            : pickerTarget === 'p1'
+              ? 'Choisir le Parent 1'
+              : 'Choisir le Parent 2'
+        }
+        species={species}
+        catalog={catalog}
+        selectedDefId={
+          pickerTarget === 'variety' ? pickedDefId : pickerTarget === 'p1' ? p1DefId : p2DefId
+        }
+        allowEmpty={pickerTarget !== 'variety'}
+        onSelect={(defId) => {
+          if (pickerTarget === 'variety') setPickedDefId(defId);
+          else if (pickerTarget === 'p1') setP1DefId(defId);
+          else if (pickerTarget === 'p2') setP2DefId(defId);
+        }}
+        onClose={() => setPickerTarget(null)}
+      />
     </div>
   );
 }

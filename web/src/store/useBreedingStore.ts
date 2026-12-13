@@ -263,6 +263,52 @@ export function useBreedingStore(
     [commit]
   );
 
+  /**
+   * Clonage (Devblog 3.3+, p. 15) :
+   * 2 montures de même espèce et même génération sont consommées.
+   * L'une des deux (chosenId, 50/50 en jeu) est clonée à l'identique
+   * (couleur, gén, sexe, arbre p1/p2) et redevient Fertile.
+   */
+  const cloneMounts = useCallback(
+    (mountAId: string, mountBId: string, chosenId: string): MountInstance | null => {
+      if (readOnly) return null;
+      let created: MountInstance | null = null;
+      commit((prev) => {
+        const a = prev.mounts.find((m) => m.id === mountAId);
+        const b = prev.mounts.find((m) => m.id === mountBId);
+        if (!a || !b || a.id === b.id || a.species !== b.species) return prev;
+        const winner = chosenId === b.id ? b : a;
+        const clone: MountInstance = {
+          id: uid('m'),
+          species: winner.species,
+          defId: winner.defId,
+          code: winner.code,
+          sex: winner.sex,
+          state: 'fertile',
+          isWild: winner.isWild,
+          p1Id: winner.p1Id,
+          p2Id: winner.p2Id,
+          p1DefId: winner.p1DefId,
+          p2DefId: winner.p2DefId,
+          note: `Clone de ${a.code} + ${b.code}`,
+          createdAt: new Date().toISOString(),
+        };
+        created = clone;
+        const removed = new Set([a.id, b.id]);
+        return {
+          ...prev,
+          mounts: [clone, ...prev.mounts.filter((m) => !removed.has(m.id))],
+          enclos: prev.enclos.map((e) => ({
+            ...e,
+            mountIds: e.mountIds.filter((mid) => !removed.has(mid)),
+          })),
+        };
+      });
+      return created;
+    },
+    [commit, readOnly]
+  );
+
   const recordBreeding = useCallback(
     (
       species: Species,
@@ -595,6 +641,7 @@ export function useBreedingStore(
     updateMountState,
     updateMount,
     deleteMount,
+    cloneMounts,
     recordBreeding,
     addExtraBabyToEvent,
     undoBreedingEvent,

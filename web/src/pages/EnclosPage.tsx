@@ -6,26 +6,33 @@ import {
   Clock,
   Lock,
   Play,
+  Plus,
+  Search,
   Square,
   Timer,
   Users,
   X,
 } from 'lucide-react';
-import type { Enclos, FuelTierMix, MountDefinition, MountInstance } from '../core/types';
+import type { Enclos, FuelTierMix, MountDefinition, MountInstance, Species } from '../core/types';
+import type { ViewMode } from '../core/uiPrefs';
 import {
   ENCLOS_CAPACITY,
   formatClockTime,
   formatDuration,
   FUEL_PRESETS,
 } from '../core/enclos';
+import { normalizeText } from '../core/codes';
 import { GenBadge, SexBadge } from '../components/MountBadge';
+import { MountAvatar } from '../components/MountAvatar';
 
 interface Props {
+  species: Species;
   breederLevel: number;
   unlockedEnclos: number;
   enclos: Enclos[];
   mounts: MountInstance[];
   catalog: MountDefinition[];
+  viewMode: ViewMode;
   onSetBreederLevel: (lvl: number) => void;
   onAssignMounts: (enclosId: number, mountIds: string[]) => void;
   onRemoveMount: (enclosId: number, mountId: string) => void;
@@ -38,7 +45,9 @@ interface Props {
 
 function playChime() {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
     const now = ctx.currentTime;
@@ -59,12 +68,18 @@ function playChime() {
   }
 }
 
+function mixMatches(a: FuelTierMix, b: FuelTierMix): boolean {
+  return a.tier1 === b.tier1 && a.tier2 === b.tier2 && a.tier3 === b.tier3 && a.tier4 === b.tier4;
+}
+
 export function EnclosPage({
+  species,
   breederLevel,
   unlockedEnclos,
   enclos,
   mounts,
   catalog,
+  viewMode,
   onSetBreederLevel,
   onAssignMounts,
   onRemoveMount,
@@ -80,11 +95,11 @@ export function EnclosPage({
   );
   const [addTarget, setAddTarget] = useState<number | null>(null);
   const [pickedIds, setPickedIds] = useState<string[]>([]);
+  const [modalSearch, setModalSearch] = useState('');
 
   const byDefId = useMemo(() => new Map(catalog.map((d) => [d.id, d])), [catalog]);
   const byInstId = useMemo(() => new Map(mounts.map((m) => [m.id, m])), [mounts]);
 
-  // All mounts currently assigned to any enclos
   const assignedSet = useMemo(() => {
     const s = new Set<string>();
     for (const e of enclos) for (const id of e.mountIds) s.add(id);
@@ -96,13 +111,20 @@ export function EnclosPage({
     [mounts, assignedSet]
   );
 
-  // Tick every second for RTC countdown
+  const filteredModalFertiles = useMemo(() => {
+    const q = normalizeText(modalSearch);
+    if (!q) return availableFertiles;
+    return availableFertiles.filter((m) => {
+      const def = byDefId.get(m.defId);
+      return normalizeText(`${m.code} ${def?.name ?? ''} g${def?.gen ?? ''}`).includes(q);
+    });
+  }, [availableFertiles, byDefId, modalSearch]);
+
   useEffect(() => {
     const t = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(t);
   }, []);
 
-  // Fire browser notification + chime when a timer reaches 0
   useEffect(() => {
     for (const e of enclos) {
       if (e.endAt && !e.notified && nowMs >= e.endAt) {
@@ -149,31 +171,31 @@ export function EnclosPage({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white">
-            Enclos &amp; Mise en fécondité
-          </h1>
-          <p className="text-sm text-slate-400">
-            Minuteurs en temps réel (RTC) conservés même après fermeture · base <strong className="text-amber-300">5h 33min</strong> (Tier 1) modulable par carburants.
+          <h1 className="text-2xl font-bold tracking-tight">Enclos &amp; Mise en fécondité</h1>
+          <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
+            Minuteurs temps réel (RTC) conservés hors-ligne · base{' '}
+            <strong style={{ color: 'var(--sp-text)' }}>5h 33min</strong> modulable par carburants.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs">
-            <span className="text-slate-400">Niv. Éleveur :</span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="app-card flex items-center gap-2 rounded-xl px-3 py-1.5 text-xs">
+            <span style={{ color: 'var(--text-muted)' }}>Niv. Éleveur :</span>
             <input
               type="number"
               min={0}
               max={200}
               value={breederLevel}
               onChange={(e) => onSetBreederLevel(Number(e.target.value))}
-              className="w-16 rounded border border-slate-700 bg-slate-950 px-2 py-0.5 text-center font-mono text-sm font-bold text-amber-300 focus:border-amber-500 focus:outline-none"
+              className="app-input w-14 rounded-md px-1.5 py-0.5 text-center font-mono text-sm font-bold"
+              style={{ color: 'var(--sp-text)' }}
             />
-            <span className="text-slate-400">
-              → <strong className="text-white">{unlockedEnclos}</strong> / 6 enclos
+            <span style={{ color: 'var(--text-faint)' }}>
+              → <strong style={{ color: 'var(--text)' }}>{unlockedEnclos}</strong>/6
             </span>
           </div>
 
@@ -181,11 +203,16 @@ export function EnclosPage({
             <button
               type="button"
               onClick={requestNotifications}
-              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition ${
+              className="app-chip inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium"
+              style={
                 notifPerm === 'granted'
-                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-                  : 'border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700'
-              }`}
+                  ? {
+                      backgroundColor: 'var(--state-feconde-bg)',
+                      borderColor: 'var(--state-feconde-bd)',
+                      color: 'var(--state-feconde-fg)',
+                    }
+                  : undefined
+              }
             >
               {notifPerm === 'granted' ? (
                 <>
@@ -204,15 +231,16 @@ export function EnclosPage({
       </div>
 
       {/* Summary strip */}
-      <div className="flex flex-wrap items-center gap-4 rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3 text-xs text-slate-300">
-        <span>
-          Fertiles hors enclos : <strong className="text-sky-300">{availableFertiles.length}</strong>
+      <div className="app-card flex flex-wrap items-center gap-5 rounded-xl px-4 py-3 text-xs">
+        <span style={{ color: 'var(--text-muted)' }}>
+          Fertiles hors enclos :{' '}
+          <strong style={{ color: 'var(--state-fertile-fg)' }}>{availableFertiles.length}</strong>
         </span>
-        <span>
-          En cours d'élevage : <strong className="text-amber-300">{assignedSet.size}</strong>
+        <span style={{ color: 'var(--text-muted)' }}>
+          En cours d'élevage : <strong style={{ color: 'var(--sp-text)' }}>{assignedSet.size}</strong>
         </span>
-        <span>
-          Enclos débloqués : <strong className="text-white">{unlockedEnclos}</strong> (1 enclos tous les 40 niv. Éleveur)
+        <span style={{ color: 'var(--text-muted)' }}>
+          Enclos débloqués : <strong style={{ color: 'var(--text)' }}>{unlockedEnclos}</strong> (1 tous les 40 niv.)
         </span>
       </div>
 
@@ -230,84 +258,126 @@ export function EnclosPage({
               ? Math.min(100, Math.max(0, ((nowMs - e.startedAt) / (e.endAt - e.startedAt)) * 100))
               : 0;
           const freeSlots = Math.max(0, ENCLOS_CAPACITY - e.mountIds.length);
+          const resolvedMounts = e.mountIds
+            .map((mid) => byInstId.get(mid))
+            .filter((m): m is MountInstance => Boolean(m));
 
           return (
             <div
               key={e.id}
-              className={`rounded-xl border p-4 space-y-4 ${
-                locked
-                  ? 'border-slate-800/60 bg-slate-950/60 opacity-60'
-                  : isDone
-                    ? 'border-emerald-500/50 bg-emerald-950/15'
-                    : isRunning
-                      ? 'border-amber-500/40 bg-slate-900/80'
-                      : 'border-slate-800 bg-slate-900/70'
-              }`}
+              className={`app-card space-y-4 rounded-2xl p-4 transition ${
+                locked ? 'opacity-55' : ''
+              } ${isDone ? 'ready-pulse' : ''}`}
+              style={{
+                borderColor: isDone
+                  ? 'var(--sp)'
+                  : isRunning
+                    ? 'var(--sp-border)'
+                    : 'var(--border)',
+              }}
             >
               {/* Top row */}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   {locked ? (
-                    <Lock className="h-4 w-4 text-slate-500" />
+                    <Lock className="h-4 w-4" style={{ color: 'var(--text-faint)' }} />
                   ) : (
-                    <Timer className={`h-4 w-4 ${isDone ? 'text-emerald-400' : 'text-amber-400'}`} />
+                    <Timer className="h-4 w-4" style={{ color: 'var(--sp)' }} />
                   )}
-                  <h2 className="font-semibold text-white">{e.label}</h2>
-                  <span className="rounded bg-slate-800 px-2 py-0.5 font-mono text-xs text-slate-300">
+                  <h2 className="font-bold">{e.label}</h2>
+                  <span
+                    className="app-soft rounded-md px-2 py-0.5 font-mono text-xs"
+                    style={{ color: 'var(--text-muted)' }}
+                  >
                     {e.mountIds.length}/{ENCLOS_CAPACITY}
                   </span>
                 </div>
 
                 {locked ? (
-                  <span className="text-xs text-slate-500">Débloqué niv. {requiredLvl}</span>
+                  <span className="text-xs" style={{ color: 'var(--text-faint)' }}>
+                    Débloqué niv. {requiredLvl}
+                  </span>
                 ) : isDone ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-xs font-bold text-emerald-300">
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-bold"
+                    style={{ backgroundColor: 'var(--sp)', color: 'var(--sp-ink)' }}
+                  >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Terminé !
                   </span>
                 ) : isRunning && e.endAt ? (
                   <div className="flex items-center gap-2 text-xs">
-                    <span className="font-mono text-base font-bold text-amber-300">
+                    <span
+                      className="rounded-full px-2.5 py-0.5 font-mono text-sm font-bold tabular-nums"
+                      style={{ backgroundColor: 'var(--sp-soft)', color: 'var(--sp-text)' }}
+                    >
                       {formatDuration(remainingSec!)}
                     </span>
-                    <span className="text-slate-400">(fin {formatClockTime(e.endAt)})</span>
+                    <span style={{ color: 'var(--text-faint)' }}>(fin {formatClockTime(e.endAt)})</span>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                  <div className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--text-muted)' }}>
                     <Clock className="h-3.5 w-3.5" />
-                    Durée : <strong className="text-slate-200">{formatDuration(e.durationSec)}</strong>
+                    Durée : <strong style={{ color: 'var(--text)' }}>{formatDuration(e.durationSec)}</strong>
                   </div>
                 )}
               </div>
 
               {!locked && (
                 <>
-                  {/* Progress bar if running / done */}
+                  {/* Progress bar */}
                   {(isRunning || isDone) && (
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-800">
+                    <div
+                      className="h-2 overflow-hidden rounded-full"
+                      style={{ backgroundColor: 'var(--surface-2)' }}
+                    >
                       <div
-                        className={`h-full rounded-full transition-all ${
-                          isDone ? 'bg-emerald-400' : 'bg-amber-400'
-                        }`}
-                        style={{ width: `${isDone ? 100 : progressPct}%` }}
+                        className="h-full rounded-full transition-all"
+                        style={{
+                          width: `${isDone ? 100 : progressPct}%`,
+                          backgroundColor: 'var(--sp)',
+                        }}
                       />
                     </div>
                   )}
 
-                  {/* Fuel tier calculator */}
-                  <div className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 space-y-2">
+                  {/* Fuel tier calculator + clickable preset chips */}
+                  <div className="app-soft space-y-2.5 rounded-xl p-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      <span
+                        className="text-[11px] font-semibold uppercase tracking-wide"
+                        style={{ color: 'var(--text-faint)' }}
+                      >
                         Carburants (mix %)
                       </span>
                       <span
-                        className={`text-[11px] font-mono ${
-                          mixSum === 100 ? 'text-emerald-300' : 'text-amber-300'
-                        }`}
+                        className="font-mono text-[11px] font-semibold"
+                        style={{
+                          color: mixSum === 100 ? 'var(--state-feconde-fg)' : 'var(--sp-text)',
+                        }}
                       >
-                        Total : {mixSum}% {mixSum === 100 ? 'OK' : '(normalisé auto)'}
+                        Total : {mixSum}% {mixSum === 100 ? '✓' : '(normalisé)'}
                       </span>
                     </div>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      {FUEL_PRESETS.map((p) => {
+                        const active = mixMatches(e.tierMix, p.mix);
+                        return (
+                          <button
+                            key={p.label}
+                            type="button"
+                            onClick={() => onUpdateTierMix(e.id, p.mix)}
+                            className={`app-chip cursor-pointer rounded-full px-2.5 py-0.5 text-[11px] ${
+                              active ? 'app-chip-active' : ''
+                            }`}
+                          >
+                            {p.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+
                     <div className="grid grid-cols-4 gap-2 text-xs">
                       {(
                         [
@@ -318,38 +388,31 @@ export function EnclosPage({
                         ] as const
                       ).map(([key, label]) => (
                         <label key={key} className="space-y-1">
-                          <span className="block text-[10px] text-slate-400">{label}</span>
+                          <span className="block text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                            {label}
+                          </span>
                           <input
                             type="number"
                             min={0}
                             max={100}
                             value={e.tierMix[key]}
                             onChange={(ev) => handleTierChange(e, key, Number(ev.target.value))}
-                            className="w-full rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-white focus:border-amber-500 focus:outline-none"
+                            className="app-input w-full rounded-lg px-2 py-1 font-mono text-xs"
                           />
                         </label>
                       ))}
                     </div>
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {FUEL_PRESETS.map((p) => (
-                        <button
-                          key={p.label}
-                          type="button"
-                          onClick={() => onUpdateTierMix(e.id, p.mix)}
-                          className="rounded border border-slate-700 bg-slate-900 px-2 py-0.5 text-[10px] text-slate-300 transition hover:border-amber-500/50 hover:text-amber-200"
-                        >
-                          {p.label}
-                        </button>
-                      ))}
-                    </div>
                   </div>
 
-                  {/* Assigned mounts */}
+                  {/* Assigned mounts (Visual Slots OR Fast Chips) */}
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300">
-                        <Users className="h-3.5 w-3.5 text-slate-400" />
-                        Montures dans l'enclos
+                      <span
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        <Users className="h-3.5 w-3.5" />
+                        Emplacements ({e.mountIds.length}/{ENCLOS_CAPACITY})
                       </span>
                       {freeSlots > 0 && (
                         <button
@@ -357,36 +420,86 @@ export function EnclosPage({
                           onClick={() => {
                             setAddTarget(e.id);
                             setPickedIds([]);
+                            setModalSearch('');
                           }}
-                          className="text-xs font-medium text-amber-300 hover:text-amber-200"
+                          className="cursor-pointer text-xs font-semibold transition hover:opacity-80"
+                          style={{ color: 'var(--sp-text)' }}
                         >
-                          + Ajouter (max {freeSlots})
+                          + Ajouter ({freeSlots} libre{freeSlots > 1 ? 's' : ''})
                         </button>
                       )}
                     </div>
 
-                    {e.mountIds.length === 0 ? (
-                      <div className="rounded-lg border border-dashed border-slate-800 px-3 py-4 text-center text-xs text-slate-500">
+                    {viewMode === 'visual' ? (
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                        {resolvedMounts.map((m) => {
+                          const def = byDefId.get(m.defId);
+                          return (
+                            <div
+                              key={m.id}
+                              className="app-soft group relative flex flex-col items-center gap-1 rounded-xl p-2 text-center"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => onRemoveMount(e.id, m.id)}
+                                title="Retirer de l'enclos"
+                                className="absolute top-1 right-1 cursor-pointer rounded-full p-0.5 opacity-60 transition hover:bg-rose-500/20 hover:text-rose-400 hover:opacity-100"
+                                style={{ color: 'var(--text-faint)' }}
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                              <MountAvatar species={species} name={def?.name ?? m.defId} size="md" />
+                              <span className="w-full truncate font-mono text-[10px] font-semibold">
+                                {m.code}
+                              </span>
+                            </div>
+                          );
+                        })}
+                        {freeSlots > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAddTarget(e.id);
+                              setPickedIds([]);
+                              setModalSearch('');
+                            }}
+                            className="flex min-h-[76px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed p-2 transition hover:opacity-85"
+                            style={{ borderColor: 'var(--sp-border)', color: 'var(--sp-text)' }}
+                          >
+                            <Plus className="h-4 w-4" />
+                            <span className="text-[10px] font-semibold">
+                              +{freeSlots} libre{freeSlots > 1 ? 's' : ''}
+                            </span>
+                          </button>
+                        )}
+                      </div>
+                    ) : resolvedMounts.length === 0 ? (
+                      <div
+                        className="app-soft rounded-xl border-dashed px-3 py-4 text-center text-xs"
+                        style={{ color: 'var(--text-faint)' }}
+                      >
                         Aucune monture assignée.
                       </div>
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
-                        {e.mountIds.map((mid) => {
-                          const m = byInstId.get(mid);
-                          const def = m ? byDefId.get(m.defId) : undefined;
-                          if (!m) return null;
+                        {resolvedMounts.map((m) => {
+                          const def = byDefId.get(m.defId);
                           return (
                             <span
-                              key={mid}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800/80 px-2 py-1 text-xs"
+                              key={m.id}
+                              className="app-soft inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs"
                             >
-                              <span className="font-mono text-amber-300">{m.code}</span>
+                              <MountAvatar species={species} name={def?.name ?? m.defId} size="xs" />
+                              <span className="font-mono font-semibold" style={{ color: 'var(--sp-text)' }}>
+                                {m.code}
+                              </span>
                               {def && <GenBadge gen={def.gen} />}
-                              <span className="text-slate-200">{def?.name ?? m.defId}</span>
+                              <span>{def?.name ?? m.defId}</span>
                               <button
                                 type="button"
-                                onClick={() => onRemoveMount(e.id, mid)}
-                                className="text-slate-500 hover:text-rose-300"
+                                onClick={() => onRemoveMount(e.id, m.id)}
+                                className="cursor-pointer hover:text-rose-400"
+                                style={{ color: 'var(--text-faint)' }}
                                 title="Retirer de l'enclos"
                               >
                                 <X className="h-3 w-3" />
@@ -399,13 +512,16 @@ export function EnclosPage({
                   </div>
 
                   {/* Action buttons */}
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <div
+                    className="flex flex-wrap items-center gap-2 border-t pt-3"
+                    style={{ borderColor: 'var(--border)' }}
+                  >
                     {!isRunning ? (
                       <button
                         type="button"
                         disabled={e.mountIds.length === 0}
                         onClick={() => onStartTimer(e.id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="app-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs"
                       >
                         <Play className="h-3.5 w-3.5" />
                         Lancer ({formatDuration(e.durationSec)})
@@ -414,7 +530,7 @@ export function EnclosPage({
                       <button
                         type="button"
                         onClick={() => onStopTimer(e.id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+                        className="app-chip inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium"
                       >
                         <Square className="h-3.5 w-3.5" />
                         Arrêter
@@ -425,11 +541,16 @@ export function EnclosPage({
                       type="button"
                       disabled={e.mountIds.length === 0}
                       onClick={() => onValidateBatch(e.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40"
+                      style={
                         isDone
-                          ? 'bg-emerald-500 text-slate-950 hover:bg-emerald-400'
-                          : 'border border-emerald-500/30 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                      }`}
+                          ? { backgroundColor: 'var(--sp)', color: 'var(--sp-ink)', borderColor: 'var(--sp)' }
+                          : {
+                              backgroundColor: 'var(--state-feconde-bg)',
+                              borderColor: 'var(--state-feconde-bd)',
+                              color: 'var(--state-feconde-fg)',
+                            }
+                      }
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Tout valider en Féconde
@@ -442,78 +563,114 @@ export function EnclosPage({
         })}
       </div>
 
-      {/* Picker modal */}
+      {/* Visual Multi-Select Picker Modal */}
       {addTarget !== null && (() => {
         const target = enclos.find((x) => x.id === addTarget);
         const freeSlots = target ? Math.max(0, ENCLOS_CAPACITY - target.mountIds.length) : 0;
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-            <div className="w-full max-w-2xl rounded-xl border border-slate-700 bg-slate-900 p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h3 className="text-base font-semibold text-white">
-                  Ajouter à {target?.label} ({pickedIds.length} / {freeSlots} places)
-                </h3>
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            style={{ backgroundColor: 'var(--modal-backdrop)', backdropFilter: 'blur(4px)' }}
+            onClick={(ev) => {
+              if (ev.target === ev.currentTarget) setAddTarget(null);
+            }}
+          >
+            <div className="app-card flex max-h-[84vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl">
+              <div
+                className="flex items-center justify-between border-b p-4"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                <div>
+                  <h3 className="text-sm font-bold">
+                    Ajouter à {target?.label} ({pickedIds.length} / {freeSlots} places)
+                  </h3>
+                  <p className="text-xs" style={{ color: 'var(--text-faint)' }}>
+                    {availableFertiles.length} monture(s) Fertile(s) disponible(s)
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setAddTarget(null)}
-                  className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-white"
+                  className="app-chip cursor-pointer rounded-lg p-1.5"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
 
-              <div className="flex items-center justify-between text-xs text-slate-400">
-                <span>{availableFertiles.length} monture(s) Fertile(s) disponible(s)</span>
+              <div
+                className="flex flex-wrap items-center gap-2 border-b p-3"
+                style={{ borderColor: 'var(--border)', backgroundColor: 'var(--surface-2)' }}
+              >
+                <div className="relative min-w-[180px] flex-1">
+                  <Search
+                    className="pointer-events-none absolute top-2.5 left-3 h-3.5 w-3.5"
+                    style={{ color: 'var(--text-faint)' }}
+                  />
+                  <input
+                    type="text"
+                    value={modalSearch}
+                    onChange={(ev) => setModalSearch(ev.target.value)}
+                    placeholder="Filtrer par variété ou code…"
+                    className="app-input w-full rounded-lg py-1.5 pr-3 pl-8 text-xs"
+                  />
+                </div>
                 <button
                   type="button"
                   onClick={() =>
-                    setPickedIds(availableFertiles.slice(0, freeSlots).map((m) => m.id))
+                    setPickedIds(filteredModalFertiles.slice(0, freeSlots).map((m) => m.id))
                   }
-                  className="text-amber-300 hover:text-amber-200"
+                  className="app-chip app-chip-active cursor-pointer rounded-lg px-2.5 py-1.5 text-xs"
                 >
-                  Sélectionner les {Math.min(freeSlots, availableFertiles.length)} premières
+                  Remplir ({Math.min(freeSlots, filteredModalFertiles.length)})
                 </button>
               </div>
 
-              <div className="max-h-80 overflow-y-auto divide-y divide-slate-800 rounded-lg border border-slate-800">
-                {availableFertiles.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-slate-500">
+              <div className="grid grid-cols-1 gap-2 overflow-y-auto p-4 sm:grid-cols-2">
+                {filteredModalFertiles.length === 0 ? (
+                  <div
+                    className="col-span-full py-8 text-center text-xs"
+                    style={{ color: 'var(--text-faint)' }}
+                  >
                     Aucune monture Fertile libre.
                   </div>
                 ) : (
-                  availableFertiles.map((m) => {
+                  filteredModalFertiles.map((m) => {
                     const def = byDefId.get(m.defId);
                     const checked = pickedIds.includes(m.id);
                     return (
-                      <label
+                      <button
                         key={m.id}
-                        className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2 text-xs transition hover:bg-slate-800/60 ${
-                          checked ? 'bg-amber-500/10' : ''
+                        type="button"
+                        onClick={() => togglePick(m.id, freeSlots)}
+                        className={`app-mount-card flex cursor-pointer items-center gap-2.5 rounded-xl p-2.5 text-left ${
+                          checked ? 'app-mount-card-selected' : ''
                         }`}
                       >
-                        <div className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => togglePick(m.id, freeSlots)}
-                            className="h-4 w-4 rounded border-slate-600 accent-amber-500"
-                          />
-                          <span className="font-mono text-amber-300">{m.code}</span>
-                          {def && <GenBadge gen={def.gen} />}
-                          <span className="font-medium text-white">{def?.name ?? m.defId}</span>
+                        <MountAvatar species={species} name={def?.name ?? m.defId} size="md" />
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-xs font-bold">{def?.name ?? m.defId}</div>
+                          <div className="mt-0.5 flex items-center gap-1.5">
+                            {def && <GenBadge gen={def.gen} />}
+                            <span className="font-mono text-[11px]" style={{ color: 'var(--text-faint)' }}>
+                              {m.code}
+                            </span>
+                          </div>
                         </div>
-                        <SexBadge sex={m.sex} />
-                      </label>
+                        <SexBadge sex={m.sex} compact />
+                      </button>
                     );
                   })
                 )}
               </div>
 
-              <div className="flex justify-end gap-2">
+              <div
+                className="flex justify-end gap-2 border-t p-3.5"
+                style={{ borderColor: 'var(--border)' }}
+              >
                 <button
                   type="button"
                   onClick={() => setAddTarget(null)}
-                  className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-700"
+                  className="app-chip cursor-pointer rounded-lg px-3 py-1.5 text-xs"
                 >
                   Annuler
                 </button>
@@ -521,7 +678,7 @@ export function EnclosPage({
                   type="button"
                   disabled={pickedIds.length === 0}
                   onClick={() => handleConfirmAdd(addTarget)}
-                  className="rounded-lg bg-amber-500 px-4 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-40"
+                  className="app-btn-primary cursor-pointer rounded-lg px-4 py-1.5 text-xs"
                 >
                   Envoyer {pickedIds.length} monture(s)
                 </button>

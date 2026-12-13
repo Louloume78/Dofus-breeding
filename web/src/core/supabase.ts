@@ -16,26 +16,42 @@ export const supabase: SupabaseClient | null =
       })
     : null;
 
-export async function fetchRemoteState<T>(profileId: ProfileId): Promise<T | null> {
-  if (!supabase) return null;
-  const { data, error } = await supabase
-    .from('breeding_state')
-    .select('data')
-    .eq('profile_id', profileId)
-    .maybeSingle();
-  if (error) throw error;
-  return (data?.data as T | undefined) ?? null;
+export function isInvalidPinError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const e = err as { code?: string; message?: string };
+  return e.code === '42501' || (e.message?.toLowerCase().includes('pin invalide') ?? false);
 }
 
-export async function pushRemoteState<T>(profileId: ProfileId, payload: T): Promise<void> {
+export async function verifyRemotePin(pin: string): Promise<boolean> {
+  if (!supabase) return true;
+  const { data, error } = await supabase.rpc('verify_app_pin', { p_pin: pin });
+  if (error) throw error;
+  return Boolean(data);
+}
+
+export async function fetchRemoteState<T>(
+  profileId: ProfileId,
+  pin: string
+): Promise<T | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('get_breeding_state', {
+    p_profile_id: profileId,
+    p_pin: pin,
+  });
+  if (error) throw error;
+  return (data as T | null) ?? null;
+}
+
+export async function pushRemoteState<T>(
+  profileId: ProfileId,
+  pin: string,
+  payload: T
+): Promise<void> {
   if (!supabase) return;
-  const { error } = await supabase.from('breeding_state').upsert(
-    {
-      profile_id: profileId,
-      data: payload,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'profile_id' }
-  );
+  const { error } = await supabase.rpc('save_breeding_state', {
+    p_profile_id: profileId,
+    p_pin: pin,
+    p_data: payload,
+  });
   if (error) throw error;
 }

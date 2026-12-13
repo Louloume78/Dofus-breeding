@@ -38,6 +38,28 @@ export const PROFILES: Profile[] = [
 ];
 
 export const ACTIVE_PROFILE_KEY = 'dofus-elevage-active-profile';
+export const APP_PIN_KEY = 'dofus-elevage-pin';
+
+export function loadSavedPin(): string | null {
+  try {
+    const raw = localStorage.getItem(APP_PIN_KEY);
+    return raw && raw.length > 0 ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+export function savePin(pin: string | null): void {
+  try {
+    if (pin === null || pin.length === 0) {
+      localStorage.removeItem(APP_PIN_KEY);
+    } else {
+      localStorage.setItem(APP_PIN_KEY, pin);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function getProfileById(id: string | null): Profile | null {
   if (!id) return null;

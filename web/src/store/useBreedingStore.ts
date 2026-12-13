@@ -20,7 +20,12 @@ import {
 import { getCatalog } from '../data';
 import seedLouis from '../data/seed-louis.json';
 import { getProfileById, type ProfileId } from '../core/profiles';
-import { fetchRemoteState, isSupabaseConfigured, pushRemoteState } from '../core/supabase';
+import {
+  fetchRemoteState,
+  isInvalidPinError,
+  isSupabaseConfigured,
+  pushRemoteState,
+} from '../core/supabase';
 
 const LEGACY_STORAGE_KEY = 'dofus-elevage-v1';
 
@@ -95,13 +100,20 @@ function uid(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-export function useBreedingStore(profileId: ProfileId = 'louis', readOnly = false) {
+export function useBreedingStore(
+  profileId: ProfileId = 'louis',
+  readOnly = false,
+  pin: string | null = null,
+  onInvalidPin?: () => void
+) {
   const [state, setState] = useState<PersistedState>(() => loadInitial(profileId));
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(
     isSupabaseConfigured ? 'loading' : 'local'
   );
   const remoteReadyRef = useRef(false);
   const skipNextPushRef = useRef(false);
+  const onInvalidPinRef = useRef(onInvalidPin);
+  onInvalidPinRef.current = onInvalidPin;
 
   const commit = useCallback(
     (updater: PersistedState | ((prev: PersistedState) => PersistedState)) => {
@@ -113,7 +125,7 @@ export function useBreedingStore(profileId: ProfileId = 'louis', readOnly = fals
 
   // Initial fetch from Supabase when configured
   useEffect(() => {
-    if (!isSupabaseConfigured) {
+    if (!isSupabaseConfigured || !pin) {
       setSyncStatus('local');
       remoteReadyRef.current = false;
       return;
@@ -124,7 +136,7 @@ export function useBreedingStore(profileId: ProfileId = 'louis', readOnly = fals
     setSyncStatus('loading');
     remoteReadyRef.current = false;
 
-    fetchRemoteState<Partial<PersistedState>>(profileId)
+    fetchRemoteState<Partial<PersistedState>>(profileId, pin)
       .then((remote) => {
         if (cancelled) return;
         if (remote) {
@@ -142,16 +154,20 @@ export function useBreedingStore(profileId: ProfileId = 'louis', readOnly = fals
         remoteReadyRef.current = true;
         setSyncStatus('synced');
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return;
         remoteReadyRef.current = false;
+        if (isInvalidPinError(err)) {
+          onInvalidPinRef.current?.();
+          return;
+        }
         setSyncStatus('error');
       });
 
     return () => {
       cancelled = true;
     };
-  }, [profileId, readOnly]);
+  }, [pin, profileId, readOnly]);
 
   // Persist locally (edit mode only) and push debounced updates to Supabase
   useEffect(() => {
@@ -163,7 +179,7 @@ export function useBreedingStore(profileId: ProfileId = 'louis', readOnly = fals
       // ignore quota errors
     }
 
-    if (!isSupabaseConfigured || !remoteReadyRef.current) return;
+    if (!isSupabaseConfigured || !pin || !remoteReadyRef.current) return;
     if (skipNextPushRef.current) {
       skipNextPushRef.current = false;
       return;
@@ -171,13 +187,19 @@ export function useBreedingStore(profileId: ProfileId = 'louis', readOnly = fals
 
     setSyncStatus('saving');
     const timer = window.setTimeout(() => {
-      pushRemoteState(profileId, state)
+      pushRemoteState(profileId, pin, state)
         .then(() => setSyncStatus('synced'))
-        .catch(() => setSyncStatus('error'));
+        .catch((err) => {
+          if (isInvalidPinError(err)) {
+            onInvalidPinRef.current?.();
+            return;
+          }
+          setSyncStatus('error');
+        });
     }, 500);
 
     return () => window.clearTimeout(timer);
-  }, [profileId, readOnly, state]);
+  }, [pin, profileId, readOnly, state]);
 
   const addMount = useCallback(
     (payload: Omit<MountInstance, 'id' | 'createdAt'>) => {

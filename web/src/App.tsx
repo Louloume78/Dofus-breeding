@@ -7,6 +7,7 @@ import {
   FlaskConical,
   History,
   ListChecks,
+  Lock,
   Pencil,
   Target,
   Timer,
@@ -15,13 +16,16 @@ import type { Species } from './core/types';
 import {
   getProfileById,
   loadActiveSession,
+  loadSavedPin,
   PROFILES,
   saveActiveSession,
+  savePin,
   type AccessMode,
   type Profile,
   type ProfileId,
   type ProfileSession,
 } from './core/profiles';
+import { isSupabaseConfigured, verifyRemotePin } from './core/supabase';
 import { getCatalog, SPECIES_META } from './data';
 import { useBreedingStore, type SyncStatus } from './store/useBreedingStore';
 import { TrombinoscopePage } from './pages/TrombinoscopePage';
@@ -53,6 +57,7 @@ const SYNC_LABEL: Record<SyncStatus, { text: string; dot: string }> = {
 };
 
 export default function App() {
+  const [pin, setPin] = useState<string | null>(() => (isSupabaseConfigured ? loadSavedPin() : null));
   const [session, setSession] = useState<ProfileSession | null>(loadActiveSession);
 
   function handleSelectSession(profileId: ProfileId, mode: AccessMode) {
@@ -66,20 +71,47 @@ export default function App() {
     setSession(null);
   }
 
+  function handleUnlock(validPin: string) {
+    savePin(validPin);
+    setPin(validPin);
+  }
+
+  function handleLock() {
+    savePin(null);
+    setPin(null);
+  }
+
+  if (isSupabaseConfigured && !pin) {
+    return <PinGate onUnlock={handleUnlock} />;
+  }
+
   const profile = getProfileById(session?.profileId ?? null);
 
   if (!profile || !session) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-950 p-4 text-slate-100">
         <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-6 shadow-2xl">
-          <div className="mb-6 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-lg font-bold text-slate-950">
-              D
+          <div className="mb-6 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-lg font-bold text-slate-950">
+                D
+              </div>
+              <div>
+                <h1 className="text-lg font-bold text-white">Élevage Dofus</h1>
+                <p className="text-xs text-slate-400">Qui se connecte ?</p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-lg font-bold text-white">Élevage Dofus</h1>
-              <p className="text-xs text-slate-400">Qui se connecte ?</p>
-            </div>
+            {isSupabaseConfigured && (
+              <button
+                type="button"
+                onClick={handleLock}
+                title="Verrouiller l'accès"
+                className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-xs font-medium text-slate-400 transition hover:border-amber-500/50 hover:text-white"
+              >
+                <Lock className="h-3.5 w-3.5" />
+                Verrouiller
+              </button>
+            )}
           </div>
 
           <div className="space-y-3">
@@ -134,20 +166,99 @@ export default function App() {
       key={`${profile.id}-${session.mode}`}
       profile={profile}
       mode={session.mode}
+      pin={pin}
+      onInvalidPin={handleLock}
       onChangeMode={(nextMode) => handleSelectSession(profile.id, nextMode)}
       onSwitchProfile={handleSwitchProfile}
     />
   );
 }
 
+function PinGate({ onUnlock }: { onUnlock: (pin: string) => void }) {
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = value.trim();
+    if (!trimmed) return;
+    setChecking(true);
+    setError(null);
+    try {
+      const ok = await verifyRemotePin(trimmed);
+      if (ok) {
+        onUnlock(trimmed);
+      } else {
+        setError('PIN invalide.');
+      }
+    } catch {
+      setError('Impossible de vérifier le PIN (vérifie la configuration Supabase).');
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-950 p-4 text-slate-100">
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-sm rounded-2xl border border-slate-800 bg-slate-900/90 p-6 shadow-2xl"
+      >
+        <div className="mb-5 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500 text-slate-950">
+            <Lock className="h-5 w-5" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold text-white">Élevage Dofus</h1>
+            <p className="text-xs text-slate-400">Accès protégé par PIN</p>
+          </div>
+        </div>
+
+        <label className="mb-1.5 block text-xs font-medium text-slate-300" htmlFor="app-pin">
+          Code PIN
+        </label>
+        <input
+          id="app-pin"
+          type="password"
+          autoFocus
+          autoComplete="off"
+          placeholder="Entrez le PIN commun"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2.5 text-sm text-white placeholder-slate-500 outline-none transition focus:border-amber-500"
+        />
+
+        {error && (
+          <p className="mt-2.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+            {error}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={checking || !value.trim()}
+          className="mt-4 w-full rounded-lg bg-amber-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {checking ? 'Vérification…' : 'Déverrouiller'}
+        </button>
+      </form>
+    </div>
+  );
+}
+
 function BreedingWorkspace({
   profile,
   mode,
+  pin,
+  onInvalidPin,
   onChangeMode,
   onSwitchProfile,
 }: {
   profile: Profile;
   mode: AccessMode;
+  pin: string | null;
+  onInvalidPin: () => void;
   onChangeMode: (mode: AccessMode) => void;
   onSwitchProfile: () => void;
 }) {
@@ -159,7 +270,7 @@ function BreedingWorkspace({
   } | null>(null);
 
   const readOnly = mode === 'readonly';
-  const store = useBreedingStore(profile.id, readOnly);
+  const store = useBreedingStore(profile.id, readOnly, pin, onInvalidPin);
   const syncInfo = SYNC_LABEL[store.syncStatus];
   const catalog = useMemo(() => getCatalog(species), [species]);
   const speciesMounts = useMemo(

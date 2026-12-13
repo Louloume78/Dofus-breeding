@@ -1,0 +1,852 @@
+[
+  {
+    "id": "seed-dd-1",
+    "species": "dragodinde",
+    "defId": "dd:001",
+    "code": "0011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-2",
+    "species": "dragodinde",
+    "defId": "dd:001",
+    "code": "0011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-3",
+    "species": "dragodinde",
+    "defId": "dd:001",
+    "code": "0011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-4",
+    "species": "dragodinde",
+    "defId": "dd:001",
+    "code": "0011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-5",
+    "species": "dragodinde",
+    "defId": "dd:001",
+    "code": "0012",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-6",
+    "species": "dragodinde",
+    "defId": "dd:001",
+    "code": "0012",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-7",
+    "species": "dragodinde",
+    "defId": "dd:001",
+    "code": "0012",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-8",
+    "species": "dragodinde",
+    "defId": "dd:002",
+    "code": "0021",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-9",
+    "species": "dragodinde",
+    "defId": "dd:002",
+    "code": "0021",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-10",
+    "species": "dragodinde",
+    "defId": "dd:002",
+    "code": "0022",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-11",
+    "species": "dragodinde",
+    "defId": "dd:002",
+    "code": "0022",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-12",
+    "species": "dragodinde",
+    "defId": "dd:003",
+    "code": "0031",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-13",
+    "species": "dragodinde",
+    "defId": "dd:003",
+    "code": "0031",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-14",
+    "species": "dragodinde",
+    "defId": "dd:003",
+    "code": "0031",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-15",
+    "species": "dragodinde",
+    "defId": "dd:003",
+    "code": "0031",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-16",
+    "species": "dragodinde",
+    "defId": "dd:003",
+    "code": "0031",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-17",
+    "species": "dragodinde",
+    "defId": "dd:003",
+    "code": "0031",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-18",
+    "species": "dragodinde",
+    "defId": "dd:003",
+    "code": "0031",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-19",
+    "species": "dragodinde",
+    "defId": "dd:003",
+    "code": "0032",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-20",
+    "species": "dragodinde",
+    "defId": "dd:003",
+    "code": "0032",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-21",
+    "species": "dragodinde",
+    "defId": "dd:003",
+    "code": "0032",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-22",
+    "species": "dragodinde",
+    "defId": "dd:003",
+    "code": "0032",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-23",
+    "species": "dragodinde",
+    "defId": "dd:003",
+    "code": "0032",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-24",
+    "species": "dragodinde",
+    "defId": "dd:101",
+    "code": "1011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-25",
+    "species": "dragodinde",
+    "defId": "dd:101",
+    "code": "1011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-26",
+    "species": "dragodinde",
+    "defId": "dd:101",
+    "code": "1012",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-27",
+    "species": "dragodinde",
+    "defId": "dd:102",
+    "code": "1021",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-28",
+    "species": "dragodinde",
+    "defId": "dd:102",
+    "code": "1021",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-29",
+    "species": "dragodinde",
+    "defId": "dd:102",
+    "code": "1022",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-30",
+    "species": "dragodinde",
+    "defId": "dd:103",
+    "code": "1031",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-31",
+    "species": "dragodinde",
+    "defId": "dd:103",
+    "code": "1031",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-32",
+    "species": "dragodinde",
+    "defId": "dd:103",
+    "code": "1031",
+    "sex": "M",
+    "state": "sterile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-33",
+    "species": "dragodinde",
+    "defId": "dd:103",
+    "code": "1031",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-34",
+    "species": "dragodinde",
+    "defId": "dd:103",
+    "code": "1032",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-35",
+    "species": "dragodinde",
+    "defId": "dd:103",
+    "code": "1032",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-36",
+    "species": "dragodinde",
+    "defId": "dd:201",
+    "code": "2011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-37",
+    "species": "dragodinde",
+    "defId": "dd:201",
+    "code": "2011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-38",
+    "species": "dragodinde",
+    "defId": "dd:201",
+    "code": "2011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-39",
+    "species": "dragodinde",
+    "defId": "dd:201",
+    "code": "2011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-40",
+    "species": "dragodinde",
+    "defId": "dd:201",
+    "code": "2011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-41",
+    "species": "dragodinde",
+    "defId": "dd:201",
+    "code": "2012",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-42",
+    "species": "dragodinde",
+    "defId": "dd:201",
+    "code": "2012",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-43",
+    "species": "dragodinde",
+    "defId": "dd:202",
+    "code": "2021",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-44",
+    "species": "dragodinde",
+    "defId": "dd:202",
+    "code": "2021",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-45",
+    "species": "dragodinde",
+    "defId": "dd:202",
+    "code": "2022",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-46",
+    "species": "dragodinde",
+    "defId": "dd:202",
+    "code": "2022",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-47",
+    "species": "dragodinde",
+    "defId": "dd:304",
+    "code": "3042",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-48",
+    "species": "dragodinde",
+    "defId": "dd:307",
+    "code": "3071",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-49",
+    "species": "dragodinde",
+    "defId": "dd:307",
+    "code": "3071",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-50",
+    "species": "dragodinde",
+    "defId": "dd:307",
+    "code": "3071",
+    "sex": "M",
+    "state": "sterile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-51",
+    "species": "dragodinde",
+    "defId": "dd:307",
+    "code": "3072",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-52",
+    "species": "dragodinde",
+    "defId": "dd:307",
+    "code": "3072",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-53",
+    "species": "dragodinde",
+    "defId": "dd:401",
+    "code": "4011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-54",
+    "species": "dragodinde",
+    "defId": "dd:401",
+    "code": "4011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-55",
+    "species": "dragodinde",
+    "defId": "dd:401",
+    "code": "4011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-56",
+    "species": "dragodinde",
+    "defId": "dd:401",
+    "code": "4011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-57",
+    "species": "dragodinde",
+    "defId": "dd:401",
+    "code": "4011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-58",
+    "species": "dragodinde",
+    "defId": "dd:401",
+    "code": "4012",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-59",
+    "species": "dragodinde",
+    "defId": "dd:401",
+    "code": "4012",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-60",
+    "species": "dragodinde",
+    "defId": "dd:401",
+    "code": "4012",
+    "sex": "F",
+    "state": "sterile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-61",
+    "species": "dragodinde",
+    "defId": "dd:402",
+    "code": "4021",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-62",
+    "species": "dragodinde",
+    "defId": "dd:402",
+    "code": "4021",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-63",
+    "species": "dragodinde",
+    "defId": "dd:402",
+    "code": "4021",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-64",
+    "species": "dragodinde",
+    "defId": "dd:402",
+    "code": "4021",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-65",
+    "species": "dragodinde",
+    "defId": "dd:402",
+    "code": "4021",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-66",
+    "species": "dragodinde",
+    "defId": "dd:402",
+    "code": "4021",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-67",
+    "species": "dragodinde",
+    "defId": "dd:402",
+    "code": "4022",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-68",
+    "species": "dragodinde",
+    "defId": "dd:507",
+    "code": "5071",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-69",
+    "species": "dragodinde",
+    "defId": "dd:507",
+    "code": "5072",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-70",
+    "species": "dragodinde",
+    "defId": "dd:507",
+    "code": "5072",
+    "sex": "F",
+    "state": "sterile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-71",
+    "species": "dragodinde",
+    "defId": "dd:510",
+    "code": "5101",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-72",
+    "species": "dragodinde",
+    "defId": "dd:510",
+    "code": "5101",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-73",
+    "species": "dragodinde",
+    "defId": "dd:510",
+    "code": "5101",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-74",
+    "species": "dragodinde",
+    "defId": "dd:510",
+    "code": "5101",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-75",
+    "species": "dragodinde",
+    "defId": "dd:510",
+    "code": "5102",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-76",
+    "species": "dragodinde",
+    "defId": "dd:510",
+    "code": "5102",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-77",
+    "species": "dragodinde",
+    "defId": "dd:511",
+    "code": "5111",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-78",
+    "species": "dragodinde",
+    "defId": "dd:511",
+    "code": "5111",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-79",
+    "species": "dragodinde",
+    "defId": "dd:701",
+    "code": "7011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-80",
+    "species": "dragodinde",
+    "defId": "dd:701",
+    "code": "7011",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-81",
+    "species": "dragodinde",
+    "defId": "dd:702",
+    "code": "7021",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-82",
+    "species": "dragodinde",
+    "defId": "dd:702",
+    "code": "7022",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-83",
+    "species": "dragodinde",
+    "defId": "dd:715",
+    "code": "7151",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-84",
+    "species": "dragodinde",
+    "defId": "dd:802",
+    "code": "8021",
+    "sex": "M",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  },
+  {
+    "id": "seed-dd-85",
+    "species": "dragodinde",
+    "defId": "dd:912",
+    "code": "9122",
+    "sex": "F",
+    "state": "fertile",
+    "isWild": true,
+    "createdAt": "2026-12-13T00:00:00.000Z"
+  }
+]

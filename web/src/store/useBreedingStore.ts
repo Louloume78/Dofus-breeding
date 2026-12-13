@@ -1,0 +1,594 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type {
+  BreedingEvent,
+  Enclos,
+  FertilityState,
+  FuelTierMix,
+  Goal,
+  MountInstance,
+  Sex,
+  Species,
+} from '../core/types';
+import { buildCode } from '../core/codes';
+import {
+  BASE_GAUGE_POINTS,
+  computeFuelDurationSec,
+  DEFAULT_TIER_MIX,
+  ENCLOS_CAPACITY,
+  unlockedEnclosCount,
+} from '../core/enclos';
+import { getCatalog } from '../data';
+import seedLouis from '../data/seed-louis.json';
+import { getProfileById, type ProfileId } from '../core/profiles';
+import { fetchRemoteState, isSupabaseConfigured, pushRemoteState } from '../core/supabase';
+
+const LEGACY_STORAGE_KEY = 'dofus-elevage-v1';
+
+export type SyncStatus = 'local' | 'loading' | 'synced' | 'saving' | 'error';
+
+function storageKeyFor(profileId: ProfileId): string {
+  return `${LEGACY_STORAGE_KEY}:${profileId}`;
+}
+
+interface PersistedState {
+  mounts: MountInstance[];
+  goals: Goal[];
+  history: BreedingEvent[];
+  breederLevel: number;
+  enclos: Enclos[];
+}
+
+function makeDefaultEnclos(): Enclos[] {
+  return Array.from({ length: 6 }, (_, i) => ({
+    id: i + 1,
+    label: `Enclos ${i + 1}`,
+    mountIds: [],
+    tierMix: { ...DEFAULT_TIER_MIX },
+    durationSec: BASE_GAUGE_POINTS,
+  }));
+}
+
+function normalizeState(
+  parsed: Partial<PersistedState>,
+  defaultLevel: number
+): PersistedState {
+  const breederLevel =
+    typeof parsed.breederLevel === 'number' ? parsed.breederLevel : defaultLevel;
+  const enclos =
+    Array.isArray(parsed.enclos) && parsed.enclos.length === 6
+      ? parsed.enclos
+      : makeDefaultEnclos();
+  return {
+    mounts: Array.isArray(parsed.mounts) ? parsed.mounts : [],
+    goals: Array.isArray(parsed.goals) ? parsed.goals : [],
+    history: Array.isArray(parsed.history) ? parsed.history : [],
+    breederLevel,
+    enclos,
+  };
+}
+
+function loadInitial(profileId: ProfileId): PersistedState {
+  const profile = getProfileById(profileId);
+  const defaultLevel = profile?.defaultBreederLevel ?? 145;
+  const shouldSeedLouis = profile?.seedLouis ?? false;
+
+  try {
+    const raw =
+      localStorage.getItem(storageKeyFor(profileId)) ??
+      (profileId === 'louis' ? localStorage.getItem(LEGACY_STORAGE_KEY) : null);
+    if (raw) {
+      return normalizeState(JSON.parse(raw) as Partial<PersistedState>, defaultLevel);
+    }
+  } catch {
+    // ignore corrupt localStorage
+  }
+  return {
+    mounts: shouldSeedLouis ? (seedLouis as MountInstance[]) : [],
+    goals: [],
+    history: [],
+    breederLevel: defaultLevel,
+    enclos: makeDefaultEnclos(),
+  };
+}
+
+function uid(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function useBreedingStore(profileId: ProfileId = 'louis', readOnly = false) {
+  const [state, setState] = useState<PersistedState>(() => loadInitial(profileId));
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(
+    isSupabaseConfigured ? 'loading' : 'local'
+  );
+  const remoteReadyRef = useRef(false);
+  const skipNextPushRef = useRef(false);
+
+  const commit = useCallback(
+    (updater: PersistedState | ((prev: PersistedState) => PersistedState)) => {
+      if (readOnly) return;
+      setState(updater);
+    },
+    [readOnly]
+  );
+
+  // Initial fetch from Supabase when configured
+  useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setSyncStatus('local');
+      remoteReadyRef.current = false;
+      return;
+    }
+
+    let cancelled = false;
+    const defaultLevel = getProfileById(profileId)?.defaultBreederLevel ?? 145;
+    setSyncStatus('loading');
+    remoteReadyRef.current = false;
+
+    fetchRemoteState<Partial<PersistedState>>(profileId)
+      .then((remote) => {
+        if (cancelled) return;
+        if (remote) {
+          skipNextPushRef.current = true;
+          const normalized = normalizeState(remote, defaultLevel);
+          setState(normalized);
+          try {
+            if (!readOnly) {
+              localStorage.setItem(storageKeyFor(profileId), JSON.stringify(normalized));
+            }
+          } catch {
+            // ignore quota errors
+          }
+        }
+        remoteReadyRef.current = true;
+        setSyncStatus('synced');
+      })
+      .catch(() => {
+        if (cancelled) return;
+        remoteReadyRef.current = false;
+        setSyncStatus('error');
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [profileId, readOnly]);
+
+  // Persist locally (edit mode only) and push debounced updates to Supabase
+  useEffect(() => {
+    if (readOnly) return;
+
+    try {
+      localStorage.setItem(storageKeyFor(profileId), JSON.stringify(state));
+    } catch {
+      // ignore quota errors
+    }
+
+    if (!isSupabaseConfigured || !remoteReadyRef.current) return;
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false;
+      return;
+    }
+
+    setSyncStatus('saving');
+    const timer = window.setTimeout(() => {
+      pushRemoteState(profileId, state)
+        .then(() => setSyncStatus('synced'))
+        .catch(() => setSyncStatus('error'));
+    }, 500);
+
+    return () => window.clearTimeout(timer);
+  }, [profileId, readOnly, state]);
+
+  const addMount = useCallback(
+    (payload: Omit<MountInstance, 'id' | 'createdAt'>) => {
+      if (readOnly) return null;
+      const inst: MountInstance = {
+        ...payload,
+        id: uid('m'),
+        createdAt: new Date().toISOString(),
+      };
+      commit((prev) => ({ ...prev, mounts: [inst, ...prev.mounts] }));
+      return inst;
+    },
+    [commit, readOnly]
+  );
+
+  const addMountsBatch = useCallback(
+    (payloads: Array<Omit<MountInstance, 'id' | 'createdAt'>>) => {
+      if (readOnly || payloads.length === 0) return;
+      const now = new Date().toISOString();
+      const created: MountInstance[] = payloads.map((p) => ({
+        ...p,
+        id: uid('m'),
+        createdAt: now,
+      }));
+      commit((prev) => ({ ...prev, mounts: [...created, ...prev.mounts] }));
+    },
+    [commit, readOnly]
+  );
+
+  const updateMountState = useCallback(
+    (id: string, next: FertilityState) => {
+      commit((prev) => ({
+        ...prev,
+        mounts: prev.mounts.map((m) => (m.id === id ? { ...m, state: next } : m)),
+      }));
+    },
+    [commit]
+  );
+
+  const updateMount = useCallback(
+    (id: string, patch: Partial<Omit<MountInstance, 'id'>>) => {
+      commit((prev) => ({
+        ...prev,
+        mounts: prev.mounts.map((m) => (m.id === id ? { ...m, ...patch } : m)),
+      }));
+    },
+    [commit]
+  );
+
+  const deleteMount = useCallback(
+    (id: string) => {
+      commit((prev) => ({
+        ...prev,
+        mounts: prev.mounts.filter((m) => m.id !== id),
+        enclos: prev.enclos.map((e) => ({
+          ...e,
+          mountIds: e.mountIds.filter((mid) => mid !== id),
+        })),
+      }));
+    },
+    [commit]
+  );
+
+  const recordBreeding = useCallback(
+    (
+      species: Species,
+      p1: MountInstance,
+      p2: MountInstance,
+      babyDefId: string,
+      babySex: Sex
+    ): { event: BreedingEvent; baby: MountInstance } | null => {
+      if (readOnly) return null;
+      const catalog = getCatalog(species);
+      const babyDef = catalog.find((d) => d.id === babyDefId);
+      if (!babyDef) return null;
+
+      const baby: MountInstance = {
+        id: uid('m'),
+        species,
+        defId: babyDef.id,
+        code: buildCode(babyDef, babySex),
+        sex: babySex,
+        state: 'fertile',
+        isWild: false,
+        p1Id: p1.id,
+        p2Id: p2.id,
+        p1DefId: p1.defId,
+        p2DefId: p2.defId,
+        note: `Né de ${p1.code} × ${p2.code}`,
+        createdAt: new Date().toISOString(),
+      };
+
+      const event: BreedingEvent = {
+        id: uid('ev'),
+        species,
+        p1Id: p1.id,
+        p2Id: p2.id,
+        p1PrevState: p1.state,
+        p2PrevState: p2.state,
+        babyIds: [baby.id],
+        createdAt: new Date().toISOString(),
+      };
+
+      commit((prev) => ({
+        ...prev,
+        mounts: [
+          baby,
+          ...prev.mounts.map((m) =>
+            m.id === p1.id || m.id === p2.id ? { ...m, state: 'sterile' as const } : m
+          ),
+        ],
+        enclos: prev.enclos.map((e) => ({
+          ...e,
+          mountIds: e.mountIds.filter((mid) => mid !== p1.id && mid !== p2.id),
+        })),
+        history: [event, ...prev.history],
+      }));
+
+      return { event, baby };
+    },
+    [commit, readOnly]
+  );
+
+  const addExtraBabyToEvent = useCallback(
+    (eventId: string, babyDefId: string, babySex: Sex) => {
+      commit((prev) => {
+        const ev = prev.history.find((h) => h.id === eventId);
+        if (!ev) return prev;
+        const p1 = prev.mounts.find((m) => m.id === ev.p1Id);
+        const p2 = prev.mounts.find((m) => m.id === ev.p2Id);
+        const catalog = getCatalog(ev.species);
+        const babyDef = catalog.find((d) => d.id === babyDefId);
+        if (!babyDef) return prev;
+
+        const baby: MountInstance = {
+          id: uid('m'),
+          species: ev.species,
+          defId: babyDef.id,
+          code: buildCode(babyDef, babySex),
+          sex: babySex,
+          state: 'fertile',
+          isWild: false,
+          p1Id: ev.p1Id,
+          p2Id: ev.p2Id,
+          p1DefId: p1?.defId,
+          p2DefId: p2?.defId,
+          note: `2ᵉ bébé (Reproductrice) de ${p1?.code ?? '?'} × ${p2?.code ?? '?'}`,
+          createdAt: new Date().toISOString(),
+        };
+
+        return {
+          ...prev,
+          mounts: [baby, ...prev.mounts],
+          history: prev.history.map((h) =>
+            h.id === eventId ? { ...h, babyIds: [...h.babyIds, baby.id] } : h
+          ),
+        };
+      });
+    },
+    [commit]
+  );
+
+  const undoBreedingEvent = useCallback(
+    (eventId: string) => {
+      commit((prev) => {
+        const ev = prev.history.find((h) => h.id === eventId);
+        if (!ev) return prev;
+        const babySet = new Set(ev.babyIds);
+        return {
+          ...prev,
+          mounts: prev.mounts
+            .filter((m) => !babySet.has(m.id))
+            .map((m) => {
+              if (m.id === ev.p1Id) return { ...m, state: ev.p1PrevState ?? 'feconde' };
+              if (m.id === ev.p2Id) return { ...m, state: ev.p2PrevState ?? 'feconde' };
+              return m;
+            }),
+          enclos: prev.enclos.map((e) => ({
+            ...e,
+            mountIds: e.mountIds.filter((mid) => !babySet.has(mid)),
+          })),
+          history: prev.history.filter((h) => h.id !== eventId),
+        };
+      });
+    },
+    [commit]
+  );
+
+  // === Enclos & minuteurs RTC ===
+  const setBreederLevel = useCallback(
+    (lvl: number) => {
+      const clamped = Math.max(0, Math.min(200, Math.floor(lvl || 0)));
+      commit((prev) => ({ ...prev, breederLevel: clamped }));
+    },
+    [commit]
+  );
+
+  const assignMountsToEnclos = useCallback(
+    (enclosId: number, mountIds: string[]) => {
+      commit((prev) => {
+        const targetSet = new Set(mountIds);
+        return {
+          ...prev,
+          enclos: prev.enclos.map((e) => {
+            if (e.id !== enclosId) {
+              // Remove from other enclos to avoid duplicate placement
+              return { ...e, mountIds: e.mountIds.filter((id) => !targetSet.has(id)) };
+            }
+            const merged = Array.from(new Set([...e.mountIds, ...mountIds])).slice(
+              0,
+              ENCLOS_CAPACITY
+            );
+            return { ...e, mountIds: merged };
+          }),
+        };
+      });
+    },
+    [commit]
+  );
+
+  const removeMountFromEnclos = useCallback(
+    (enclosId: number, mountId: string) => {
+      commit((prev) => ({
+        ...prev,
+        enclos: prev.enclos.map((e) =>
+          e.id === enclosId ? { ...e, mountIds: e.mountIds.filter((id) => id !== mountId) } : e
+        ),
+      }));
+    },
+    [commit]
+  );
+
+  const updateEnclosTierMix = useCallback(
+    (enclosId: number, tierMix: FuelTierMix) => {
+      const durationSec = computeFuelDurationSec(tierMix);
+      commit((prev) => ({
+        ...prev,
+        enclos: prev.enclos.map((e) =>
+          e.id === enclosId ? { ...e, tierMix, durationSec } : e
+        ),
+      }));
+    },
+    [commit]
+  );
+
+  const startEnclosTimer = useCallback(
+    (enclosId: number, customDurationSec?: number) => {
+      const now = Date.now();
+      commit((prev) => ({
+        ...prev,
+        enclos: prev.enclos.map((e) => {
+          if (e.id !== enclosId) return e;
+          const dur = customDurationSec ?? e.durationSec;
+          return {
+            ...e,
+            durationSec: dur,
+            startedAt: now,
+            endAt: now + dur * 1000,
+            notified: false,
+          };
+        }),
+      }));
+    },
+    [commit]
+  );
+
+  const stopEnclosTimer = useCallback(
+    (enclosId: number) => {
+      commit((prev) => ({
+        ...prev,
+        enclos: prev.enclos.map((e) =>
+          e.id === enclosId
+            ? { ...e, startedAt: undefined, endAt: undefined, notified: false }
+            : e
+        ),
+      }));
+    },
+    [commit]
+  );
+
+  const markEnclosNotified = useCallback(
+    (enclosId: number) => {
+      commit((prev) => ({
+        ...prev,
+        enclos: prev.enclos.map((e) => (e.id === enclosId ? { ...e, notified: true } : e)),
+      }));
+    },
+    [commit]
+  );
+
+  const validateEnclosBatchFeconde = useCallback(
+    (enclosId: number) => {
+      commit((prev) => {
+        const target = prev.enclos.find((e) => e.id === enclosId);
+        if (!target) return prev;
+        const ids = new Set(target.mountIds);
+        return {
+          ...prev,
+          mounts: prev.mounts.map((m) =>
+            ids.has(m.id) ? { ...m, state: 'feconde' as const } : m
+          ),
+          enclos: prev.enclos.map((e) =>
+            e.id === enclosId
+              ? {
+                  ...e,
+                  mountIds: [],
+                  startedAt: undefined,
+                  endAt: undefined,
+                  notified: false,
+                }
+              : e
+          ),
+        };
+      });
+    },
+    [commit]
+  );
+
+  const addGoal = useCallback(
+    (species: Species, targetDefId: string, targetCount: number, priority: 'high' | 'normal') => {
+      const goal: Goal = {
+        id: uid('g'),
+        species,
+        targetDefId,
+        targetCount: Math.max(1, targetCount),
+        priority,
+      };
+      commit((prev) => ({ ...prev, goals: [...prev.goals, goal] }));
+    },
+    [commit]
+  );
+
+  const updateGoal = useCallback(
+    (id: string, patch: Partial<Omit<Goal, 'id'>>) => {
+      commit((prev) => ({
+        ...prev,
+        goals: prev.goals.map((g) => (g.id === id ? { ...g, ...patch } : g)),
+      }));
+    },
+    [commit]
+  );
+
+  const deleteGoal = useCallback(
+    (id: string) => {
+      commit((prev) => ({ ...prev, goals: prev.goals.filter((g) => g.id !== id) }));
+    },
+    [commit]
+  );
+
+  const importSeedLouis = useCallback(() => {
+    commit((prev) => ({
+      ...prev,
+      mounts: [
+        ...(seedLouis as MountInstance[]),
+        ...prev.mounts.filter((m) => !m.id.startsWith('seed-dd-')),
+      ],
+    }));
+  }, [commit]);
+
+  const exportJson = useCallback(() => JSON.stringify(state, null, 2), [state]);
+
+  const importJson = useCallback(
+    (raw: string): { ok: boolean; error?: string } => {
+      if (readOnly) {
+        return { ok: false, error: 'Mode lecture seule : import désactivé.' };
+      }
+      try {
+        const parsed = JSON.parse(raw) as Partial<PersistedState>;
+        if (!Array.isArray(parsed.mounts)) {
+          return { ok: false, error: 'Format JSON invalide (champ mounts manquant).' };
+        }
+        const defaultLevel = getProfileById(profileId)?.defaultBreederLevel ?? 145;
+        commit(normalizeState(parsed, defaultLevel));
+        return { ok: true };
+      } catch {
+        return { ok: false, error: 'Impossible de lire le fichier JSON.' };
+      }
+    },
+    [commit, profileId, readOnly]
+  );
+
+  return {
+    mounts: state.mounts,
+    goals: state.goals,
+    history: state.history,
+    breederLevel: state.breederLevel,
+    unlockedEnclos: unlockedEnclosCount(state.breederLevel),
+    enclos: state.enclos,
+    readOnly,
+    syncStatus,
+    addMount,
+    addMountsBatch,
+    updateMountState,
+    updateMount,
+    deleteMount,
+    recordBreeding,
+    addExtraBabyToEvent,
+    undoBreedingEvent,
+    setBreederLevel,
+    assignMountsToEnclos,
+    removeMountFromEnclos,
+    updateEnclosTierMix,
+    startEnclosTimer,
+    stopEnclosTimer,
+    markEnclosNotified,
+    validateEnclosBatchFeconde,
+    addGoal,
+    updateGoal,
+    deleteGoal,
+    importSeedLouis,
+    exportJson,
+    importJson,
+  };
+}

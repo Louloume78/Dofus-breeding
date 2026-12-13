@@ -55,6 +55,11 @@ export function StrategyPage({
   const [allowHigherGenForLower, setAllowHigherGenForLower] = useState(false);
 
   const [choices, setChoices] = useState<Record<string, { defId: string; sex: Sex }>>({});
+  const [showAllFor, setShowAllFor] = useState<Record<string, boolean>>({});
+  const sortedCatalog = useMemo(
+    () => [...catalog].sort((a, b) => a.gen - b.gen || a.name.localeCompare(b.name, 'fr')),
+    [catalog]
+  );
   const [validatedPairs, setValidatedPairs] = useState<
     Array<{
       key: string;
@@ -230,7 +235,19 @@ export function StrategyPage({
                         <span className="mr-1 text-[11px] font-medium" style={{ color: '#047857' }}>
                           {v.babies.length + 1}ᵉ bébé :
                         </span>
-                        {viewMode === 'visual' ? (
+                        {showAllFor[`extra:${v.key}`] ? (
+                          <select
+                            value={v.extraDefId}
+                            onChange={(e) => updateValidated(v.key, { extraDefId: e.target.value })}
+                            className="app-input rounded-lg px-2.5 py-1.5 text-xs"
+                          >
+                            {sortedCatalog.map((d) => (
+                              <option key={d.id} value={d.id}>
+                                G{d.gen} · {d.name}
+                              </option>
+                            ))}
+                          </select>
+                        ) : viewMode === 'visual' ? (
                           topOutcomes.map((o) => {
                             const active = v.extraDefId === o.defId;
                             return (
@@ -263,6 +280,23 @@ export function StrategyPage({
                             ))}
                           </select>
                         )}
+                        <label
+                          className="ml-1 inline-flex cursor-pointer items-center gap-1 text-[10px] opacity-70 transition hover:opacity-100"
+                          title="Afficher toutes les variétés (si les GP ne sont pas renseignés)"
+                        >
+                          <input
+                            type="checkbox"
+                            checked={Boolean(showAllFor[`extra:${v.key}`])}
+                            onChange={(e) =>
+                              setShowAllFor((prev) => ({
+                                ...prev,
+                                [`extra:${v.key}`]: e.target.checked,
+                              }))
+                            }
+                            className="h-3 w-3 cursor-pointer rounded"
+                          />
+                          <span>Autre</span>
+                        </label>
                       </div>
 
                       <div className="ml-auto flex items-center gap-2">
@@ -411,7 +445,19 @@ export function StrategyPage({
                           : `G${p.targetGen}`}
                     </span>
 
-                    {viewMode === 'visual' ? (
+                    {showAllFor[`${p.male.id}:${p.female.id}`] ? (
+                      <select
+                        value={ch.defId}
+                        onChange={(e) => updateChoice(p, { defId: e.target.value })}
+                        className="app-input rounded-lg px-2.5 py-1.5 text-xs"
+                      >
+                        {sortedCatalog.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            G{d.gen} · {d.name}
+                          </option>
+                        ))}
+                      </select>
+                    ) : viewMode === 'visual' ? (
                       topOutcomes.map((o) => {
                         const active = ch.defId === o.defId;
                         return (
@@ -444,6 +490,24 @@ export function StrategyPage({
                         ))}
                       </select>
                     )}
+                    <label
+                      className="ml-1 inline-flex cursor-pointer items-center gap-1 text-[10px] opacity-70 transition hover:opacity-100"
+                      style={{ color: 'var(--text-faint)' }}
+                      title="Afficher toutes les variétés (si les GP ne sont pas renseignés)"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={Boolean(showAllFor[`${p.male.id}:${p.female.id}`])}
+                        onChange={(e) =>
+                          setShowAllFor((prev) => ({
+                            ...prev,
+                            [`${p.male.id}:${p.female.id}`]: e.target.checked,
+                          }))
+                        }
+                        className="h-3 w-3 cursor-pointer rounded"
+                      />
+                      <span>Autre</span>
+                    </label>
                   </div>
 
                   <div className="ml-auto flex items-center gap-2">

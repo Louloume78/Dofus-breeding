@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   BreedingEvent,
+  BreedingStatEntry,
   Enclos,
   FertilityState,
   FuelTierMix,
@@ -10,6 +11,7 @@ import type {
   Species,
 } from '../core/types';
 import { buildCode } from '../core/codes';
+import { backfillBreedingStats, buildBreedingStatEntry } from '../core/historyStats';
 import {
   BASE_GAUGE_POINTS,
   computeFuelDurationSec,
@@ -39,6 +41,7 @@ interface PersistedState {
   mounts: MountInstance[];
   goals: Goal[];
   history: BreedingEvent[];
+  breedingStats?: BreedingStatEntry[];
   breederLevel: number;
   enclos: Enclos[];
   unlockedDefIds?: string[];
@@ -67,10 +70,15 @@ function normalizeState(
   const unlockedDefIds = Array.isArray(parsed.unlockedDefIds)
     ? parsed.unlockedDefIds.filter((id): id is string => typeof id === 'string')
     : [];
+  const history = Array.isArray(parsed.history) ? parsed.history : [];
+  const mounts = Array.isArray(parsed.mounts) ? parsed.mounts : [];
+  const rawStats = Array.isArray(parsed.breedingStats) ? parsed.breedingStats : [];
+  const breedingStats = backfillBreedingStats(history, rawStats, mounts, getCatalog);
   return {
-    mounts: Array.isArray(parsed.mounts) ? parsed.mounts : [],
+    mounts,
     goals: Array.isArray(parsed.goals) ? parsed.goals : [],
-    history: Array.isArray(parsed.history) ? parsed.history : [],
+    history,
+    breedingStats,
     breederLevel,
     enclos,
     unlockedDefIds,
@@ -99,6 +107,10 @@ function loadInitial(profileId: ProfileId): PersistedState {
     breederLevel: defaultLevel,
     enclos: makeDefaultEnclos(),
   };
+}
+
+export function loadProfileBreedingStats(profileId: ProfileId): BreedingStatEntry[] {
+  return loadInitial(profileId).breedingStats ?? [];
 }
 
 function uid(prefix: string): string {
@@ -354,6 +366,16 @@ export function useBreedingStore(
         createdAt: new Date().toISOString(),
       };
 
+      const statEntry = buildBreedingStatEntry({
+        eventId: event.id,
+        species,
+        p1DefId: p1.defId,
+        p2DefId: p2.defId,
+        babyDefIds: [babyDef.id],
+        catalog,
+        createdAt: event.createdAt,
+      });
+
       commit((prev) => ({
         ...prev,
         mounts: [
@@ -367,6 +389,9 @@ export function useBreedingStore(
           mountIds: e.mountIds.filter((mid) => mid !== p1.id && mid !== p2.id),
         })),
         history: [event, ...prev.history],
+        breedingStats: statEntry
+          ? [statEntry, ...(prev.breedingStats ?? [])]
+          : prev.breedingStats,
       }));
 
       return { event, baby };
@@ -401,12 +426,38 @@ export function useBreedingStore(
           createdAt: new Date().toISOString(),
         };
 
+        const newBabyIds = [...ev.babyIds, baby.id];
+        const allMounts = [baby, ...prev.mounts];
+        const babyDefIds = newBabyIds
+          .map((id) => allMounts.find((m) => m.id === id)?.defId)
+          .filter((id): id is string => Boolean(id));
+        const p1DefId = p1?.defId;
+        const p2DefId = p2?.defId;
+        const updatedStat =
+          p1DefId && p2DefId
+            ? buildBreedingStatEntry({
+                eventId,
+                species: ev.species,
+                p1DefId,
+                p2DefId,
+                babyDefIds,
+                catalog,
+                createdAt: ev.createdAt,
+              })
+            : null;
+
         return {
           ...prev,
-          mounts: [baby, ...prev.mounts],
+          mounts: allMounts,
           history: prev.history.map((h) =>
-            h.id === eventId ? { ...h, babyIds: [...h.babyIds, baby.id] } : h
+            h.id === eventId ? { ...h, babyIds: newBabyIds } : h
           ),
+          breedingStats: updatedStat
+            ? [
+                updatedStat,
+                ...(prev.breedingStats ?? []).filter((s) => s.eventId !== eventId),
+              ]
+            : prev.breedingStats,
         };
       });
     },
@@ -433,6 +484,7 @@ export function useBreedingStore(
             mountIds: e.mountIds.filter((mid) => !babySet.has(mid)),
           })),
           history: prev.history.filter((h) => h.id !== eventId),
+          breedingStats: (prev.breedingStats ?? []).filter((s) => s.eventId !== eventId),
         };
       });
     },
@@ -687,6 +739,7 @@ export function useBreedingStore(
     mounts: state.mounts,
     goals: state.goals,
     history: state.history,
+    breedingStats: state.breedingStats ?? [],
     breederLevel: state.breederLevel,
     unlockedEnclos: unlockedEnclosCount(state.breederLevel),
     enclos: state.enclos,

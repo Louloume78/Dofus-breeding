@@ -7,6 +7,7 @@ import {
   Eye,
   FlaskConical,
   History,
+  BarChart3,
   LayoutGrid,
   List,
   ListChecks,
@@ -51,9 +52,10 @@ import { StrategyPage } from './pages/StrategyPage';
 import { BalancePage } from './pages/BalancePage';
 import { SuccesPage } from './pages/SuccesPage';
 import { HistoryPage } from './pages/HistoryPage';
+import { StatsPage } from './pages/StatsPage';
 import { CatalogPage } from './pages/CatalogPage';
 
-type TabId = 'trombi' | 'enclos' | 'sim' | 'goals' | 'strategy' | 'balance' | 'succes' | 'history' | 'catalog';
+type TabId = 'trombi' | 'enclos' | 'sim' | 'goals' | 'strategy' | 'balance' | 'succes' | 'history' | 'stats' | 'catalog';
 
 const TABS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'trombi', label: 'Trombinoscope', icon: ListChecks },
@@ -64,6 +66,7 @@ const TABS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ classN
   { id: 'succes', label: 'Succès', icon: Award },
   { id: 'sim', label: 'Simulateur', icon: FlaskConical },
   { id: 'history', label: 'Historique', icon: History },
+  { id: 'stats', label: 'Stats', icon: BarChart3 },
   { id: 'catalog', label: 'Recettes', icon: BookOpen },
 ];
 
@@ -774,6 +777,13 @@ function BreedingWorkspace({
             history={store.history}
             viewMode={viewMode}
             onUndoEvent={store.undoBreedingEvent}
+          />
+        )}
+        {tab === 'stats' && (
+          <StatsPage
+            species={species}
+            activeProfileId={profile.id}
+            activeProfileStats={store.breedingStats}
           />
         )}
         {tab === 'catalog' && (

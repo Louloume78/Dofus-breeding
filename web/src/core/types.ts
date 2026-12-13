@@ -55,6 +55,21 @@ export interface BreedingEvent {
   createdAt: string;
 }
 
+export type BreedingStatOutcome = 'success' | 'fail' | 'critical_fail';
+
+export interface BreedingStatEntry {
+  eventId: string;
+  species: Species;
+  maxParentGen: number;
+  bestBabyGen: number;
+  hasGen1Baby: boolean;
+  babyCount: number;
+  outcome: BreedingStatOutcome;
+  /** Probabilité théorique (0..100) d'obtenir au moins un bébé > maxParentGen */
+  theoreticalSuccessPct: number;
+  createdAt: string;
+}
+
 export interface FuelTierMix {
   tier1: number; // % (0..100) — Extrait (10 pts / 10s = 1 pt/s) -> 5h33m base
   tier2: number; // % — Philtre (20 pts / 10s = 2 pt/s)

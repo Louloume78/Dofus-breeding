@@ -71,6 +71,7 @@ export interface Enclos {
   startedAt?: number;   // epoch ms (RTC)
   endAt?: number;       // epoch ms (RTC)
   notified?: boolean;   // browser notification already fired for current timer
+  stage?: 1 | 2;        // 1 = 1er passage (2 jauges), 2 = 2e passage (3e jauge)
 }
 
 export interface BreedInput {

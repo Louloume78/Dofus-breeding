@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import {
   CheckCircle2,
+  Lock,
   Scale,
   ShoppingCart,
   Sparkles,
@@ -17,9 +18,11 @@ interface Props {
   catalog: MountDefinition[];
   mounts: MountInstance[];
   goals: Goal[];
+  unlockedDefIds?: string[];
 }
 
-export function BalancePage({ species, catalog, mounts, goals }: Props) {
+export function BalancePage({ species, catalog, mounts, goals, unlockedDefIds = [] }: Props) {
+  const unlockedSet = useMemo(() => new Set(unlockedDefIds), [unlockedDefIds]);
   const [includeFertile, setIncludeFertile] = useState(true);
   const [margin, setMargin] = useState(2);
   const [showOnlyUnmatched, setShowOnlyUnmatched] = useState(true);
@@ -185,65 +188,125 @@ export function BalancePage({ species, catalog, mounts, goals }: Props) {
             )}
 
             {/* À fort levier */}
-            <div className="space-y-2.5">
-              <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                À fort levier — variétés exactes couvrant le plus de montures bloquées :
-              </p>
-              {report.buyExactRecommendations.length === 0 ? (
-                <div className="app-soft rounded-2xl p-5 text-sm" style={{ color: 'var(--text-muted)' }}>
-                  Les montures bloquées restantes n&apos;ont pas de recette directe renseignée dans le catalogue.
-                </div>
-              ) : (
-                <div className="grid gap-3 md:grid-cols-2">
-                  {report.buyExactRecommendations.map((rec) => (
-                    <div
-                      key={`${rec.def.id}-${rec.sex}`}
-                      className="app-card flex items-start justify-between gap-4 rounded-2xl p-4"
-                    >
-                      <div className="flex min-w-0 items-start gap-3">
-                        <MountAvatar species={species} name={rec.def.name} size="md" />
-                        <div className="min-w-0 space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-sm font-bold">{rec.def.name}</span>
-                            <SexBadge sex={rec.sex} compact />
-                            <GenBadge gen={rec.def.gen} />
-                            {rec.isGoalRelevant && (
-                              <span
-                                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
-                                style={{ backgroundColor: 'var(--sp-soft)', color: 'var(--sp-text)' }}
-                              >
-                                <Sparkles className="h-2.5 w-2.5" />
-                                Objectif
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
-                            Débloque jusqu&apos;à <strong>{rec.totalUnlockableCount}</strong> monture{rec.totalUnlockableCount > 1 ? 's' : ''} :{' '}
-                            {rec.unlockedDefs
-                              .slice(0, 3)
-                              .map((u) => `${u.name} (${u.count})`)
-                              .join(', ')}
-                            {rec.unlockedDefs.length > 3 ? '…' : ''}
-                          </p>
-                          {rec.bestChild && (
-                            <p className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
-                              Meilleur enfant : G{rec.bestChild.gen} · {rec.bestChild.name}
-                            </p>
-                          )}
-                        </div>
+            {(() => {
+              const buyableRecs = report.buyExactRecommendations.filter((rec) =>
+                unlockedSet.has(rec.def.id)
+              );
+              const lockedRecs = report.buyExactRecommendations.filter(
+                (rec) => !unlockedSet.has(rec.def.id)
+              );
+              return (
+                <div className="space-y-5">
+                  <div className="space-y-2.5">
+                    <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                      À fort levier — variétés débloquées en Succès pouvant être achetées au marché :
+                    </p>
+                    {buyableRecs.length === 0 ? (
+                      <div className="app-soft rounded-2xl p-5 text-sm" style={{ color: 'var(--text-muted)' }}>
+                        {lockedRecs.length > 0
+                          ? "Aucune variété achetable n'est encore débloquée en Succès. Coche tes variétés déjà obtenues dans l'onglet Succès ou débloque-les par reproduction."
+                          : "Les montures bloquées restantes n'ont pas de recette directe renseignée dans le catalogue."}
                       </div>
+                    ) : (
+                      <div className="grid gap-3 md:grid-cols-2">
+                        {buyableRecs.map((rec) => (
+                          <div
+                            key={`${rec.def.id}-${rec.sex}`}
+                            className="app-card flex items-start justify-between gap-4 rounded-2xl p-4"
+                          >
+                            <div className="flex min-w-0 items-start gap-3">
+                              <MountAvatar species={species} name={rec.def.name} size="md" />
+                              <div className="min-w-0 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-sm font-bold">{rec.def.name}</span>
+                                  <span className="font-mono text-xs" style={{ color: 'var(--text-faint)' }}>
+                                    {`${rec.def.genCode}${rec.def.num}${rec.sex === 'M' ? '1' : '2'}`}
+                                  </span>
+                                  <SexBadge sex={rec.sex} compact />
+                                  <GenBadge gen={rec.def.gen} />
+                                  {rec.isGoalRelevant && (
+                                    <span
+                                      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                                      style={{ backgroundColor: 'var(--sp-soft)', color: 'var(--sp-text)' }}
+                                    >
+                                      <Sparkles className="h-2.5 w-2.5" />
+                                      Objectif
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                                  Débloque jusqu&apos;à <strong>{rec.totalUnlockableCount}</strong> monture{rec.totalUnlockableCount > 1 ? 's' : ''} :{' '}
+                                  {rec.unlockedDefs
+                                    .slice(0, 3)
+                                    .map((u) => `${u.name} (${u.count})`)
+                                    .join(', ')}
+                                  {rec.unlockedDefs.length > 3 ? '…' : ''}
+                                </p>
+                                {rec.bestChild && (
+                                  <p className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
+                                    Meilleur enfant : G{rec.bestChild.gen} · {rec.bestChild.name}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
 
-                      <span
-                        className="shrink-0 rounded-xl px-2.5 py-1.5 font-mono text-sm font-bold"
-                        style={{ backgroundColor: 'var(--sp-soft)', color: 'var(--sp-text)' }}
-                      >
-                        +{rec.recommendedQty}
-                      </span>
+                            <span
+                              className="shrink-0 rounded-xl px-2.5 py-1.5 font-mono text-sm font-bold"
+                              style={{ backgroundColor: 'var(--sp-soft)', color: 'var(--sp-text)' }}
+                            >
+                              +{rec.recommendedQty}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {lockedRecs.length > 0 && (
+                    <div className="space-y-2.5">
+                      <p className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text-faint)' }}>
+                        <Lock className="h-3.5 w-3.5 text-rose-400" />
+                        À débloquer par reproduction (exclues de l&apos;achat tant qu&apos;elles ne sont pas cochées en Succès) :
+                      </p>
+                      <div className="grid gap-3 md:grid-cols-2">
+                        {lockedRecs.map((rec) => (
+                          <div
+                            key={`${rec.def.id}-${rec.sex}`}
+                            className="app-soft flex items-start justify-between gap-4 rounded-2xl p-4 opacity-75"
+                          >
+                            <div className="flex min-w-0 items-start gap-3">
+                              <MountAvatar species={species} name={rec.def.name} size="md" />
+                              <div className="min-w-0 space-y-1.5">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="text-sm font-bold">{rec.def.name}</span>
+                                  <span className="font-mono text-xs" style={{ color: 'var(--text-faint)' }}>
+                                    {`${rec.def.genCode}${rec.def.num}${rec.sex === 'M' ? '1' : '2'}`}
+                                  </span>
+                                  <SexBadge sex={rec.sex} compact />
+                                  <GenBadge gen={rec.def.gen} />
+                                  <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/30 bg-rose-500/15 px-2 py-0.5 text-[10px] font-semibold text-rose-400">
+                                    <Lock className="h-2.5 w-2.5" />
+                                    Succès requis
+                                  </span>
+                                </div>
+                                <p className="text-xs leading-relaxed" style={{ color: 'var(--text-muted)' }}>
+                                  Débloquerait jusqu&apos;à <strong>{rec.totalUnlockableCount}</strong> monture{rec.totalUnlockableCount > 1 ? 's' : ''} :{' '}
+                                  {rec.unlockedDefs
+                                    .slice(0, 3)
+                                    .map((u) => `${u.name} (${u.count})`)
+                                    .join(', ')}
+                                  {rec.unlockedDefs.length > 3 ? '…' : ''}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  ))}
+                  )}
                 </div>
-              )}
-            </div>
+              );
+            })()}
           </div>
         )}
       </section>
@@ -273,6 +336,9 @@ export function BalancePage({ species, catalog, mounts, goals }: Props) {
                   <div className="min-w-0 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-sm font-bold">{s.def.name}</span>
+                      <span className="font-mono text-xs" style={{ color: 'var(--text-faint)' }}>
+                        {`${s.def.genCode}${s.def.num}${s.sex === 'M' ? '1' : '2'}`}
+                      </span>
                       <SexBadge sex={s.sex} compact />
                       <GenBadge gen={s.def.gen} />
                       {s.isGoalRelevant && (
@@ -366,6 +432,9 @@ export function BalancePage({ species, catalog, mounts, goals }: Props) {
                             <MountAvatar species={species} name={v.def.name} size="sm" />
                             <GenBadge gen={v.def.gen} />
                             <span className="font-semibold">{v.def.name}</span>
+                            <span className="font-mono text-xs" style={{ color: 'var(--text-faint)' }}>
+                              {`${v.def.genCode}${v.def.num}1/${v.def.genCode}${v.def.num}2`}
+                            </span>
                           </div>
                         </td>
                         <td className="px-3 py-3 text-center font-mono text-sm">

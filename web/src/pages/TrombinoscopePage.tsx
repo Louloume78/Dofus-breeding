@@ -1,7 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import {
+  ArrowUpDown,
   CheckSquare,
   Download,
+  EyeOff,
+  Lock,
   Plus,
   Search,
   Send,
@@ -52,11 +55,13 @@ export function TrombinoscopePage({
 }: Props) {
   const byDefId = useMemo(() => new Map(catalog.map((d) => [d.id, d])), [catalog]);
 
-  // Filters
+  // Filters & sorting
   const [search, setSearch] = useState('');
   const [genFilter, setGenFilter] = useState<string>('all');
   const [sexFilter, setSexFilter] = useState<'all' | Sex>('all');
   const [stateFilter, setStateFilter] = useState<'all' | FertilityState>('all');
+  const [hideInEnclos, setHideInEnclos] = useState(false);
+  const [sortBy, setSortBy] = useState<'recent' | 'code' | 'name' | 'gen-asc' | 'gen-desc' | 'sex' | 'state'>('recent');
 
   // Batch selection for Enclos
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -105,9 +110,18 @@ export function TrombinoscopePage({
     return { total: mounts.length, males, females, fertile, feconde, sterile };
   }, [mounts]);
 
+  const enclosByMountId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of enclos) {
+      for (const id of e.mountIds) map.set(id, e.id);
+    }
+    return map;
+  }, [enclos]);
+
   const filtered = useMemo(() => {
     const q = normalizeText(search);
-    return mounts.filter((m) => {
+    const list = mounts.filter((m) => {
+      if (hideInEnclos && enclosByMountId.has(m.id)) return false;
       const def = byDefId.get(m.defId);
       if (genFilter !== 'all' && String(def?.gen ?? '') !== genFilter) return false;
       if (sexFilter !== 'all' && m.sex !== sexFilter) return false;
@@ -118,7 +132,31 @@ export function TrombinoscopePage({
       }
       return true;
     });
-  }, [mounts, byDefId, search, genFilter, sexFilter, stateFilter]);
+
+    if (sortBy === 'recent') return list;
+
+    const stateOrder: Record<FertilityState, number> = { fertile: 0, feconde: 1, sterile: 2 };
+    return [...list].sort((a, b) => {
+      const defA = byDefId.get(a.defId);
+      const defB = byDefId.get(b.defId);
+      switch (sortBy) {
+        case 'code':
+          return a.code.localeCompare(b.code);
+        case 'name':
+          return (defA?.name ?? a.defId).localeCompare(defB?.name ?? b.defId, 'fr');
+        case 'gen-asc':
+          return (defA?.gen ?? 0) - (defB?.gen ?? 0) || a.code.localeCompare(b.code);
+        case 'gen-desc':
+          return (defB?.gen ?? 0) - (defA?.gen ?? 0) || a.code.localeCompare(b.code);
+        case 'sex':
+          return a.sex.localeCompare(b.sex) || a.code.localeCompare(b.code);
+        case 'state':
+          return stateOrder[a.state] - stateOrder[b.state] || a.code.localeCompare(b.code);
+        default:
+          return 0;
+      }
+    });
+  }, [mounts, byDefId, search, genFilter, sexFilter, stateFilter, hideInEnclos, enclosByMountId, sortBy]);
 
   const gens = useMemo(
     () => Array.from(new Set(catalog.map((d) => d.gen))).sort((a, b) => a - b),
@@ -664,7 +702,39 @@ export function TrombinoscopePage({
             ))}
           </div>
 
-          <div className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-faint)' }}>
+          <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--text-faint)' }}>
+            <button
+              type="button"
+              onClick={() => setHideInEnclos((v) => !v)}
+              className={`app-chip inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-[11px] ${
+                hideInEnclos ? 'app-chip-active' : ''
+              }`}
+              title="Masquer les montures actuellement en enclos"
+            >
+              <EyeOff className="h-3 w-3" />
+              Masquer en enclos
+            </button>
+            <label className="inline-flex items-center gap-1 text-[11px]">
+              <ArrowUpDown className="h-3 w-3" />
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+                className="rounded-md border px-1.5 py-0.5 text-[11px]"
+                style={{
+                  backgroundColor: 'var(--surface-2)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text)',
+                }}
+              >
+                <option value="recent">Tri : Plus récentes</option>
+                <option value="code">Tri : GNNS</option>
+                <option value="name">Tri : Nom (A→Z)</option>
+                <option value="gen-asc">Tri : Gén. croissante</option>
+                <option value="gen-desc">Tri : Gén. décroissante</option>
+                <option value="sex">Tri : Sexe (M/F)</option>
+                <option value="state">Tri : État</option>
+              </select>
+            </label>
             {viewMode === 'visual' && filtered.length > 0 && (
               <button
                 type="button"
@@ -697,11 +767,13 @@ export function TrombinoscopePage({
             const p1 = m.p1DefId ? byDefId.get(m.p1DefId) : undefined;
             const p2 = m.p2DefId ? byDefId.get(m.p2DefId) : undefined;
             const checked = selectedIds.includes(m.id);
+            const enclosId = enclosByMountId.get(m.id);
+            const inEnclos = enclosId !== undefined;
             return (
               <div
                 key={m.id}
                 className={`app-mount-card flex flex-col gap-3 rounded-2xl p-3.5 ${
-                  checked ? 'app-mount-card-selected' : ''
+                  checked ? 'app-mount-card-selected' : inEnclos ? 'ring-1 ring-sky-500/35 bg-sky-500/5' : ''
                 }`}
               >
                 <div className="flex items-start justify-between gap-2.5">
@@ -745,10 +817,19 @@ export function TrombinoscopePage({
                     {p1 || p2 ? 'Lignée' : 'Sauvage'}
                   </span>
                   <div className="flex items-center gap-1.5">
+                    {inEnclos && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-md border border-sky-500/30 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-400"
+                        title={`Actuellement dans l'Enclos ${enclosId}`}
+                      >
+                        <Lock className="h-2.5 w-2.5" />
+                        Enclos {enclosId}
+                      </span>
+                    )}
                     <StatePill
                       state={m.state}
-                      title={`Passer à ${stateLabel(nextState(m.state))}`}
-                      onClick={() => onUpdateState(m.id, nextState(m.state))}
+                      title={inEnclos ? 'En enclos — état verrouillé' : `Passer à ${stateLabel(nextState(m.state))}`}
+                      onClick={inEnclos ? undefined : () => onUpdateState(m.id, nextState(m.state))}
                     />
                     <button
                       type="button"
@@ -932,6 +1013,8 @@ export function TrombinoscopePage({
               <tbody>
                 {filtered.map((m) => {
                   const def = byDefId.get(m.defId);
+                  const enclosId = enclosByMountId.get(m.id);
+                  const inEnclos = enclosId !== undefined;
                   const draft = heavyDrafts[m.id];
                   const effSex = draft?.sex ?? m.sex;
                   const effState = draft?.state ?? m.state;
@@ -964,7 +1047,9 @@ export function TrombinoscopePage({
                           ? 'rgba(245, 158, 11, 0.1)'
                           : checked
                             ? 'var(--sp-soft)'
-                            : undefined,
+                            : inEnclos
+                              ? 'rgba(14, 165, 233, 0.06)'
+                              : undefined,
                       }}
                     >
                       <td className="px-3 py-2">
@@ -983,6 +1068,15 @@ export function TrombinoscopePage({
                         <div className="flex items-center gap-2 font-medium">
                           <MountAvatar species={species} name={def?.name ?? m.defId} size="xs" />
                           <span>{def?.name ?? m.defId}</span>
+                          {inEnclos && (
+                            <span
+                              className="inline-flex items-center gap-1 rounded border border-sky-500/30 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-400"
+                              title={`Actuellement dans l'Enclos ${enclosId}`}
+                            >
+                              <Lock className="h-2.5 w-2.5" />
+                              Enclos {enclosId}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td className="px-3 py-2">
@@ -1005,7 +1099,12 @@ export function TrombinoscopePage({
                         )}
                       </td>
                       <td className="px-3 py-2">
-                        {heavyEdit ? (
+                        {inEnclos ? (
+                          <StatePill
+                            state={m.state}
+                            title="En enclos — état verrouillé"
+                          />
+                        ) : heavyEdit ? (
                           <StatePill
                             state={effState}
                             title={`Passer à ${stateLabel(nextState(effState))}`}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
+  Award,
   BookOpen,
   Compass,
   Eye,
@@ -48,10 +49,11 @@ import { SimulatorPage } from './pages/SimulatorPage';
 import { GoalsPage } from './pages/GoalsPage';
 import { StrategyPage } from './pages/StrategyPage';
 import { BalancePage } from './pages/BalancePage';
+import { SuccesPage } from './pages/SuccesPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { CatalogPage } from './pages/CatalogPage';
 
-type TabId = 'trombi' | 'enclos' | 'sim' | 'goals' | 'strategy' | 'balance' | 'history' | 'catalog';
+type TabId = 'trombi' | 'enclos' | 'sim' | 'goals' | 'strategy' | 'balance' | 'succes' | 'history' | 'catalog';
 
 const TABS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'trombi', label: 'Trombinoscope', icon: ListChecks },
@@ -59,6 +61,7 @@ const TABS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ classN
   { id: 'strategy', label: 'Stratégie', icon: Compass },
   { id: 'balance', label: 'Balance sexes', icon: Scale },
   { id: 'goals', label: 'Objectifs', icon: Target },
+  { id: 'succes', label: 'Succès', icon: Award },
   { id: 'sim', label: 'Simulateur', icon: FlaskConical },
   { id: 'history', label: 'Historique', icon: History },
   { id: 'catalog', label: 'Recettes', icon: BookOpen },
@@ -706,6 +709,7 @@ function BreedingWorkspace({
             onStartTimer={store.startEnclosTimer}
             onStopTimer={store.stopEnclosTimer}
             onMarkNotified={store.markEnclosNotified}
+            onAdvanceStage={store.advanceEnclosStage}
             onValidateBatch={store.validateEnclosBatchFeconde}
           />
         )}
@@ -727,6 +731,16 @@ function BreedingWorkspace({
             catalog={catalog}
             mounts={speciesMounts}
             goals={store.goals}
+            unlockedDefIds={store.unlockedDefIds}
+          />
+        )}
+        {tab === 'succes' && (
+          <SuccesPage
+            species={species}
+            catalog={catalog}
+            unlockedDefIds={store.unlockedDefIds}
+            onToggleUnlocked={store.toggleUnlockedDefId}
+            onSetUnlockedBatch={store.setUnlockedDefIdsBatch}
           />
         )}
         {tab === 'goals' && (

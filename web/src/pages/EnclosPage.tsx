@@ -40,6 +40,7 @@ interface Props {
   onStartTimer: (enclosId: number, customDurationSec?: number) => void;
   onStopTimer: (enclosId: number) => void;
   onMarkNotified: (enclosId: number) => void;
+  onAdvanceStage: (enclosId: number) => void;
   onValidateBatch: (enclosId: number) => void;
 }
 
@@ -87,6 +88,7 @@ export function EnclosPage({
   onStartTimer,
   onStopTimer,
   onMarkNotified,
+  onAdvanceStage,
   onValidateBatch,
 }: Props) {
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -316,9 +318,27 @@ export function EnclosPage({
                     <span style={{ color: 'var(--text-faint)' }}>(fin {formatClockTime(e.endAt)})</span>
                   </div>
                 ) : (
-                  <div className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                  <div className="flex flex-wrap items-center gap-2 text-xs" style={{ color: 'var(--text-muted)' }}>
                     <Clock className="h-3.5 w-3.5" />
-                    Durée : <strong style={{ color: 'var(--text)' }}>{formatDuration(e.durationSec)}</strong>
+                    <span>
+                      Durée : <strong style={{ color: 'var(--text)' }}>{formatDuration(e.durationSec)}</strong>
+                    </span>
+                    {!locked && (
+                      <span
+                        className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+                          (e.stage ?? 1) === 2
+                            ? 'border-amber-500/30 bg-amber-500/15 text-amber-400'
+                            : 'border-sky-500/30 bg-sky-500/15 text-sky-400'
+                        }`}
+                        title={
+                          (e.stage ?? 1) === 2
+                            ? '2e passage : dernière jauge à monter'
+                            : '1er passage : 2 jauges sur 3'
+                        }
+                      >
+                        Stage {e.stage ?? 1}/2
+                      </span>
+                    )}
                   </div>
                 )}
               </div>
@@ -537,13 +557,35 @@ export function EnclosPage({
                       </button>
                     )}
 
+                    {(e.stage ?? 1) === 1 && (
+                      <button
+                        type="button"
+                        disabled={e.mountIds.length === 0}
+                        onClick={() => onAdvanceStage(e.id)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40"
+                        style={
+                          isDone
+                            ? { backgroundColor: 'var(--sp)', color: 'var(--sp-ink)', borderColor: 'var(--sp)' }
+                            : {
+                                backgroundColor: 'rgba(14, 165, 233, 0.12)',
+                                borderColor: 'rgba(14, 165, 233, 0.35)',
+                                color: '#38bdf8',
+                              }
+                        }
+                        title="Valide le 1er passage (2 jauges) et prépare l'enclos pour le 2e passage (3e jauge)"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        Valider le 1er stage
+                      </button>
+                    )}
+
                     <button
                       type="button"
                       disabled={e.mountIds.length === 0}
                       onClick={() => onValidateBatch(e.id)}
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40"
                       style={
-                        isDone
+                        isDone && (e.stage ?? 1) === 2
                           ? { backgroundColor: 'var(--sp)', color: 'var(--sp-ink)', borderColor: 'var(--sp)' }
                           : {
                               backgroundColor: 'var(--state-feconde-bg)',
@@ -553,7 +595,7 @@ export function EnclosPage({
                       }
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Tout valider en Féconde
+                      {(e.stage ?? 1) === 2 ? 'Tout valider en Féconde' : 'Passer en Féconde'}
                     </button>
                   </div>
                 </>

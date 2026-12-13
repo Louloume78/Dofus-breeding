@@ -41,6 +41,7 @@ interface PersistedState {
   history: BreedingEvent[];
   breederLevel: number;
   enclos: Enclos[];
+  unlockedDefIds?: string[];
 }
 
 function makeDefaultEnclos(): Enclos[] {
@@ -63,12 +64,16 @@ function normalizeState(
     Array.isArray(parsed.enclos) && parsed.enclos.length === 6
       ? parsed.enclos
       : makeDefaultEnclos();
+  const unlockedDefIds = Array.isArray(parsed.unlockedDefIds)
+    ? parsed.unlockedDefIds.filter((id): id is string => typeof id === 'string')
+    : [];
   return {
     mounts: Array.isArray(parsed.mounts) ? parsed.mounts : [],
     goals: Array.isArray(parsed.goals) ? parsed.goals : [],
     history: Array.isArray(parsed.history) ? parsed.history : [],
     breederLevel,
     enclos,
+    unlockedDefIds,
   };
 }
 
@@ -536,6 +541,26 @@ export function useBreedingStore(
     [commit]
   );
 
+  const advanceEnclosStage = useCallback(
+    (enclosId: number) => {
+      commit((prev) => ({
+        ...prev,
+        enclos: prev.enclos.map((e) =>
+          e.id === enclosId
+            ? {
+                ...e,
+                stage: 2,
+                startedAt: undefined,
+                endAt: undefined,
+                notified: false,
+              }
+            : e
+        ),
+      }));
+    },
+    [commit]
+  );
+
   const validateEnclosBatchFeconde = useCallback(
     (enclosId: number) => {
       commit((prev) => {
@@ -552,6 +577,7 @@ export function useBreedingStore(
               ? {
                   ...e,
                   mountIds: [],
+                  stage: 1,
                   startedAt: undefined,
                   endAt: undefined,
                   notified: false,
@@ -627,6 +653,36 @@ export function useBreedingStore(
     [commit, profileId, readOnly]
   );
 
+  const toggleUnlockedDefId = useCallback(
+    (defId: string) => {
+      if (readOnly) return;
+      commit((prev) => {
+        const current = prev.unlockedDefIds ?? [];
+        const exists = current.includes(defId);
+        return {
+          ...prev,
+          unlockedDefIds: exists ? current.filter((id) => id !== defId) : [...current, defId],
+        };
+      });
+    },
+    [commit, readOnly]
+  );
+
+  const setUnlockedDefIdsBatch = useCallback(
+    (defIds: string[], unlocked: boolean) => {
+      if (readOnly) return;
+      commit((prev) => {
+        const set = new Set(prev.unlockedDefIds ?? []);
+        for (const id of defIds) {
+          if (unlocked) set.add(id);
+          else set.delete(id);
+        }
+        return { ...prev, unlockedDefIds: Array.from(set) };
+      });
+    },
+    [commit, readOnly]
+  );
+
   return {
     mounts: state.mounts,
     goals: state.goals,
@@ -634,6 +690,7 @@ export function useBreedingStore(
     breederLevel: state.breederLevel,
     unlockedEnclos: unlockedEnclosCount(state.breederLevel),
     enclos: state.enclos,
+    unlockedDefIds: state.unlockedDefIds ?? [],
     readOnly,
     syncStatus,
     addMount,
@@ -652,10 +709,13 @@ export function useBreedingStore(
     startEnclosTimer,
     stopEnclosTimer,
     markEnclosNotified,
+    advanceEnclosStage,
     validateEnclosBatchFeconde,
     addGoal,
     updateGoal,
     deleteGoal,
+    toggleUnlockedDefId,
+    setUnlockedDefIdsBatch,
     importSeedLouis,
     exportJson,
     importJson,

@@ -2,8 +2,48 @@ import type {
   BreedInput,
   BreedingResult,
   MountDefinition,
+  MountInstance,
   OutcomeProbability,
 } from './types';
+
+export interface ResolvedInstanceGps {
+  gp1: MountDefinition | null;
+  gp2: MountDefinition | null;
+  isFallback: boolean;
+  isEmpty: boolean;
+}
+
+/**
+ * Résout les 2 grands-parents (parents directs de l'instance) à afficher
+ * pour différencier deux montures de même variété et de même sexe.
+ */
+export function resolveInstanceGps(
+  inst: MountInstance,
+  byInstId: Map<string, MountInstance>,
+  byDefId: Map<string, MountDefinition>
+): ResolvedInstanceGps {
+  let gp1Id = inst.p1DefId;
+  let gp2Id = inst.p2DefId;
+  if (!gp1Id && inst.p1Id) gp1Id = byInstId.get(inst.p1Id)?.defId;
+  if (!gp2Id && inst.p2Id) gp2Id = byInstId.get(inst.p2Id)?.defId;
+
+  const g1 = gp1Id ? byDefId.get(gp1Id) ?? null : null;
+  const g2 = gp2Id ? byDefId.get(gp2Id) ?? null : null;
+  if (g1 || g2) {
+    return { gp1: g1 ?? g2, gp2: g2 ?? g1, isFallback: false, isEmpty: false };
+  }
+
+  const def = byDefId.get(inst.defId);
+  if (def?.parents) {
+    const r1 = byDefId.get(def.parents[0]) ?? null;
+    const r2 = byDefId.get(def.parents[1]) ?? null;
+    if (r1 || r2) {
+      return { gp1: r1, gp2: r2, isFallback: true, isEmpty: false };
+    }
+  }
+
+  return { gp1: null, gp2: null, isFallback: false, isEmpty: true };
+}
 
 /**
  * Paramètres calibrables du moteur génétique (Refonte Dofus 3.3+)

@@ -17,7 +17,140 @@ export interface StrategyPairing {
   maxParentGen: number;
   targetProbability: number; // % chance to obtain the target mount (or gen-up total)
   stepType: 'direct' | 'intermediate' | 'gen_up' | 'other';
+  utilityReason?: 'goal' | 'intermediate' | 'new_succes' | 'fallback_parent' | 'dead_end';
   simulation: BreedingResult;
+}
+
+export interface RecipeUtilityInfo {
+  childrenByParent: Map<string, Set<string>>;
+  deadEndDefIds: Set<string>;
+  goalRelevantDefIds: Set<string>;
+  strictUsefulDefIds: Set<string>;
+  fallbackParentDefIds: Set<string>;
+  unlockedSet: Set<string>;
+}
+
+/**
+ * Analyse le graphe de recettes par rapport aux succès cochés (`unlockedDefIds`),
+ * aux objectifs actifs et au stock actuel (fertiles + fécondes).
+ */
+export function computeRecipeUtility(
+  catalog: MountDefinition[],
+  goals: Goal[],
+  stock: MountInstance[],
+  unlockedDefIds: string[] = []
+): RecipeUtilityInfo {
+  const unlockedSet = new Set(unlockedDefIds);
+  const childrenByParent = new Map<string, Set<string>>();
+
+  const addChild = (parentId: string, childId: string) => {
+    if (!childrenByParent.has(parentId)) childrenByParent.set(parentId, new Set());
+    childrenByParent.get(parentId)!.add(childId);
+  };
+
+  for (const def of catalog) {
+    if (def.parents) {
+      addChild(def.parents[0], def.id);
+      addChild(def.parents[1], def.id);
+    }
+    if (def.altParents) {
+      for (const [a, b] of def.altParents) {
+        addChild(a, def.id);
+        addChild(b, def.id);
+      }
+    }
+  }
+
+  const deadEndDefIds = new Set<string>();
+  for (const def of catalog) {
+    if ((childrenByParent.get(def.id)?.size ?? 0) === 0) {
+      deadEndDefIds.add(def.id);
+    }
+  }
+
+  // Available breeding stock count per variety (fertile + feconde)
+  const ownedActiveCount = new Map<string, number>();
+  for (const m of stock) {
+    if (m.state === 'fertile' || m.state === 'feconde') {
+      ownedActiveCount.set(m.defId, (ownedActiveCount.get(m.defId) ?? 0) + 1);
+    }
+  }
+
+  // Goal targets & missing intermediate ancestors
+  const goalRelevantDefIds = new Set<string>();
+  const directGoalDefIds = new Set<string>();
+  const missingGoalIntermediates = new Set<string>();
+
+  for (const g of goals) {
+    directGoalDefIds.add(g.targetDefId);
+    goalRelevantDefIds.add(g.targetDefId);
+    const tree = buildRecipeTree(g.targetDefId, g.targetCount, stock, catalog, 4);
+    if (tree) {
+      const inter = new Map<string, number>();
+      collectIntermediateTargets(tree, inter);
+      for (const [defId, missing] of inter.entries()) {
+        goalRelevantDefIds.add(defId);
+        if (missing > 0) missingGoalIntermediates.add(defId);
+      }
+    }
+  }
+
+  // Strict useful:
+  // - not yet unlocked in succès (pas de succès = jamais obtenu)
+  // - OR direct goal target
+  // - OR missing intermediate for an active goal
+  // - OR already unlocked parent needed by an unobtained child when we have 0 active in stock
+  const strictUsefulDefIds = new Set<string>();
+  const fallbackParentDefIds = new Set<string>();
+
+  // Propagate backwards from every unobtained mount or goal to find useful parents
+  const unobtainedOrGoal = new Set<string>(directGoalDefIds);
+  for (const def of catalog) {
+    if (!unlockedSet.has(def.id)) {
+      unobtainedOrGoal.add(def.id);
+      strictUsefulDefIds.add(def.id);
+    }
+  }
+  for (const id of directGoalDefIds) strictUsefulDefIds.add(id);
+  for (const id of missingGoalIntermediates) strictUsefulDefIds.add(id);
+
+  // Ancestors that lead to at least one unobtained mount or goal
+  const byDefId = new Map(catalog.map((d) => [d.id, d]));
+  const queue = Array.from(unobtainedOrGoal);
+  const leadsToTarget = new Set<string>(unobtainedOrGoal);
+  while (queue.length > 0) {
+    const curId = queue.shift()!;
+    const def = byDefId.get(curId);
+    if (!def) continue;
+    const parentPairs: Array<[string, string]> = [];
+    if (def.parents) parentPairs.push(def.parents);
+    if (def.altParents) parentPairs.push(...def.altParents);
+    for (const [a, b] of parentPairs) {
+      for (const pid of [a, b]) {
+        if (!leadsToTarget.has(pid)) {
+          leadsToTarget.add(pid);
+          queue.push(pid);
+        }
+        // Already unlocked parent leading to an unobtained/goal mount
+        if (unlockedSet.has(pid) && !directGoalDefIds.has(pid)) {
+          if ((ownedActiveCount.get(pid) ?? 0) === 0) {
+            strictUsefulDefIds.add(pid);
+          } else {
+            fallbackParentDefIds.add(pid);
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    childrenByParent,
+    deadEndDefIds,
+    goalRelevantDefIds,
+    strictUsefulDefIds,
+    fallbackParentDefIds,
+    unlockedSet,
+  };
 }
 
 export interface RecipeNode {
@@ -92,7 +225,10 @@ function collectIntermediateTargets(node: RecipeNode, out: Map<string, number>) 
  * Génère un plan d'accouplements disjoints (chaque monture utilisée une seule fois) :
  * - Priorité 1 : objectifs fixés (directs puis étapes intermédiaires)
  * - Priorité 2 : tous les accouplements restants permettant d'augmenter la génération
- *   (génération cible la plus haute d'abord, puis meilleure probabilité)
+ *   en filtrant les culs-de-sac déjà obtenus en succès (sauf si `includeDeadEnds = true`).
+ *   Un parent déjà obtenu mais menant à un succès non débloqué est proposé :
+ *   - en priorité s'il n'y en a pas assez en stock
+ *   - en dernier recours si aucun meilleur accouplement n'est possible.
  * - Option : inclure les paires sans montée de génération
  */
 export function computeOptimalStrategy(
@@ -101,10 +237,13 @@ export function computeOptimalStrategy(
   catalog: MountDefinition[],
   includeFertile: boolean,
   includeNoGenUp = false,
-  allowHigherGenForLower = false
+  allowHigherGenForLower = false,
+  unlockedDefIds: string[] = [],
+  includeDeadEnds = false
 ): StrategyPairing[] {
   const byDefId = new Map(catalog.map((d) => [d.id, d]));
   const byInstId = new Map(stock.map((m) => [m.id, m]));
+  const utility = computeRecipeUtility(catalog, goals, stock, unlockedDefIds);
 
   const eligible = stock.filter(
     (m) => m.state === 'feconde' || (includeFertile && m.state === 'fertile')
@@ -179,6 +318,7 @@ export function computeOptimalStrategy(
               maxParentGen,
               targetProbability: outcome.probability,
               stepType: t.stepType,
+              utilityReason: t.stepType === 'direct' ? 'goal' : 'intermediate',
               simulation: sim,
             };
           }
@@ -200,8 +340,9 @@ export function computeOptimalStrategy(
     }
   }
 
-  // === PRIORITÉ 2 : Montée de génération (génération la plus haute d'abord) ===
-  const genUpCandidates: StrategyPairing[] = [];
+  // === PRIORITÉ 2 : Montée de génération (filtrée par utilité) ===
+  const strictGenUpCandidates: StrategyPairing[] = [];
+  const fallbackGenUpCandidates: StrategyPairing[] = [];
   const otherCandidates: StrategyPairing[] = [];
 
   for (const male of males) {
@@ -219,54 +360,119 @@ export function computeOptimalStrategy(
         byDefId.get(male.defId)?.gen ?? 0,
         byDefId.get(female.defId)?.gen ?? 0
       );
-      const topOutcome = sim.outcomes.find((o) => o.isTarget) ?? sim.outcomes[0];
 
       if (sim.targetGen > maxParentGen) {
-        genUpCandidates.push({
-          male,
-          female,
-          priorityGroup: 'gen_up',
-          targetDefId: topOutcome.defId,
-          targetName: topOutcome.name,
-          targetGen: sim.targetGen,
-          maxParentGen,
-          targetProbability: sim.targetTotalPct,
-          stepType: 'gen_up',
-          simulation: sim,
-        });
+        const genUpOutcomes = sim.outcomes.filter((o) => o.gen > maxParentGen && o.probability > 0);
+        const strictBest = genUpOutcomes.find((o) => utility.strictUsefulDefIds.has(o.defId));
+        const fallbackBest = genUpOutcomes.find((o) => utility.fallbackParentDefIds.has(o.defId));
+        const topOutcome = strictBest ?? fallbackBest ?? sim.outcomes.find((o) => o.isTarget) ?? sim.outcomes[0];
+
+        if (strictBest) {
+          const isNewSucces = !utility.unlockedSet.has(strictBest.defId);
+          const strictProb = genUpOutcomes
+            .filter((o) => utility.strictUsefulDefIds.has(o.defId))
+            .reduce((acc, o) => acc + o.probability, 0);
+          strictGenUpCandidates.push({
+            male,
+            female,
+            priorityGroup: 'gen_up',
+            targetDefId: strictBest.defId,
+            targetName: strictBest.name,
+            targetGen: strictBest.gen,
+            maxParentGen,
+            targetProbability: Math.round(strictProb * 10) / 10,
+            stepType: 'gen_up',
+            utilityReason: isNewSucces ? 'new_succes' : 'intermediate',
+            simulation: sim,
+          });
+        } else if (fallbackBest) {
+          const fbProb = genUpOutcomes
+            .filter((o) => utility.fallbackParentDefIds.has(o.defId))
+            .reduce((acc, o) => acc + o.probability, 0);
+          fallbackGenUpCandidates.push({
+            male,
+            female,
+            priorityGroup: 'gen_up',
+            targetDefId: fallbackBest.defId,
+            targetName: fallbackBest.name,
+            targetGen: fallbackBest.gen,
+            maxParentGen,
+            targetProbability: Math.round(fbProb * 10) / 10,
+            stepType: 'gen_up',
+            utilityReason: 'fallback_parent',
+            simulation: sim,
+          });
+        } else if (includeDeadEnds) {
+          otherCandidates.push({
+            male,
+            female,
+            priorityGroup: 'other',
+            targetDefId: topOutcome.defId,
+            targetName: topOutcome.name,
+            targetGen: sim.targetGen,
+            maxParentGen,
+            targetProbability: topOutcome.probability,
+            stepType: 'other',
+            utilityReason: 'dead_end',
+            simulation: sim,
+          });
+        }
       } else if (includeNoGenUp) {
+        const strictOther = sim.outcomes.find(
+          (o) => utility.strictUsefulDefIds.has(o.defId) && o.probability > 0
+        );
+        const fallbackOther = sim.outcomes.find(
+          (o) => utility.fallbackParentDefIds.has(o.defId) && o.probability > 0
+        );
+        const picked = strictOther ?? fallbackOther ?? (includeDeadEnds ? sim.outcomes[0] : undefined);
+        if (!picked) continue;
+
         otherCandidates.push({
           male,
           female,
           priorityGroup: 'other',
-          targetDefId: topOutcome.defId,
-          targetName: topOutcome.name,
-          targetGen: sim.targetGen,
+          targetDefId: picked.defId,
+          targetName: picked.name,
+          targetGen: picked.gen,
           maxParentGen,
-          targetProbability: topOutcome.probability,
+          targetProbability: picked.probability,
           stepType: 'other',
+          utilityReason: strictOther
+            ? (!utility.unlockedSet.has(strictOther.defId) ? 'new_succes' : 'intermediate')
+            : fallbackOther
+              ? 'fallback_parent'
+              : 'dead_end',
           simulation: sim,
         });
       }
     }
   }
 
-  genUpCandidates.sort((a, b) => {
+  const sortGenUp = (a: StrategyPairing, b: StrategyPairing) => {
     if (a.targetGen !== b.targetGen) return b.targetGen - a.targetGen;
     const gainA = a.targetGen - a.maxParentGen;
     const gainB = b.targetGen - b.maxParentGen;
     if (gainA !== gainB) return gainB - gainA;
     return b.targetProbability - a.targetProbability;
-  });
+  };
 
-  for (const c of genUpCandidates) {
+  strictGenUpCandidates.sort(sortGenUp);
+  for (const c of strictGenUpCandidates) {
     if (usedIds.has(c.male.id) || usedIds.has(c.female.id)) continue;
     usedIds.add(c.male.id);
     usedIds.add(c.female.id);
     pairings.push(c);
   }
 
-  if (includeNoGenUp) {
+  fallbackGenUpCandidates.sort(sortGenUp);
+  for (const c of fallbackGenUpCandidates) {
+    if (usedIds.has(c.male.id) || usedIds.has(c.female.id)) continue;
+    usedIds.add(c.male.id);
+    usedIds.add(c.female.id);
+    pairings.push(c);
+  }
+
+  if (includeNoGenUp || includeDeadEnds) {
     otherCandidates.sort((a, b) => {
       if (a.targetGen !== b.targetGen) return b.targetGen - a.targetGen;
       return b.targetProbability - a.targetProbability;

@@ -248,7 +248,7 @@ export function SimulatorPage({
                   className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider"
                   style={{ color: 'var(--sex-m-fg)' }}
                 >
-                  <span>♂ Mâle ({eligibleMales.length} dispos)</span>
+                  <span>M · Mâle ({eligibleMales.length} dispos)</span>
                   <span className="app-soft rounded-md px-2 py-0.5 text-[10px] font-medium normal-case" style={{ color: 'var(--text-muted)' }}>
                     Changer
                   </span>
@@ -297,7 +297,7 @@ export function SimulatorPage({
                   className="mb-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-wider"
                   style={{ color: 'var(--sex-f-fg)' }}
                 >
-                  <span>♀ Femelle ({eligibleFemales.length} dispos)</span>
+                  <span>F · Femelle ({eligibleFemales.length} dispos)</span>
                   <span className="app-soft rounded-md px-2 py-0.5 text-[10px] font-medium normal-case" style={{ color: 'var(--text-muted)' }}>
                     Changer
                   </span>
@@ -327,7 +327,7 @@ export function SimulatorPage({
             <div className="app-card grid grid-cols-1 gap-4 rounded-xl p-4 md:grid-cols-2">
               <div>
                 <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--sex-m-fg)' }}>
-                  ♂ Mâle ({eligibleMales.length})
+                  M · Mâle ({eligibleMales.length})
                 </label>
                 <select
                   value={maleId}
@@ -347,7 +347,7 @@ export function SimulatorPage({
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--sex-f-fg)' }}>
-                  ♀ Femelle ({eligibleFemales.length})
+                  F · Femelle ({eligibleFemales.length})
                 </label>
                 <select
                   value={femaleId}
@@ -373,7 +373,7 @@ export function SimulatorPage({
           {(
             [
               {
-                title: '♂ Parent 1 (et ses parents)',
+                title: 'M · Parent 1 (et ses parents)',
                 pSlot: 'p1' as SandboxPickerSlot,
                 g1Slot: 'gp1a' as SandboxPickerSlot,
                 g2Slot: 'gp1b' as SandboxPickerSlot,
@@ -383,7 +383,7 @@ export function SimulatorPage({
                 color: 'var(--sex-m-fg)',
               },
               {
-                title: '♀ Parent 2 (et ses parents)',
+                title: 'F · Parent 2 (et ses parents)',
                 pSlot: 'p2' as SandboxPickerSlot,
                 g1Slot: 'gp2a' as SandboxPickerSlot,
                 g2Slot: 'gp2b' as SandboxPickerSlot,
@@ -491,7 +491,7 @@ export function SimulatorPage({
                         : { backgroundColor: 'var(--surface)', color: 'var(--text-faint)' }
                     }
                   >
-                    {sx === 'M' ? '♂' : '♀'}
+                    {sx === 'M' ? 'M' : 'F'}
                   </button>
                 ))}
               </div>
@@ -684,7 +684,7 @@ export function SimulatorPage({
       {/* Visual Stock Picker Modal */}
       <StockPickerModal
         open={stockPickerSide !== null}
-        title={stockPickerSide === 'M' ? 'Choisir le Parent 1 (♂ Mâle)' : 'Choisir le Parent 2 (♀ Femelle)'}
+        title={stockPickerSide === 'M' ? 'Choisir le Parent 1 (M · Mâle)' : 'Choisir le Parent 2 (F · Femelle)'}
         species={species}
         mounts={stockPickerSide === 'M' ? eligibleMales : eligibleFemales}
         byDefId={byDefId}

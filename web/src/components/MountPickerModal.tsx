@@ -2,8 +2,9 @@ import { useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import type { MountDefinition, MountInstance, Species } from '../core/types';
 import { normalizeText } from '../core/codes';
+import { resolveInstanceGps } from '../core/genetics';
 import { MountAvatar } from './MountAvatar';
-import { GenBadge, SexBadge, StatePill } from './MountBadge';
+import { GenBadge, GpLabel, SexBadge, StatePill } from './MountBadge';
 
 export function CatalogPickerModal({
   open,
@@ -208,6 +209,8 @@ export function StockPickerModal({
     onClose();
   }
 
+  const byInstId = useMemo(() => new Map(mounts.map((m) => [m.id, m])), [mounts]);
+
   const filtered = useMemo(() => {
     const q = normalizeText(search);
     return mounts.filter((m) => {
@@ -271,6 +274,7 @@ export function StockPickerModal({
         <div className="grid grid-cols-1 gap-2 overflow-y-auto p-4 sm:grid-cols-2">
           {filtered.map((m) => {
             const def = byDefId.get(m.defId);
+            const gps = resolveInstanceGps(m, byInstId, byDefId);
             return (
               <button
                 key={m.id}
@@ -293,6 +297,7 @@ export function StockPickerModal({
                     </span>
                     <SexBadge sex={m.sex} compact />
                   </div>
+                  <GpLabel gp1={gps.gp1} gp2={gps.gp2} isFallback={gps.isFallback} className="mt-0.5" />
                 </div>
                 <StatePill state={m.state} />
               </button>

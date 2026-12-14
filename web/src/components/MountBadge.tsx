@@ -1,4 +1,4 @@
-import type { FertilityState, Sex } from '../core/types';
+import type { FertilityState, MountDefinition, Sex } from '../core/types';
 import { stateLabel } from '../core/codes';
 
 export function StatePill({
@@ -59,7 +59,7 @@ export function SexBadge({ sex, compact = false }: { sex: Sex; compact?: boolean
           : { backgroundColor: 'var(--sex-f-bg)', color: 'var(--sex-f-fg)' }
       }
     >
-      {sex === 'M' ? (compact ? '♂ M' : '♂ Mâle') : compact ? '♀ F' : '♀ Femelle'}
+      {sex === 'M' ? (compact ? 'M' : 'M · Mâle') : compact ? 'F' : 'F · Femelle'}
     </span>
   );
 }
@@ -75,6 +75,42 @@ export function GenBadge({ gen }: { gen: number }) {
       }}
     >
       G{gen}
+    </span>
+  );
+}
+
+export function GpLabel({
+  gp1,
+  gp2,
+  isFallback = false,
+  className = '',
+}: {
+  gp1: MountDefinition | null;
+  gp2: MountDefinition | null;
+  isFallback?: boolean;
+  className?: string;
+}) {
+  if (!gp1 && !gp2) {
+    return (
+      <span
+        className={`block truncate text-[10px] italic ${className}`}
+        style={{ color: 'var(--text-faint)' }}
+        title="Aucun grand-parent renseigné"
+      >
+        GP : non renseignés
+      </span>
+    );
+  }
+  const n1 = gp1?.name ?? '?';
+  const n2 = gp2?.name ?? '?';
+  const text = isFallback ? `GP (recette) : ${n1} · ${n2}` : `GP : ${n1} · ${n2}`;
+  return (
+    <span
+      className={`block truncate text-[10px] ${isFallback ? 'italic' : 'font-medium'} ${className}`}
+      style={{ color: isFallback ? 'var(--text-faint)' : 'var(--text-muted)' }}
+      title={text}
+    >
+      {text}
     </span>
   );
 }

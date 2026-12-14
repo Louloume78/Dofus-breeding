@@ -652,9 +652,9 @@ export function TrombinoscopePage({
           <div className="flex items-center gap-1">
             {(
               [
-                ['all', '♂/♀'],
-                ['M', '♂'],
-                ['F', '♀'],
+                ['all', 'M/F'],
+                ['M', 'M'],
+                ['F', 'F'],
               ] as const
             ).map(([k, lbl]) => (
               <button
@@ -1290,7 +1290,7 @@ export function TrombinoscopePage({
                         pickedSex === sx ? 'app-chip-active' : ''
                       }`}
                     >
-                      {sx === 'M' ? '♂ Mâle' : '♀ Femelle'}
+                      {sx === 'M' ? 'M · Mâle' : 'F · Femelle'}
                     </button>
                   ))}
                 </div>

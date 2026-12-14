@@ -13,16 +13,24 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { Enclos, FuelTierMix, MountDefinition, MountInstance, Species } from '../core/types';
+import type { Enclos, FuelTierMix, Goal, MountDefinition, MountInstance, Species } from '../core/types';
 import type { ViewMode } from '../core/uiPrefs';
 import {
+  BASE_GAUGE_POINTS,
   ENCLOS_CAPACITY,
   formatClockTime,
   formatDuration,
+  FUEL_MAX_UNITS,
   FUEL_PRESETS,
+  FUEL_STEP_POINTS,
+  fuelMixToUnits,
+  fuelUnitsToMix,
+  rankFertilesForEnclos,
+  type EnclosPriorityCategory,
 } from '../core/enclos';
+import { resolveInstanceGps } from '../core/genetics';
 import { normalizeText } from '../core/codes';
-import { GenBadge, SexBadge } from '../components/MountBadge';
+import { GenBadge, GpLabel, SexBadge } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
 
 interface Props {
@@ -32,6 +40,8 @@ interface Props {
   enclos: Enclos[];
   mounts: MountInstance[];
   catalog: MountDefinition[];
+  goals: Goal[];
+  unlockedDefIds: string[];
   viewMode: ViewMode;
   onSetBreederLevel: (lvl: number) => void;
   onAssignMounts: (enclosId: number, mountIds: string[]) => void;
@@ -80,6 +90,8 @@ export function EnclosPage({
   enclos,
   mounts,
   catalog,
+  goals,
+  unlockedDefIds,
   viewMode,
   onSetBreederLevel,
   onAssignMounts,
@@ -108,19 +120,43 @@ export function EnclosPage({
     return s;
   }, [enclos]);
 
+  const speciesGoals = useMemo(
+    () => goals.filter((g) => g.species === species),
+    [goals, species]
+  );
+
   const availableFertiles = useMemo(
     () => mounts.filter((m) => m.state === 'fertile' && !assignedSet.has(m.id)),
     [mounts, assignedSet]
   );
 
+  const rankedFertiles = useMemo(
+    () => rankFertilesForEnclos(availableFertiles, mounts, catalog, speciesGoals, unlockedDefIds),
+    [availableFertiles, mounts, catalog, speciesGoals, unlockedDefIds]
+  );
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<EnclosPriorityCategory, number> = {
+      goal: 0,
+      gen_up: 0,
+      balance: 0,
+      filler: 0,
+    };
+    for (const r of rankedFertiles) counts[r.category]++;
+    return counts;
+  }, [rankedFertiles]);
+
   const filteredModalFertiles = useMemo(() => {
     const q = normalizeText(modalSearch);
-    if (!q) return availableFertiles;
-    return availableFertiles.filter((m) => {
+    if (!q) return rankedFertiles;
+    return rankedFertiles.filter(({ mount: m }) => {
       const def = byDefId.get(m.defId);
-      return normalizeText(`${m.code} ${def?.name ?? ''} g${def?.gen ?? ''}`).includes(q);
+      const gps = resolveInstanceGps(m, byInstId, byDefId);
+      return normalizeText(
+        `${m.code} ${def?.name ?? ''} g${def?.gen ?? ''} ${gps.gp1?.name ?? ''} ${gps.gp2?.name ?? ''}`
+      ).includes(q);
     });
-  }, [availableFertiles, byDefId, modalSearch]);
+  }, [rankedFertiles, byDefId, byInstId, modalSearch]);
 
   useEffect(() => {
     const t = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -151,9 +187,20 @@ export function EnclosPage({
     setNotifPerm(perm);
   }
 
-  function handleTierChange(e: Enclos, key: keyof FuelTierMix, val: number) {
-    const clean = Math.max(0, Math.min(100, val || 0));
-    onUpdateTierMix(e.id, { ...e.tierMix, [key]: clean });
+  function handleTierUnitChange(e: Enclos, key: 'tier2' | 'tier3' | 'tier4', rawUnits: number) {
+    const units = fuelMixToUnits(e.tierMix);
+    const otherHigher =
+      (key === 'tier2' ? 0 : units.tier2) +
+      (key === 'tier3' ? 0 : units.tier3) +
+      (key === 'tier4' ? 0 : units.tier4);
+    const maxForTier = Math.max(0, FUEL_MAX_UNITS - otherHigher);
+    const clean = Math.max(0, Math.min(maxForTier, Math.round(Number.isFinite(rawUnits) ? rawUnits : 0)));
+    const nextUnits: FuelTierMix = {
+      ...units,
+      [key]: clean,
+    };
+    nextUnits.tier1 = Math.max(0, FUEL_MAX_UNITS - (nextUnits.tier2 + nextUnits.tier3 + nextUnits.tier4));
+    onUpdateTierMix(e.id, fuelUnitsToMix(nextUnits));
   }
 
   function handleConfirmAdd(enclosId: number) {
@@ -233,10 +280,17 @@ export function EnclosPage({
       </div>
 
       {/* Summary strip */}
-      <div className="app-card flex flex-wrap items-center gap-5 rounded-xl px-4 py-3 text-xs">
+      <div className="app-card flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl px-4 py-3 text-xs">
         <span style={{ color: 'var(--text-muted)' }}>
           Fertiles hors enclos :{' '}
           <strong style={{ color: 'var(--state-fertile-fg)' }}>{availableFertiles.length}</strong>
+        </span>
+        <span style={{ color: 'var(--text-muted)' }}>
+          Priorités :{' '}
+          <strong style={{ color: 'var(--sp-text)' }}>{categoryCounts.goal} obj.</strong> ·{' '}
+          <strong style={{ color: 'var(--state-feconde-fg)' }}>{categoryCounts.gen_up} gén.+</strong> ·{' '}
+          <strong style={{ color: 'var(--state-fertile-fg)' }}>{categoryCounts.balance} éq.</strong> ·{' '}
+          <span style={{ color: 'var(--text-faint)' }}>{categoryCounts.filler} rempl.</span>
         </span>
         <span style={{ color: 'var(--text-muted)' }}>
           En cours d'élevage : <strong style={{ color: 'var(--sp-text)' }}>{assignedSet.size}</strong>
@@ -254,7 +308,9 @@ export function EnclosPage({
           const remainingSec = e.endAt ? Math.max(0, Math.floor((e.endAt - nowMs) / 1000)) : null;
           const isRunning = remainingSec !== null && remainingSec > 0;
           const isDone = e.endAt !== undefined && remainingSec === 0;
-          const mixSum = e.tierMix.tier1 + e.tierMix.tier2 + e.tierMix.tier3 + e.tierMix.tier4;
+          const units = fuelMixToUnits(e.tierMix);
+          const totalUnits = units.tier1 + units.tier2 + units.tier3 + units.tier4;
+          const totalPoints = totalUnits * FUEL_STEP_POINTS;
           const progressPct =
             e.startedAt && e.endAt && e.endAt > e.startedAt
               ? Math.min(100, Math.max(0, ((nowMs - e.startedAt) / (e.endAt - e.startedAt)) * 100))
@@ -368,21 +424,19 @@ export function EnclosPage({
                         className="text-[11px] font-semibold uppercase tracking-wide"
                         style={{ color: 'var(--text-faint)' }}
                       >
-                        Carburants (mix %)
+                        Carburants (multiples de {FUEL_STEP_POINTS.toLocaleString('fr-FR')} pts)
                       </span>
                       <span
                         className="font-mono text-[11px] font-semibold"
-                        style={{
-                          color: mixSum === 100 ? 'var(--state-feconde-fg)' : 'var(--sp-text)',
-                        }}
+                        style={{ color: 'var(--state-feconde-fg)' }}
                       >
-                        Total : {mixSum}% {mixSum === 100 ? '✓' : '(normalisé)'}
+                        {totalPoints.toLocaleString('fr-FR')} / {BASE_GAUGE_POINTS.toLocaleString('fr-FR')} pts ({totalUnits}/{FUEL_MAX_UNITS}) ✓
                       </span>
                     </div>
 
                     <div className="flex flex-wrap gap-1.5">
                       {FUEL_PRESETS.map((p) => {
-                        const active = mixMatches(e.tierMix, p.mix);
+                        const active = mixMatches(fuelUnitsToMix(units), p.mix);
                         return (
                           <button
                             key={p.label}
@@ -399,28 +453,52 @@ export function EnclosPage({
                     </div>
 
                     <div className="grid grid-cols-4 gap-2 text-xs">
+                      <div className="space-y-1">
+                        <span className="block text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                          Tier 1 (auto)
+                        </span>
+                        <div
+                          className="app-input flex items-center justify-between rounded-lg px-2 py-1 font-mono text-xs font-semibold opacity-80"
+                          title="Complément automatique pour atteindre 20 000 pts"
+                        >
+                          <span>{units.tier1}</span>
+                          <span className="text-[9px]" style={{ color: 'var(--text-faint)' }}>
+                            {(units.tier1 * FUEL_STEP_POINTS).toLocaleString('fr-FR')}
+                          </span>
+                        </div>
+                      </div>
                       {(
                         [
-                          ['tier1', 'Tier 1'],
                           ['tier2', 'Tier 2'],
                           ['tier3', 'Tier 3'],
                           ['tier4', 'Tier 4'],
                         ] as const
-                      ).map(([key, label]) => (
-                        <label key={key} className="space-y-1">
-                          <span className="block text-[10px]" style={{ color: 'var(--text-faint)' }}>
-                            {label}
-                          </span>
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={e.tierMix[key]}
-                            onChange={(ev) => handleTierChange(e, key, Number(ev.target.value))}
-                            className="app-input w-full rounded-lg px-2 py-1 font-mono text-xs"
-                          />
-                        </label>
-                      ))}
+                      ).map(([key, label]) => {
+                        const otherHigher =
+                          (key === 'tier2' ? 0 : units.tier2) +
+                          (key === 'tier3' ? 0 : units.tier3) +
+                          (key === 'tier4' ? 0 : units.tier4);
+                        const maxForTier = Math.max(0, FUEL_MAX_UNITS - otherHigher);
+                        return (
+                          <label key={key} className="space-y-1">
+                            <span className="flex items-center justify-between text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                              <span>{label}</span>
+                              <span className="font-mono">
+                                {(units[key] * FUEL_STEP_POINTS).toLocaleString('fr-FR')}
+                              </span>
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              max={maxForTier}
+                              step={1}
+                              value={units[key]}
+                              onChange={(ev) => handleTierUnitChange(e, key, Number(ev.target.value))}
+                              className="app-input w-full rounded-lg px-2 py-1 font-mono text-xs"
+                            />
+                          </label>
+                        );
+                      })}
                     </div>
                   </div>
 
@@ -454,9 +532,14 @@ export function EnclosPage({
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                         {resolvedMounts.map((m) => {
                           const def = byDefId.get(m.defId);
+                          const gps = resolveInstanceGps(m, byInstId, byDefId);
+                          const gpTitle = gps.isEmpty
+                            ? 'GP non renseignés'
+                            : `${gps.isFallback ? 'GP (recette) : ' : 'GP : '}${gps.gp1?.name ?? '?'} · ${gps.gp2?.name ?? '?'}`;
                           return (
                             <div
                               key={m.id}
+                              title={`${def?.name ?? m.defId} (${m.code}) — ${gpTitle}`}
                               className="app-soft group relative flex flex-col items-center gap-1 rounded-xl p-2 text-center"
                             >
                               <button
@@ -472,6 +555,7 @@ export function EnclosPage({
                               <span className="w-full truncate font-mono text-[10px] font-semibold">
                                 {m.code}
                               </span>
+                              <GpLabel gp1={gps.gp1} gp2={gps.gp2} isFallback={gps.isFallback} className="w-full text-[9px]" />
                             </div>
                           );
                         })}
@@ -504,9 +588,14 @@ export function EnclosPage({
                       <div className="flex flex-wrap gap-1.5">
                         {resolvedMounts.map((m) => {
                           const def = byDefId.get(m.defId);
+                          const gps = resolveInstanceGps(m, byInstId, byDefId);
+                          const gpTitle = gps.isEmpty
+                            ? 'GP non renseignés'
+                            : `${gps.isFallback ? 'GP (recette) : ' : 'GP : '}${gps.gp1?.name ?? '?'} · ${gps.gp2?.name ?? '?'}`;
                           return (
                             <span
                               key={m.id}
+                              title={gpTitle}
                               className="app-soft inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs"
                             >
                               <MountAvatar species={species} name={def?.name ?? m.defId} size="xs" />
@@ -515,6 +604,14 @@ export function EnclosPage({
                               </span>
                               {def && <GenBadge gen={def.gen} />}
                               <span>{def?.name ?? m.defId}</span>
+                              {!gps.isEmpty && (
+                                <span
+                                  className="max-w-[140px] truncate text-[10px]"
+                                  style={{ color: 'var(--text-faint)' }}
+                                >
+                                  ({gps.gp1?.name ?? '?'} · {gps.gp2?.name ?? '?'})
+                                </span>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => onRemoveMount(e.id, m.id)}
@@ -659,9 +756,10 @@ export function EnclosPage({
                 <button
                   type="button"
                   onClick={() =>
-                    setPickedIds(filteredModalFertiles.slice(0, freeSlots).map((m) => m.id))
+                    setPickedIds(filteredModalFertiles.slice(0, freeSlots).map((r) => r.mount.id))
                   }
                   className="app-chip app-chip-active cursor-pointer rounded-lg px-2.5 py-1.5 text-xs"
+                  title="Sélectionne automatiquement les meilleures montures selon : Objectifs > Montée gén. > Équilibre > Remplissage"
                 >
                   Remplir ({Math.min(freeSlots, filteredModalFertiles.length)})
                 </button>
@@ -676,27 +774,53 @@ export function EnclosPage({
                     Aucune monture Fertile libre.
                   </div>
                 ) : (
-                  filteredModalFertiles.map((m) => {
+                  filteredModalFertiles.map((r) => {
+                    const m = r.mount;
                     const def = byDefId.get(m.defId);
+                    const gps = resolveInstanceGps(m, byInstId, byDefId);
                     const checked = pickedIds.includes(m.id);
+                    const badgeStyle: React.CSSProperties =
+                      r.category === 'goal'
+                        ? { backgroundColor: 'var(--sp-soft)', color: 'var(--sp-text)' }
+                        : r.category === 'gen_up'
+                          ? {
+                              backgroundColor: 'var(--state-feconde-bg)',
+                              color: 'var(--state-feconde-fg)',
+                            }
+                          : r.category === 'balance'
+                            ? {
+                                backgroundColor: 'var(--state-fertile-bg)',
+                                color: 'var(--state-fertile-fg)',
+                              }
+                            : { backgroundColor: 'var(--surface-2)', color: 'var(--text-faint)' };
                     return (
                       <button
                         key={m.id}
                         type="button"
                         onClick={() => togglePick(m.id, freeSlots)}
+                        title={r.reason}
                         className={`app-mount-card flex cursor-pointer items-center gap-2.5 rounded-xl p-2.5 text-left ${
                           checked ? 'app-mount-card-selected' : ''
                         }`}
                       >
                         <MountAvatar species={species} name={def?.name ?? m.defId} size="md" />
                         <div className="min-w-0 flex-1">
-                          <div className="truncate text-xs font-bold">{def?.name ?? m.defId}</div>
+                          <div className="flex items-center justify-between gap-1.5">
+                            <span className="truncate text-xs font-bold">{def?.name ?? m.defId}</span>
+                            <span
+                              className="shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-semibold"
+                              style={badgeStyle}
+                            >
+                              {r.badge}
+                            </span>
+                          </div>
                           <div className="mt-0.5 flex items-center gap-1.5">
                             {def && <GenBadge gen={def.gen} />}
                             <span className="font-mono text-[11px]" style={{ color: 'var(--text-faint)' }}>
                               {m.code}
                             </span>
                           </div>
+                          <GpLabel gp1={gps.gp1} gp2={gps.gp2} isFallback={gps.isFallback} className="mt-0.5" />
                         </div>
                         <SexBadge sex={m.sex} compact />
                       </button>

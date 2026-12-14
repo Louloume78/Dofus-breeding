@@ -109,9 +109,9 @@ export function BalancePage({ species, catalog, mounts, goals, unlockedDefIds = 
             {totalUnmatched}
           </div>
           <div className="mt-1 text-xs font-mono" style={{ color: 'var(--text-muted)' }}>
-            <span style={{ color: 'var(--sex-m-fg)' }}>{report.totalUnmatchedMales}♂</span>
+            <span style={{ color: 'var(--sex-m-fg)' }}>{report.totalUnmatchedMales} M</span>
             <span className="mx-1 opacity-40">·</span>
-            <span style={{ color: 'var(--sex-f-fg)' }}>{report.totalUnmatchedFemales}♀</span>
+            <span style={{ color: 'var(--sex-f-fg)' }}>{report.totalUnmatchedFemales} F</span>
           </div>
         </div>
 
@@ -438,12 +438,14 @@ export function BalancePage({ species, catalog, mounts, goals, unlockedDefIds = 
                           </div>
                         </td>
                         <td className="px-3 py-3 text-center font-mono text-sm">
-                          <span style={{ color: 'var(--sex-m-fg)' }}>{v.malesCount}♂</span>
+                          <span style={{ color: 'var(--sex-m-fg)' }}>{v.malesCount} M</span>
                           <span className="mx-1 opacity-40">/</span>
-                          <span style={{ color: 'var(--sex-f-fg)' }}>{v.femalesCount}♀</span>
+                          <span style={{ color: 'var(--sex-f-fg)' }}>{v.femalesCount} F</span>
                         </td>
                         <td className="px-3 py-3 text-center font-mono">
-                          {v.matchedMales}♂ / {v.matchedFemales}♀
+                          <span style={{ color: 'var(--sex-m-fg)' }}>{v.matchedMales} M</span>
+                          <span className="mx-1 opacity-40">/</span>
+                          <span style={{ color: 'var(--sex-f-fg)' }}>{v.matchedFemales} F</span>
                         </td>
                         <td className="px-3 py-3">
                           {pNames.length === 0 ? (
@@ -451,9 +453,9 @@ export function BalancePage({ species, catalog, mounts, goals, unlockedDefIds = 
                           ) : (
                             <div className="space-y-0.5">
                               <div className="font-mono text-xs">
-                                <span style={{ color: 'var(--sex-m-fg)' }}>{v.partnerMalesInStock}♂</span>
+                                <span style={{ color: 'var(--sex-m-fg)' }}>{v.partnerMalesInStock} M</span>
                                 <span className="mx-1 opacity-40">/</span>
-                                <span style={{ color: 'var(--sex-f-fg)' }}>{v.partnerFemalesInStock}♀</span>
+                                <span style={{ color: 'var(--sex-f-fg)' }}>{v.partnerFemalesInStock} F</span>
                                 <span className="ml-1.5 font-sans text-[11px]" style={{ color: 'var(--text-faint)' }}>
                                   disponibles
                                 </span>
@@ -481,16 +483,17 @@ export function BalancePage({ species, catalog, mounts, goals, unlockedDefIds = 
                               className="inline-block rounded-full px-2.5 py-1 text-[11px] font-semibold"
                               style={{ background: 'rgba(217, 119, 6, 0.15)', color: '#b45309' }}
                             >
-                              Réserve ({v.reserveMales}♂ {v.reserveFemales}♀)
+                              Réserve (<span style={{ color: 'var(--sex-m-fg)' }}>{v.reserveMales} M</span>{' '}
+                              <span style={{ color: 'var(--sex-f-fg)' }}>{v.reserveFemales} F</span>)
                             </span>
                           ) : (
                             <span
                               className="inline-block rounded-full px-2.5 py-1 text-[11px] font-semibold"
                               style={{ background: 'rgba(220, 38, 38, 0.14)', color: '#dc2626' }}
                             >
-                              Surplus ({v.surplusMales > 0 ? `−${v.surplusMales}♂` : ''}
+                              Surplus ({v.surplusMales > 0 ? `−${v.surplusMales} M` : ''}
                               {v.surplusMales > 0 && v.surplusFemales > 0 ? ' ' : ''}
-                              {v.surplusFemales > 0 ? `−${v.surplusFemales}♀` : ''})
+                              {v.surplusFemales > 0 ? `−${v.surplusFemales} F` : ''})
                             </span>
                           )}
                         </td>

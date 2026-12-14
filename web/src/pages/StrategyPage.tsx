@@ -18,7 +18,7 @@ import type {
 } from '../core/types';
 import type { ViewMode } from '../core/uiPrefs';
 import { computeOptimalStrategy, type StrategyPairing } from '../core/optimizer';
-import { GenBadge, SexBadge, StatePill } from '../components/MountBadge';
+import { GenBadge, GpLabel, SexBadge, StatePill } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
 import { Switch } from '../components/ui/Switch';
 
@@ -27,6 +27,7 @@ interface Props {
   catalog: MountDefinition[];
   mounts: MountInstance[];
   goals: Goal[];
+  unlockedDefIds: string[];
   viewMode: ViewMode;
   onOpenInSimulator: (maleId: string, femaleId: string) => void;
   onRecordBreeding: (
@@ -44,15 +45,17 @@ export function StrategyPage({
   catalog,
   mounts,
   goals,
+  unlockedDefIds,
   viewMode,
   onOpenInSimulator,
   onRecordBreeding,
   onAddExtraBaby,
 }: Props) {
   const byDefId = useMemo(() => new Map(catalog.map((d) => [d.id, d])), [catalog]);
-  const [includeFertile, setIncludeFertile] = useState(true);
+  const [includeFertile, setIncludeFertile] = useState(false);
   const [includeNoGenUp, setIncludeNoGenUp] = useState(false);
   const [allowHigherGenForLower, setAllowHigherGenForLower] = useState(false);
+  const [includeDeadEnds, setIncludeDeadEnds] = useState(false);
 
   const [choices, setChoices] = useState<Record<string, { defId: string; sex: Sex }>>({});
   const [showAllFor, setShowAllFor] = useState<Record<string, boolean>>({});
@@ -88,9 +91,20 @@ export function StrategyPage({
         catalog,
         includeFertile,
         includeNoGenUp,
-        allowHigherGenForLower
+        allowHigherGenForLower,
+        unlockedDefIds,
+        includeDeadEnds
       ),
-    [speciesGoals, mounts, catalog, includeFertile, includeNoGenUp, allowHigherGenForLower]
+    [
+      speciesGoals,
+      mounts,
+      catalog,
+      includeFertile,
+      includeNoGenUp,
+      allowHigherGenForLower,
+      unlockedDefIds,
+      includeDeadEnds,
+    ]
   );
 
   const goalPairs = pairings.filter((p) => p.priorityGroup === 'goal');
@@ -308,7 +322,7 @@ export function StrategyPage({
                               v.extraSex === 'M' ? 'bg-sky-500/25 text-sky-600 dark:text-sky-300' : 'opacity-60 hover:opacity-100'
                             }`}
                           >
-                            ♂ M
+                            M
                           </button>
                           <button
                             type="button"
@@ -317,7 +331,7 @@ export function StrategyPage({
                               v.extraSex === 'F' ? 'bg-pink-500/25 text-pink-600 dark:text-pink-300' : 'opacity-60 hover:opacity-100'
                             }`}
                           >
-                            ♀ F
+                            F
                           </button>
                         </div>
                         <button
@@ -363,7 +377,7 @@ export function StrategyPage({
 
                     <div className="flex items-center gap-2">
                       <MountAvatar species={species} name={mDef?.name ?? p.male.defId} size="sm" />
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-bold">{mDef?.name}</span>
                           <SexBadge sex="M" compact />
@@ -374,6 +388,12 @@ export function StrategyPage({
                           </span>
                           <StatePill state={p.male.state} />
                         </div>
+                        <GpLabel
+                          gp1={p.simulation.resolvedTree.gp1[0]}
+                          gp2={p.simulation.resolvedTree.gp1[1]}
+                          isFallback={p.simulation.resolvedTree.p1UsedRecipeFallback}
+                          className="max-w-[200px]"
+                        />
                       </div>
                     </div>
 
@@ -381,7 +401,7 @@ export function StrategyPage({
 
                     <div className="flex items-center gap-2">
                       <MountAvatar species={species} name={fDef?.name ?? p.female.defId} size="sm" />
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-bold">{fDef?.name}</span>
                           <SexBadge sex="F" compact />
@@ -392,6 +412,12 @@ export function StrategyPage({
                           </span>
                           <StatePill state={p.female.state} />
                         </div>
+                        <GpLabel
+                          gp1={p.simulation.resolvedTree.gp2[0]}
+                          gp2={p.simulation.resolvedTree.gp2[1]}
+                          isFallback={p.simulation.resolvedTree.p2UsedRecipeFallback}
+                          className="max-w-[200px]"
+                        />
                       </div>
                     </div>
                   </div>
@@ -441,8 +467,14 @@ export function StrategyPage({
                           ? `Objectif : ${p.targetName}`
                           : `Intermédiaire : ${p.targetName}`
                         : p.priorityGroup === 'gen_up'
-                          ? `G${p.maxParentGen} → G${p.targetGen}`
-                          : `G${p.targetGen}`}
+                          ? p.utilityReason === 'fallback_parent'
+                            ? `G${p.maxParentGen} → G${p.targetGen} (dernier recours)`
+                            : p.utilityReason === 'intermediate'
+                              ? `G${p.maxParentGen} → G${p.targetGen} (parent manquant)`
+                              : `G${p.maxParentGen} → G${p.targetGen} (succès)`
+                          : p.utilityReason === 'dead_end'
+                            ? `G${p.targetGen} (déjà obtenu / cul-de-sac)`
+                            : `G${p.targetGen}`}
                     </span>
 
                     {showAllFor[`${p.male.id}:${p.female.id}`] ? (
@@ -529,7 +561,7 @@ export function StrategyPage({
                               : { color: 'var(--text-faint)' }
                           }
                         >
-                          {sx === 'M' ? '♂' : '♀'}
+                          {sx === 'M' ? 'M' : 'F'}
                         </button>
                       ))}
                     </div>
@@ -568,6 +600,11 @@ export function StrategyPage({
             checked={allowHigherGenForLower}
             onChange={setAllowHigherGenForLower}
             label="Gén. ≥ cible"
+          />
+          <Switch
+            checked={includeDeadEnds}
+            onChange={setIncludeDeadEnds}
+            label="Déjà obtenus / culs-de-sac"
           />
         </div>
       </div>

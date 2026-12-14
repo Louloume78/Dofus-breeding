@@ -66,7 +66,7 @@ export function AncestorTree({
           className="mb-2.5 text-[11px] font-bold uppercase tracking-wider"
           style={{ color: 'var(--sex-m-fg)' }}
         >
-          Lignée P1 (♂)
+          Lignée P1 (M)
         </div>
         <div className="grid grid-cols-2 gap-2">
           <AncestorCard species={species} label="GP1a" def={tree.gp1[0]} fallback={tree.p1UsedRecipeFallback} />
@@ -87,7 +87,7 @@ export function AncestorTree({
           className="mb-2.5 text-[11px] font-bold uppercase tracking-wider"
           style={{ color: 'var(--sex-f-fg)' }}
         >
-          Lignée P2 (♀)
+          Lignée P2 (F)
         </div>
         <div className="grid grid-cols-2 gap-2">
           <AncestorCard species={species} label="GP2a" def={tree.gp2[0]} fallback={tree.p2UsedRecipeFallback} />

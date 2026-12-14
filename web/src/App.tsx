@@ -4,6 +4,7 @@ import {
   Award,
   BookOpen,
   Compass,
+  Dna,
   Eye,
   FlaskConical,
   History,
@@ -34,8 +35,12 @@ import {
 } from './core/profiles';
 import { isSupabaseConfigured, verifyRemotePin } from './core/supabase';
 import {
+  loadLastSpecies,
+  loadLastTab,
   loadThemeMode,
   loadViewMode,
+  saveLastSpecies,
+  saveLastTab,
   saveThemeMode,
   saveViewMode,
   type ThemeMode,
@@ -50,18 +55,22 @@ import { SimulatorPage } from './pages/SimulatorPage';
 import { GoalsPage } from './pages/GoalsPage';
 import { StrategyPage } from './pages/StrategyPage';
 import { BalancePage } from './pages/BalancePage';
+import { CloningPage } from './pages/CloningPage';
 import { SuccesPage } from './pages/SuccesPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { StatsPage } from './pages/StatsPage';
 import { CatalogPage } from './pages/CatalogPage';
 
-type TabId = 'trombi' | 'enclos' | 'sim' | 'goals' | 'strategy' | 'balance' | 'succes' | 'history' | 'stats' | 'catalog';
+type TabId = 'trombi' | 'enclos' | 'sim' | 'goals' | 'strategy' | 'balance' | 'cloning' | 'succes' | 'history' | 'stats' | 'catalog';
+
+const TAB_IDS: readonly TabId[] = ['trombi', 'enclos', 'strategy', 'balance', 'cloning', 'goals', 'succes', 'sim', 'history', 'stats', 'catalog'];
 
 const TABS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'trombi', label: 'Trombinoscope', icon: ListChecks },
   { id: 'enclos', label: 'Enclos', icon: Timer },
   { id: 'strategy', label: 'Stratégie', icon: Compass },
   { id: 'balance', label: 'Balance sexes', icon: Scale },
+  { id: 'cloning', label: 'Clonage', icon: Dna },
   { id: 'goals', label: 'Objectifs', icon: Target },
   { id: 'succes', label: 'Succès', icon: Award },
   { id: 'sim', label: 'Simulateur', icon: FlaskConical },
@@ -358,8 +367,8 @@ function BreedingWorkspace({
   onChangeMode: (mode: AccessMode) => void;
   onSwitchProfile: () => void;
 }) {
-  const [species, setSpecies] = useState<Species>('dragodinde');
-  const [tab, setTab] = useState<TabId>('trombi');
+  const [species, setSpecies] = useState<Species>(() => loadLastSpecies(profile.id));
+  const [tab, setTab] = useState<TabId>(() => loadLastTab(profile.id, TAB_IDS, 'trombi'));
   const [heavyEditActive, setHeavyEditActive] = useState(false);
   const [preselectedPair, setPreselectedPair] = useState<{
     maleId: string;
@@ -377,7 +386,12 @@ function BreedingWorkspace({
 
   useEffect(() => {
     document.documentElement.dataset.species = species;
-  }, [species]);
+    saveLastSpecies(profile.id, species);
+  }, [profile.id, species]);
+
+  useEffect(() => {
+    saveLastTab(profile.id, tab);
+  }, [profile.id, tab]);
 
   const readOnly = mode === 'readonly';
   const store = useBreedingStore(profile.id, readOnly, pin, onInvalidPin);
@@ -537,7 +551,7 @@ function BreedingWorkspace({
         </div>
 
         {/* Navigation */}
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:overflow-visible">
+        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:min-h-0 md:flex-1 md:flex-col md:overflow-x-hidden md:overflow-y-auto">
           {TABS.map(({ id, label, icon: Icon }) => {
             const active = tab === id;
             const historyCount =
@@ -704,6 +718,8 @@ function BreedingWorkspace({
             enclos={store.enclos}
             mounts={speciesMounts}
             catalog={catalog}
+            goals={store.goals}
+            unlockedDefIds={store.unlockedDefIds}
             viewMode={viewMode}
             onSetBreederLevel={store.setBreederLevel}
             onAssignMounts={store.assignMountsToEnclos}
@@ -722,6 +738,7 @@ function BreedingWorkspace({
             catalog={catalog}
             mounts={speciesMounts}
             goals={store.goals}
+            unlockedDefIds={store.unlockedDefIds}
             viewMode={viewMode}
             onOpenInSimulator={handleOpenInSimulator}
             onRecordBreeding={store.recordBreeding}
@@ -735,6 +752,18 @@ function BreedingWorkspace({
             mounts={speciesMounts}
             goals={store.goals}
             unlockedDefIds={store.unlockedDefIds}
+          />
+        )}
+        {tab === 'cloning' && (
+          <CloningPage
+            species={species}
+            catalog={catalog}
+            mounts={speciesMounts}
+            goals={store.goals}
+            unlockedDefIds={store.unlockedDefIds}
+            unlockedEnclos={store.unlockedEnclos}
+            readOnly={readOnly}
+            onClone={store.cloneMounts}
           />
         )}
         {tab === 'succes' && (

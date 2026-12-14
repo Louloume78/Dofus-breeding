@@ -7,8 +7,9 @@ import type {
   Species,
 } from '../core/types';
 import type { ViewMode } from '../core/uiPrefs';
-import { GenBadge, SexBadge } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
+import { GenBadge, SexBadge } from '../components/MountBadge';
+import { buildCode, formatMountRef } from '../core/codes';
 
 interface Props {
   species: Species;
@@ -59,8 +60,20 @@ export function HistoryPage({
           {events.map((ev) => {
             const p1 = byInstId.get(ev.p1Id);
             const p2 = byInstId.get(ev.p2Id);
-            const p1Def = p1 ? byDefId.get(p1.defId) : undefined;
-            const p2Def = p2 ? byDefId.get(p2.defId) : undefined;
+            // Fallback for older events where parent was deleted before snapshot fields existed
+            const sampleBaby = ev.babyIds
+              .map((bid) => byInstId.get(bid))
+              .find((b) => b !== undefined);
+            const p1DefId = p1?.defId ?? ev.p1DefId ?? sampleBaby?.p1DefId;
+            const p2DefId = p2?.defId ?? ev.p2DefId ?? sampleBaby?.p2DefId;
+            const p1Def = p1DefId ? byDefId.get(p1DefId) : undefined;
+            const p2Def = p2DefId ? byDefId.get(p2DefId) : undefined;
+            const p1Code = p1?.code ?? ev.p1Code ?? (p1Def ? buildCode(p1Def, 'M') : undefined);
+            const p2Code = p2?.code ?? ev.p2Code ?? (p2Def ? buildCode(p2Def, 'F') : undefined);
+            const p1Tag = p1?.tagNumber ?? ev.p1TagNumber;
+            const p2Tag = p2?.tagNumber ?? ev.p2TagNumber;
+            const p1Ref = p1Code ? formatMountRef({ tagNumber: p1Tag, code: p1Code }) : '?';
+            const p2Ref = p2Code ? formatMountRef({ tagNumber: p2Tag, code: p2Code }) : '?';
             const dateStr = new Date(ev.createdAt).toLocaleString('fr-FR', {
               dateStyle: 'short',
               timeStyle: 'short',
@@ -84,8 +97,12 @@ export function HistoryPage({
 
                     <div className="flex items-center gap-1.5">
                       <MountAvatar species={species} name={p1Def?.name ?? '?'} size="sm" />
-                      <span className="font-mono text-xs font-semibold" style={{ color: 'var(--sex-m-fg)' }}>
-                        {p1?.code ?? '?'}
+                      <span
+                        className="font-mono text-xs font-semibold"
+                        style={{ color: 'var(--sex-m-fg)' }}
+                        title={p1Code ? `GNNS : ${p1Code}${!p1 ? ' (supprimé)' : ''}` : undefined}
+                      >
+                        {p1Ref}
                       </span>
                       <span className="text-xs font-semibold">{p1Def?.name ?? 'Inconnu'}</span>
                     </div>
@@ -94,8 +111,12 @@ export function HistoryPage({
 
                     <div className="flex items-center gap-1.5">
                       <MountAvatar species={species} name={p2Def?.name ?? '?'} size="sm" />
-                      <span className="font-mono text-xs font-semibold" style={{ color: 'var(--sex-f-fg)' }}>
-                        {p2?.code ?? '?'}
+                      <span
+                        className="font-mono text-xs font-semibold"
+                        style={{ color: 'var(--sex-f-fg)' }}
+                        title={p2Code ? `GNNS : ${p2Code}${!p2 ? ' (supprimé)' : ''}` : undefined}
+                      >
+                        {p2Ref}
                       </span>
                       <span className="text-xs font-semibold">{p2Def?.name ?? 'Inconnu'}</span>
                     </div>
@@ -136,8 +157,8 @@ export function HistoryPage({
                         className="app-soft inline-flex items-center gap-2 rounded-xl px-2.5 py-1 text-xs"
                       >
                         <MountAvatar species={species} name={bDef?.name ?? b.defId} size="xs" />
-                        <span className="font-mono font-semibold" style={{ color: 'var(--sp-text)' }}>
-                          {b.code}
+                        <span className="font-mono font-semibold" style={{ color: 'var(--sp-text)' }} title={`GNNS : ${b.code}`}>
+                          {formatMountRef(b)}
                         </span>
                         {bDef && <GenBadge gen={bDef.gen} />}
                         <span className="font-semibold">{bDef?.name ?? b.defId}</span>

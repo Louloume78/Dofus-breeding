@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { Enclos, FertilityState, MountDefinition, MountInstance, Sex, Species } from '../core/types';
 import type { ViewMode } from '../core/uiPrefs';
-import { decodeCode, nextState, normalizeText, stateLabel } from '../core/codes';
+import { decodeCode, formatMountRef, formatMountTag, nextState, normalizeText, stateLabel } from '../core/codes';
 import { GenBadge, SexBadge, StatePill } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
 import { CatalogPickerModal } from '../components/MountPickerModal';
@@ -127,7 +127,7 @@ export function TrombinoscopePage({
       if (sexFilter !== 'all' && m.sex !== sexFilter) return false;
       if (stateFilter !== 'all' && m.state !== stateFilter) return false;
       if (q) {
-        const hay = normalizeText(`${m.code} ${def?.name ?? ''} ${m.note ?? ''}`);
+        const hay = normalizeText(`${formatMountTag(m)} ${m.code} ${def?.name ?? ''} ${m.note ?? ''}`);
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -140,8 +140,11 @@ export function TrombinoscopePage({
       const defA = byDefId.get(a.defId);
       const defB = byDefId.get(b.defId);
       switch (sortBy) {
-        case 'code':
-          return a.code.localeCompare(b.code);
+        case 'code': {
+          const tA = typeof a.tagNumber === 'number' ? a.tagNumber : Number.MAX_SAFE_INTEGER;
+          const tB = typeof b.tagNumber === 'number' ? b.tagNumber : Number.MAX_SAFE_INTEGER;
+          return tA - tB || a.code.localeCompare(b.code);
+        }
         case 'name':
           return (defA?.name ?? a.defId).localeCompare(defB?.name ?? b.defId, 'fr');
         case 'gen-asc':
@@ -727,7 +730,7 @@ export function TrombinoscopePage({
                 }}
               >
                 <option value="recent">Tri : Plus récentes</option>
-                <option value="code">Tri : GNNS</option>
+                <option value="code">Tri : Numéro</option>
                 <option value="name">Tri : Nom (A→Z)</option>
                 <option value="gen-asc">Tri : Gén. croissante</option>
                 <option value="gen-desc">Tri : Gén. décroissante</option>
@@ -789,8 +792,8 @@ export function TrombinoscopePage({
                       <div className="truncate text-sm font-bold">{def?.name ?? m.defId}</div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                         {def && <GenBadge gen={def.gen} />}
-                        <span className="font-mono text-xs" style={{ color: 'var(--text-faint)' }}>
-                          {m.code}
+                        <span className="font-mono text-xs" style={{ color: 'var(--text-faint)' }} title={`GNNS : ${m.code}`}>
+                          {formatMountRef(m)}
                         </span>
                       </div>
                     </div>
@@ -1060,8 +1063,8 @@ export function TrombinoscopePage({
                           className="h-4 w-4 cursor-pointer rounded"
                         />
                       </td>
-                      <td className="px-3 py-2 font-mono font-semibold" style={{ color: 'var(--sp-text)' }}>
-                        {m.code}
+                      <td className="px-3 py-2 font-mono font-semibold" style={{ color: 'var(--sp-text)' }} title={`GNNS : ${m.code}`}>
+                        {formatMountRef(m)}
                       </td>
                       <td className="px-3 py-2">{def && <GenBadge gen={def.gen} />}</td>
                       <td className="px-3 py-2">

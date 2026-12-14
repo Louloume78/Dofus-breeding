@@ -1,14 +1,16 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { BarChart3, AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 import type { BreedingStatEntry, Species } from '../core/types';
 import { PROFILES, type ProfileId } from '../core/profiles';
 import { aggregateBreedingStats } from '../core/historyStats';
+import { fetchRemoteState, isSupabaseConfigured } from '../core/supabase';
 import { loadProfileBreedingStats } from '../store/useBreedingStore';
 
 interface Props {
   species: Species;
   activeProfileId: ProfileId;
   activeProfileStats: BreedingStatEntry[];
+  pin?: string | null;
 }
 
 type AccountScope = ProfileId | 'both';
@@ -22,18 +24,55 @@ function fmtDelta(val: number): string {
   return `${sign}${val.toFixed(1)} pts`;
 }
 
-export function StatsPage({ species, activeProfileId, activeProfileStats }: Props) {
+export function StatsPage({ species, activeProfileId, activeProfileStats, pin = null }: Props) {
   const [scope, setScope] = useState<AccountScope>(activeProfileId);
+  const [remoteStats, setRemoteStats] = useState<Partial<Record<ProfileId, BreedingStatEntry[]>>>({});
+  const [loadingRemote, setLoadingRemote] = useState(false);
+
+  useEffect(() => {
+    if (!isSupabaseConfigured || !pin) return;
+    const otherProfiles = PROFILES.filter((p) => p.id !== activeProfileId);
+    if (otherProfiles.length === 0) return;
+
+    let cancelled = false;
+    setLoadingRemote(true);
+    Promise.all(
+      otherProfiles.map(async (p) => {
+        try {
+          const data = await fetchRemoteState<{ breedingStats?: BreedingStatEntry[] }>(p.id, pin);
+          return [p.id, data?.breedingStats ?? []] as const;
+        } catch {
+          return [p.id, loadProfileBreedingStats(p.id)] as const;
+        }
+      })
+    )
+      .then((results) => {
+        if (cancelled) return;
+        const next: Partial<Record<ProfileId, BreedingStatEntry[]>> = {};
+        for (const [id, list] of results) next[id] = list;
+        setRemoteStats(next);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingRemote(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProfileId, pin]);
 
   const entries = useMemo(() => {
-    const getForProfile = (id: ProfileId) =>
-      id === activeProfileId ? activeProfileStats : loadProfileBreedingStats(id);
+    const getForProfile = (id: ProfileId) => {
+      if (id === activeProfileId) return activeProfileStats;
+      if (id in remoteStats) return remoteStats[id] ?? [];
+      return loadProfileBreedingStats(id);
+    };
 
     if (scope === 'both') {
       return PROFILES.flatMap((p) => getForProfile(p.id));
     }
     return getForProfile(scope);
-  }, [scope, activeProfileId, activeProfileStats]);
+  }, [scope, activeProfileId, activeProfileStats, remoteStats]);
 
   const stats = useMemo(
     () => aggregateBreedingStats(entries, species),
@@ -85,7 +124,9 @@ export function StatsPage({ species, activeProfileId, activeProfileStats }: Prop
         <div className="app-soft rounded-2xl border-dashed p-10 text-center">
           <BarChart3 className="mx-auto mb-2 h-8 w-8 opacity-40" />
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-            Aucune statistique enregistrée pour cette sélection.
+            {loadingRemote && scope !== activeProfileId
+              ? 'Chargement des statistiques…'
+              : 'Aucune statistique enregistrée pour cette sélection.'}
           </p>
         </div>
       ) : (

@@ -10,7 +10,7 @@ import type {
   Sex,
   Species,
 } from '../core/types';
-import { buildCode } from '../core/codes';
+import { allocateNextTagNumber, buildCode, formatMountRef } from '../core/codes';
 import { backfillBreedingStats, buildBreedingStatEntry } from '../core/historyStats';
 import {
   BASE_GAUGE_POINTS,
@@ -124,6 +124,8 @@ export function useBreedingStore(
   onInvalidPin?: () => void
 ) {
   const [state, setState] = useState<PersistedState>(() => loadInitial(profileId));
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(
     isSupabaseConfigured ? 'loading' : 'local'
   );
@@ -221,8 +223,11 @@ export function useBreedingStore(
   const addMount = useCallback(
     (payload: Omit<MountInstance, 'id' | 'createdAt'>) => {
       if (readOnly) return null;
+      const tagNumber =
+        payload.tagNumber ?? allocateNextTagNumber(stateRef.current.mounts, payload.species);
       const inst: MountInstance = {
         ...payload,
+        tagNumber,
         id: uid('m'),
         createdAt: new Date().toISOString(),
       };
@@ -236,12 +241,25 @@ export function useBreedingStore(
     (payloads: Array<Omit<MountInstance, 'id' | 'createdAt'>>) => {
       if (readOnly || payloads.length === 0) return;
       const now = new Date().toISOString();
-      const created: MountInstance[] = payloads.map((p) => ({
-        ...p,
-        id: uid('m'),
-        createdAt: now,
-      }));
-      commit((prev) => ({ ...prev, mounts: [...created, ...prev.mounts] }));
+      commit((prev) => {
+        const extraUsedBySpecies = new Map<Species, Set<number>>();
+        const created: MountInstance[] = payloads.map((p) => {
+          let tagNumber = p.tagNumber;
+          if (tagNumber === undefined) {
+            if (!extraUsedBySpecies.has(p.species)) extraUsedBySpecies.set(p.species, new Set());
+            const extra = extraUsedBySpecies.get(p.species)!;
+            tagNumber = allocateNextTagNumber(prev.mounts, p.species, extra);
+            extra.add(tagNumber);
+          }
+          return {
+            ...p,
+            tagNumber,
+            id: uid('m'),
+            createdAt: now,
+          };
+        });
+        return { ...prev, mounts: [...created, ...prev.mounts] };
+      });
     },
     [commit, readOnly]
   );
@@ -300,6 +318,7 @@ export function useBreedingStore(
           species: winner.species,
           defId: winner.defId,
           code: winner.code,
+          tagNumber: winner.tagNumber,
           sex: winner.sex,
           state: 'fertile',
           isWild: winner.isWild,
@@ -307,7 +326,7 @@ export function useBreedingStore(
           p2Id: winner.p2Id,
           p1DefId: winner.p1DefId,
           p2DefId: winner.p2DefId,
-          note: `Clone de ${a.code} + ${b.code}`,
+          note: `Clone de ${formatMountRef(a)} + ${formatMountRef(b)}`,
           createdAt: new Date().toISOString(),
         };
         created = clone;
@@ -339,11 +358,13 @@ export function useBreedingStore(
       const babyDef = catalog.find((d) => d.id === babyDefId);
       if (!babyDef) return null;
 
+      const babyTagNumber = allocateNextTagNumber(stateRef.current.mounts, species);
       const baby: MountInstance = {
         id: uid('m'),
         species,
         defId: babyDef.id,
         code: buildCode(babyDef, babySex),
+        tagNumber: babyTagNumber,
         sex: babySex,
         state: 'fertile',
         isWild: false,
@@ -351,7 +372,7 @@ export function useBreedingStore(
         p2Id: p2.id,
         p1DefId: p1.defId,
         p2DefId: p2.defId,
-        note: `Né de ${p1.code} × ${p2.code}`,
+        note: `Né de ${formatMountRef(p1)} × ${formatMountRef(p2)}`,
         createdAt: new Date().toISOString(),
       };
 
@@ -360,6 +381,12 @@ export function useBreedingStore(
         species,
         p1Id: p1.id,
         p2Id: p2.id,
+        p1Code: p1.code,
+        p2Code: p2.code,
+        p1DefId: p1.defId,
+        p2DefId: p2.defId,
+        p1TagNumber: p1.tagNumber,
+        p2TagNumber: p2.tagNumber,
         p1PrevState: p1.state,
         p2PrevState: p2.state,
         babyIds: [baby.id],
@@ -410,11 +437,13 @@ export function useBreedingStore(
         const babyDef = catalog.find((d) => d.id === babyDefId);
         if (!babyDef) return prev;
 
+        const babyTagNumber = allocateNextTagNumber(prev.mounts, ev.species);
         const baby: MountInstance = {
           id: uid('m'),
           species: ev.species,
           defId: babyDef.id,
           code: buildCode(babyDef, babySex),
+          tagNumber: babyTagNumber,
           sex: babySex,
           state: 'fertile',
           isWild: false,
@@ -422,7 +451,7 @@ export function useBreedingStore(
           p2Id: ev.p2Id,
           p1DefId: p1?.defId,
           p2DefId: p2?.defId,
-          note: `2ᵉ bébé (Reproductrice) de ${p1?.code ?? '?'} × ${p2?.code ?? '?'}`,
+          note: `2ᵉ bébé (Reproductrice) de ${p1 ? formatMountRef(p1) : '?'} × ${p2 ? formatMountRef(p2) : '?'}`,
           createdAt: new Date().toISOString(),
         };
 

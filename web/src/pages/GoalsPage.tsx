@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Plus, Target, Trash2 } from 'lucide-react';
+import { ArrowRight, Plus, Target, Trash2 } from 'lucide-react';
 import type { Goal, MountDefinition, MountInstance, Species } from '../core/types';
 import type { ViewMode } from '../core/uiPrefs';
 import { buildRecipeTree, type RecipeNode } from '../core/optimizer';
@@ -20,25 +20,65 @@ interface Props {
     priority: 'high' | 'normal'
   ) => void;
   onDeleteGoal: (id: string) => void;
+  onOpenInStrategy?: (target: { defId: string; goalId?: string; isIntermediate?: boolean }) => void;
 }
 
 function RecipeTreeView({
   species,
   node,
+  goalId,
   depth = 0,
+  onSelectNode,
 }: {
   species: Species;
   node: RecipeNode;
+  goalId: string;
   depth?: number;
+  onSelectNode?: (target: { defId: string; goalId?: string; isIntermediate?: boolean }) => void;
 }) {
   const owned = node.ownedFertile + node.ownedFeconde;
   const ok = node.missing === 0;
+  const clickable = Boolean(onSelectNode);
   return (
     <div
       className={depth > 0 ? 'mt-1.5 ml-3.5 border-l pl-3' : ''}
       style={depth > 0 ? { borderColor: 'var(--border-strong)' } : undefined}
     >
-      <div className="flex flex-wrap items-center gap-2 text-xs">
+      <div
+        role={clickable ? 'button' : undefined}
+        tabIndex={clickable ? 0 : undefined}
+        onClick={
+          clickable
+            ? (e) => {
+                e.stopPropagation();
+                onSelectNode?.({
+                  defId: node.def.id,
+                  goalId,
+                  isIntermediate: depth > 0,
+                });
+              }
+            : undefined
+        }
+        onKeyDown={
+          clickable
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onSelectNode?.({
+                    defId: node.def.id,
+                    goalId,
+                    isIntermediate: depth > 0,
+                  });
+                }
+              }
+            : undefined
+        }
+        className={`flex flex-wrap items-center gap-2 rounded-lg px-1.5 py-1 text-xs transition ${
+          clickable ? 'cursor-pointer hover:bg-black/5 dark:hover:bg-white/5' : ''
+        }`}
+        title={clickable ? `Ouvrir Stratégie pour ${node.def.name}` : undefined}
+      >
         <MountAvatar species={species} name={node.def.name} size="xs" />
         <GenBadge gen={node.def.gen} />
         <span className="font-medium">{node.def.name}</span>
@@ -67,7 +107,9 @@ function RecipeTreeView({
               key={`${node.def.id}-${p.def.id}-${depth}`}
               species={species}
               node={p}
+              goalId={goalId}
               depth={depth + 1}
+              onSelectNode={onSelectNode}
             />
           ))}
         </div>
@@ -83,6 +125,7 @@ export function GoalsPage({
   goals,
   onAddGoal,
   onDeleteGoal,
+  onOpenInStrategy,
 }: Props) {
   const byDefId = useMemo(() => new Map(catalog.map((d) => [d.id, d])), [catalog]);
   const [targetDefId, setTargetDefId] = useState(
@@ -200,7 +243,31 @@ export function GoalsPage({
             const owned = tree.ownedFertile + tree.ownedFeconde;
             const pct = Math.min(100, Math.round((owned / goal.targetCount) * 100));
             return (
-              <div key={goal.id} className="app-card space-y-3 rounded-2xl p-4">
+              <div
+                key={goal.id}
+                role={onOpenInStrategy ? 'button' : undefined}
+                tabIndex={onOpenInStrategy ? 0 : undefined}
+                onClick={() =>
+                  onOpenInStrategy?.({
+                    defId: goal.targetDefId,
+                    goalId: goal.id,
+                    isIntermediate: false,
+                  })
+                }
+                onKeyDown={(e) => {
+                  if (onOpenInStrategy && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onOpenInStrategy({
+                      defId: goal.targetDefId,
+                      goalId: goal.id,
+                      isIntermediate: false,
+                    });
+                  }
+                }}
+                className={`app-card space-y-3 rounded-2xl p-4 transition ${
+                  onOpenInStrategy ? 'cursor-pointer hover:border-amber-500/50' : ''
+                }`}
+              >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-3">
                     <MountAvatar species={species} name={tree.def.name} size="lg" />
@@ -230,7 +297,10 @@ export function GoalsPage({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onDeleteGoal(goal.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteGoal(goal.id);
+                      }}
                       className="cursor-pointer rounded-md p-1 transition hover:bg-rose-500/15 hover:text-rose-400"
                       style={{ color: 'var(--text-faint)' }}
                       title="Supprimer l'objectif"
@@ -252,12 +322,23 @@ export function GoalsPage({
 
                 <div className="app-soft rounded-xl p-3">
                   <div
-                    className="mb-2 text-[10px] font-semibold uppercase tracking-wide"
+                    className="mb-2 flex items-center justify-between text-[10px] font-semibold uppercase tracking-wide"
                     style={{ color: 'var(--text-faint)' }}
                   >
-                    Arbre des dépendances
+                    <span>Arbre des dépendances</span>
+                    {onOpenInStrategy && (
+                      <span className="inline-flex items-center gap-1 normal-case font-medium" style={{ color: 'var(--sp-text)' }}>
+                        Voir en Stratégie
+                        <ArrowRight className="h-3 w-3" />
+                      </span>
+                    )}
                   </div>
-                  <RecipeTreeView species={species} node={tree} />
+                  <RecipeTreeView
+                    species={species}
+                    node={tree}
+                    goalId={goal.id}
+                    onSelectNode={onOpenInStrategy}
+                  />
                 </div>
               </div>
             );

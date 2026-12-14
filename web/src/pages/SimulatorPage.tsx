@@ -8,6 +8,7 @@ import type {
   Species,
 } from '../core/types';
 import type { ViewMode } from '../core/uiPrefs';
+import { formatMountRef } from '../core/codes';
 import { simulateBreeding } from '../core/genetics';
 import { buildBreedInputFromInstance } from '../core/optimizer';
 import { AncestorTree } from '../components/AncestorTree';
@@ -165,7 +166,7 @@ export function SimulatorPage({
       const def = byDefId.get(babyDefId);
       setLastEvent({
         event: res.event,
-        babyName: `${res.baby.code} (${def?.name ?? babyDefId})`,
+        babyName: `${formatMountRef(res.baby)} (${def?.name ?? babyDefId})`,
         extraAdded: false,
       });
       setMaleId('');
@@ -260,8 +261,8 @@ export function SimulatorPage({
                       <div className="truncate text-sm font-bold">{selectedMaleDef.name}</div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         <GenBadge gen={selectedMaleDef.gen} />
-                        <span className="font-mono text-xs" style={{ color: 'var(--text-faint)' }}>
-                          {selectedMale.code}
+                        <span className="font-mono text-xs" style={{ color: 'var(--text-faint)' }} title={`GNNS : ${selectedMale.code}`}>
+                          {formatMountRef(selectedMale)}
                         </span>
                         <StatePill state={selectedMale.state} />
                       </div>
@@ -309,8 +310,8 @@ export function SimulatorPage({
                       <div className="truncate text-sm font-bold">{selectedFemaleDef.name}</div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
                         <GenBadge gen={selectedFemaleDef.gen} />
-                        <span className="font-mono text-xs" style={{ color: 'var(--text-faint)' }}>
-                          {selectedFemale.code}
+                        <span className="font-mono text-xs" style={{ color: 'var(--text-faint)' }} title={`GNNS : ${selectedFemale.code}`}>
+                          {formatMountRef(selectedFemale)}
                         </span>
                         <StatePill state={selectedFemale.state} />
                       </div>
@@ -339,7 +340,7 @@ export function SimulatorPage({
                     const d = byDefId.get(m.defId);
                     return (
                       <option key={m.id} value={m.id}>
-                        {m.code} · G{d?.gen ?? '?'} {d?.name ?? m.defId} ({m.state})
+                        {formatMountRef(m)} · G{d?.gen ?? '?'} {d?.name ?? m.defId} ({m.state})
                       </option>
                     );
                   })}
@@ -359,7 +360,7 @@ export function SimulatorPage({
                     const d = byDefId.get(m.defId);
                     return (
                       <option key={m.id} value={m.id}>
-                        {m.code} · G{d?.gen ?? '?'} {d?.name ?? m.defId} ({m.state})
+                        {formatMountRef(m)} · G{d?.gen ?? '?'} {d?.name ?? m.defId} ({m.state})
                       </option>
                     );
                   })}
@@ -673,7 +674,7 @@ export function SimulatorPage({
                 </div>
               </div>
               <p className="mt-2 text-xs" style={{ color: 'var(--text-faint)' }}>
-                Les deux parents ({selectedMale.code} et {selectedFemale.code}) passeront automatiquement en{' '}
+                Les deux parents ({formatMountRef(selectedMale)} et {formatMountRef(selectedFemale)}) passeront automatiquement en{' '}
                 <strong>Stérile</strong>.
               </p>
             </div>

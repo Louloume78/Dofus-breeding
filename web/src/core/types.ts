@@ -24,7 +24,8 @@ export interface MountInstance {
   id: string;
   species: Species;
   defId: string;
-  code: string;               // GNNS (4 chars)
+  code: string;               // GNNS (4 chars, kept as secondary / input fallback)
+  tagNumber?: number;         // incremental unique number per species (1, 2, 3...)
   sex: Sex;
   state: FertilityState;
   isWild?: boolean;
@@ -49,6 +50,12 @@ export interface BreedingEvent {
   species: Species;
   p1Id: string;
   p2Id: string;
+  p1Code?: string;
+  p2Code?: string;
+  p1DefId?: string;
+  p2DefId?: string;
+  p1TagNumber?: number;
+  p2TagNumber?: number;
   p1PrevState: FertilityState;
   p2PrevState: FertilityState;
   babyIds: string[];

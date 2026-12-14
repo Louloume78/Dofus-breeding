@@ -29,7 +29,7 @@ import {
   type EnclosPriorityCategory,
 } from '../core/enclos';
 import { resolveInstanceGps } from '../core/genetics';
-import { normalizeText } from '../core/codes';
+import { formatMountRef, normalizeText } from '../core/codes';
 import { GenBadge, GpLabel, SexBadge } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
 
@@ -153,7 +153,7 @@ export function EnclosPage({
       const def = byDefId.get(m.defId);
       const gps = resolveInstanceGps(m, byInstId, byDefId);
       return normalizeText(
-        `${m.code} ${def?.name ?? ''} g${def?.gen ?? ''} ${gps.gp1?.name ?? ''} ${gps.gp2?.name ?? ''}`
+        `${formatMountRef(m)} ${m.code} ${def?.name ?? ''} g${def?.gen ?? ''} ${gps.gp1?.name ?? ''} ${gps.gp2?.name ?? ''}`
       ).includes(q);
     });
   }, [rankedFertiles, byDefId, byInstId, modalSearch]);
@@ -539,7 +539,7 @@ export function EnclosPage({
                           return (
                             <div
                               key={m.id}
-                              title={`${def?.name ?? m.defId} (${m.code}) — ${gpTitle}`}
+                              title={`${def?.name ?? m.defId} (${formatMountRef(m)} · GNNS ${m.code}) — ${gpTitle}`}
                               className="app-soft group relative flex flex-col items-center gap-1 rounded-xl p-2 text-center"
                             >
                               <button
@@ -553,7 +553,7 @@ export function EnclosPage({
                               </button>
                               <MountAvatar species={species} name={def?.name ?? m.defId} size="md" />
                               <span className="w-full truncate font-mono text-[10px] font-semibold">
-                                {m.code}
+                                {formatMountRef(m)}
                               </span>
                               <GpLabel gp1={gps.gp1} gp2={gps.gp2} isFallback={gps.isFallback} className="w-full text-[9px]" />
                             </div>
@@ -599,8 +599,8 @@ export function EnclosPage({
                               className="app-soft inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs"
                             >
                               <MountAvatar species={species} name={def?.name ?? m.defId} size="xs" />
-                              <span className="font-mono font-semibold" style={{ color: 'var(--sp-text)' }}>
-                                {m.code}
+                              <span className="font-mono font-semibold" style={{ color: 'var(--sp-text)' }} title={`GNNS : ${m.code}`}>
+                                {formatMountRef(m)}
                               </span>
                               {def && <GenBadge gen={def.gen} />}
                               <span>{def?.name ?? m.defId}</span>
@@ -816,8 +816,8 @@ export function EnclosPage({
                           </div>
                           <div className="mt-0.5 flex items-center gap-1.5">
                             {def && <GenBadge gen={def.gen} />}
-                            <span className="font-mono text-[11px]" style={{ color: 'var(--text-faint)' }}>
-                              {m.code}
+                            <span className="font-mono text-[11px]" style={{ color: 'var(--text-faint)' }} title={`GNNS : ${m.code}`}>
+                              {formatMountRef(m)}
                             </span>
                           </div>
                           <GpLabel gp1={gps.gp1} gp2={gps.gp2} isFallback={gps.isFallback} className="mt-0.5" />

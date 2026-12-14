@@ -1,4 +1,32 @@
-import type { MountDefinition, Sex } from './types';
+import type { MountDefinition, MountInstance, Sex, Species } from './types';
+
+export function allocateNextTagNumber(
+  mounts: Array<Pick<MountInstance, 'species' | 'tagNumber'>>,
+  species: Species,
+  extraUsed?: Set<number>
+): number {
+  const used = new Set<number>(extraUsed);
+  for (const m of mounts) {
+    if (m.species === species && typeof m.tagNumber === 'number' && m.tagNumber > 0) {
+      used.add(m.tagNumber);
+    }
+  }
+  let n = 1;
+  while (used.has(n)) n += 1;
+  return n;
+}
+
+export function formatMountTag(mount: Pick<MountInstance, 'tagNumber'>): string {
+  return typeof mount.tagNumber === 'number' && mount.tagNumber > 0
+    ? String(mount.tagNumber)
+    : 'inconnu';
+}
+
+export function formatMountRef(mount: Pick<MountInstance, 'tagNumber' | 'code'>): string {
+  return typeof mount.tagNumber === 'number' && mount.tagNumber > 0
+    ? String(mount.tagNumber)
+    : `inconnu (${mount.code})`;
+}
 
 export function normalizeText(s: string): string {
   return s

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Dna, ShieldAlert, Sparkles } from 'lucide-react';
 import type { Goal, MountDefinition, MountInstance, Species } from '../core/types';
 import { ENCLOS_CAPACITY } from '../core/enclos';
+import { formatMountRef } from '../core/codes';
 import { resolveInstanceGps } from '../core/genetics';
 import { computeRecipeUtility } from '../core/optimizer';
 import { MountAvatar } from '../components/MountAvatar';
@@ -230,7 +231,7 @@ export function CloningPage({
     if (clone) {
       const def = byDefId.get(clone.defId);
       setBanner(
-        `Clonage validé : ${p.a.code} + ${p.b.code} détruites → clone ${clone.code} (${def?.name ?? clone.defId}) créé en Fertile.`
+        `Clonage validé : ${formatMountRef(p.a)} + ${formatMountRef(p.b)} détruites → clone ${formatMountRef(clone)} (${def?.name ?? clone.defId}) créé en Fertile.`
       );
     }
   }
@@ -273,8 +274,8 @@ export function CloningPage({
                   <SexBadge sex={p.a.sex} compact />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-[10px]" style={{ color: 'var(--text-faint)' }}>
-                    {p.a.code}
+                  <span className="font-mono text-[10px]" style={{ color: 'var(--text-faint)' }} title={`GNNS : ${p.a.code}`}>
+                    {formatMountRef(p.a)}
                   </span>
                   <StatePill state={p.a.state} />
                 </div>
@@ -292,8 +293,8 @@ export function CloningPage({
                   <SexBadge sex={p.b.sex} compact />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-[10px]" style={{ color: 'var(--text-faint)' }}>
-                    {p.b.code}
+                  <span className="font-mono text-[10px]" style={{ color: 'var(--text-faint)' }} title={`GNNS : ${p.b.code}`}>
+                    {formatMountRef(p.b)}
                   </span>
                   <StatePill state={p.b.state} />
                 </div>
@@ -329,25 +330,52 @@ export function CloningPage({
           </span>
 
           {!readOnly && (
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={chosenId}
-                onChange={(e) =>
-                  setWinnerChoice((prev) => ({ ...prev, [key]: e.target.value }))
-                }
-                className="app-input rounded-lg px-2.5 py-1.5 text-xs"
-              >
-                <option value={p.a.id}>
-                  Obtenu : {p.a.code} · {aDef?.name} ({p.a.sex})
-                </option>
-                <option value={p.b.id}>
-                  Obtenu : {p.b.code} · {bDef?.name} ({p.b.sex})
-                </option>
-              </select>
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-stretch">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {(
+                  [
+                    { inst: p.a, def: aDef, gps: aGps },
+                    { inst: p.b, def: bDef, gps: bGps },
+                  ] as const
+                ).map(({ inst, def, gps }) => {
+                  const selected = chosenId === inst.id;
+                  return (
+                    <button
+                      key={inst.id}
+                      type="button"
+                      onClick={() =>
+                        setWinnerChoice((prev) => ({ ...prev, [key]: inst.id }))
+                      }
+                      className={`app-chip flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left transition ${
+                        selected ? 'app-chip-active' : ''
+                      }`}
+                    >
+                      <MountAvatar species={species} name={def?.name ?? inst.defId} size="xs" />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-[11px] font-bold">
+                            {def?.name ?? inst.defId}
+                          </span>
+                          <SexBadge sex={inst.sex} compact />
+                          <span className="ml-auto font-mono text-[10px] opacity-75">
+                            {formatMountRef(inst)}
+                          </span>
+                        </div>
+                        <GpLabel
+                          gp1={gps.gp1}
+                          gp2={gps.gp2}
+                          isFallback={gps.isFallback}
+                          className="max-w-[220px]"
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
               <button
                 type="button"
                 onClick={() => handleClone(p)}
-                className="app-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs"
+                className="app-btn-primary inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs"
               >
                 <Dna className="h-3.5 w-3.5" />
                 Cloner
@@ -541,8 +569,8 @@ export function CloningPage({
                         className="border-t transition"
                         style={{ borderColor: 'var(--border)' }}
                       >
-                        <td className="px-4 py-2 font-mono font-semibold" style={{ color: 'var(--sp-text)' }}>
-                          {mount.code}
+                        <td className="px-4 py-2 font-mono font-semibold" style={{ color: 'var(--sp-text)' }} title={`GNNS : ${mount.code}`}>
+                          {formatMountRef(mount)}
                         </td>
                         <td className="px-4 py-2">{def && <GenBadge gen={def.gen} />}</td>
                         <td className="px-4 py-2">

@@ -374,6 +374,11 @@ function BreedingWorkspace({
     maleId: string;
     femaleId: string;
   } | null>(null);
+  const [strategyFocus, setStrategyFocus] = useState<{
+    defId: string;
+    goalId?: string;
+    isIntermediate?: boolean;
+  } | null>(null);
 
   function confirmLeaveHeavyEdit() {
     if (!heavyEditActive) return true;
@@ -410,6 +415,15 @@ function BreedingWorkspace({
   function handleOpenInSimulator(maleId: string, femaleId: string) {
     setPreselectedPair({ maleId, femaleId });
     setTab('sim');
+  }
+
+  function handleOpenGoalInStrategy(target: {
+    defId: string;
+    goalId?: string;
+    isIntermediate?: boolean;
+  }) {
+    setStrategyFocus(target);
+    setTab('strategy');
   }
 
   return (
@@ -458,7 +472,7 @@ function BreedingWorkspace({
               className="grid grid-cols-3 gap-1 rounded-lg border p-1"
               style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
             >
-              {(['dragodinde', 'volkorne', 'muldo'] as Species[]).map((sp) => {
+              {(['dragodinde', 'muldo', 'volkorne'] as Species[]).map((sp) => {
                 const active = species === sp;
                 return (
                   <button
@@ -466,6 +480,7 @@ function BreedingWorkspace({
                     type="button"
                     onClick={() => {
                       if (sp !== species && !confirmLeaveHeavyEdit()) return;
+                      setStrategyFocus(null);
                       setSpecies(sp);
                     }}
                     className="flex cursor-pointer items-center justify-center gap-1 rounded-md py-1.5 text-xs font-semibold transition"
@@ -740,6 +755,8 @@ function BreedingWorkspace({
             goals={store.goals}
             unlockedDefIds={store.unlockedDefIds}
             viewMode={viewMode}
+            focusTarget={strategyFocus}
+            onClearFocus={() => setStrategyFocus(null)}
             onOpenInSimulator={handleOpenInSimulator}
             onRecordBreeding={store.recordBreeding}
             onAddExtraBaby={store.addExtraBabyToEvent}
@@ -784,6 +801,7 @@ function BreedingWorkspace({
             viewMode={viewMode}
             onAddGoal={store.addGoal}
             onDeleteGoal={store.deleteGoal}
+            onOpenInStrategy={handleOpenGoalInStrategy}
           />
         )}
         {tab === 'sim' && (
@@ -813,6 +831,7 @@ function BreedingWorkspace({
             species={species}
             activeProfileId={profile.id}
             activeProfileStats={store.breedingStats}
+            pin={pin}
           />
         )}
         {tab === 'catalog' && (

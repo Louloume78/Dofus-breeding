@@ -59,9 +59,18 @@ export function CommunWorkspace({
   onSwitchProfile,
 }: Props) {
   const [tab, setTab] = useState<CommunTabId>('fuel');
+  const [recipeFilter, setRecipeFilter] = useState<{
+    label: string;
+    ingredients: string[];
+  } | null>(null);
   const readOnly = mode === 'readonly';
   const shared = useSharedStore(pin, onInvalidPin, readOnly);
   const syncMeta = SYNC_LABEL[shared.syncStatus];
+
+  function handleInspectIngredients(ingredients: string[], recipeLabel: string) {
+    setRecipeFilter({ label: recipeLabel, ingredients });
+    setTab('resources');
+  }
 
   return (
     <div
@@ -189,6 +198,7 @@ export function CommunWorkspace({
             onTouchEffect={shared.touchFuelEffect}
             onUpdateSettings={shared.updateFuelSettings}
             onAddToInventory={shared.addInventoryQuantity}
+            onInspectIngredients={handleInspectIngredients}
           />
         )}
         {tab === 'resources' && (
@@ -197,6 +207,8 @@ export function CommunWorkspace({
             readOnly={readOnly}
             onSetResourcePrice={shared.setResourcePrice}
             onTouchResource={shared.touchResource}
+            recipeFilter={recipeFilter}
+            onClearRecipeFilter={() => setRecipeFilter(null)}
           />
         )}
         {tab === 'professions' && (

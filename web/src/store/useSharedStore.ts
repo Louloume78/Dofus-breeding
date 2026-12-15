@@ -4,8 +4,10 @@ import type {
   FuelMarketPrice,
   FuelSettings,
   InventoryGridState,
+  InventorySeries,
   SharedState,
 } from '../core/carburants';
+import { legacyRequiredTierToFilter } from '../core/carburants';
 import type { ProfileId } from '../core/profiles';
 import {
   fetchRemoteState,
@@ -17,6 +19,35 @@ import { createDefaultSharedState, FUEL_DEFINITIONS } from '../data/shared';
 import type { SyncStatus } from './useBreedingStore';
 
 const SHARED_STORAGE_KEY = 'dofus-elevage-v1:commun';
+const LOCAL_FUEL_SETTINGS_KEY = 'dofus-elevage-v1:commun-local-settings';
+
+function loadLocalFuelSettings(fallback: FuelSettings): FuelSettings {
+  try {
+    const raw = localStorage.getItem(LOCAL_FUEL_SETTINGS_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<FuelSettings>;
+    return {
+      ...fallback,
+      ...parsed,
+      tierFilter: parsed.tierFilter ?? legacyRequiredTierToFilter(parsed.requiredTier ?? fallback.requiredTier),
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveLocalFuelSettings(settings: FuelSettings): void {
+  try {
+    localStorage.setItem(LOCAL_FUEL_SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // ignore
+  }
+}
+
+function stripLocalSettings(s: SharedState): Omit<SharedState, 'fuelSettings'> {
+  const { fuelSettings: _ignored, ...rest } = s;
+  return rest;
+}
 
 function normalizeGrid(raw: unknown, fallback: number[][]): number[][] {
   if (!Array.isArray(raw)) return fallback;
@@ -90,10 +121,10 @@ function normalizeSharedState(parsed: Partial<SharedState> | null | undefined): 
     }
   }
 
-  const fuelSettings: FuelSettings = {
+  const fuelSettings: FuelSettings = loadLocalFuelSettings({
     ...defaults.fuelSettings,
     ...(parsed.fuelSettings ?? {}),
-  };
+  });
 
   const characterLevels: Record<ProfileId, number> = {
     louis:
@@ -128,10 +159,12 @@ function normalizeSharedState(parsed: Partial<SharedState> | null | undefined): 
     louis: {
       t1: normalizeGrid(parsed.inventories?.louis?.t1, defaults.inventories.louis.t1),
       t2: normalizeGrid(parsed.inventories?.louis?.t2, defaults.inventories.louis.t2),
+      t3: normalizeGrid(parsed.inventories?.louis?.t3, defaults.inventories.louis.t3),
     },
     vincent: {
       t1: normalizeGrid(parsed.inventories?.vincent?.t1, defaults.inventories.vincent.t1),
       t2: normalizeGrid(parsed.inventories?.vincent?.t2, defaults.inventories.vincent.t2),
+      t3: normalizeGrid(parsed.inventories?.vincent?.t3, defaults.inventories.vincent.t3),
     },
   };
 
@@ -186,19 +219,27 @@ export function useSharedStore(
         if (cancelled) return;
         if (remote) {
           const normalized = normalizeSharedState(remote);
-          lastPushedRef.current = JSON.stringify(normalized);
+          // Preserve this device's local fuelSettings so remote changes don't overwrite them
+          setState((prev) => {
+            const merged: SharedState = {
+              ...normalized,
+              fuelSettings: loadLocalFuelSettings(prev.fuelSettings),
+            };
+            const syncedPayload = stripLocalSettings(merged);
+            lastPushedRef.current = JSON.stringify(syncedPayload);
+            try {
+              localStorage.setItem(SHARED_STORAGE_KEY, JSON.stringify(merged));
+            } catch {
+              // ignore
+            }
+            return merged;
+          });
           dirtyRef.current = false;
-          setState(normalized);
-          try {
-            localStorage.setItem(SHARED_STORAGE_KEY, lastPushedRef.current);
-          } catch {
-            // ignore
-          }
           setSyncStatus('synced');
         } else {
           // Remote row not yet created — seed from local (only push if editable)
           const local = loadLocalShared();
-          lastPushedRef.current = readOnly ? JSON.stringify(local) : '';
+          lastPushedRef.current = readOnly ? JSON.stringify(stripLocalSettings(local)) : '';
           dirtyRef.current = !readOnly;
           setSyncStatus(readOnly ? 'synced' : 'saving');
         }
@@ -219,23 +260,25 @@ export function useSharedStore(
     };
   }, [pin, onInvalidPin, readOnly]);
 
-  // Persist to localStorage & debounce push to Supabase
+  // Persist to localStorage & debounce push synced fields only to Supabase
   useEffect(() => {
-    const serialized = JSON.stringify(state);
+    const syncedPayload = stripLocalSettings(state);
+    const syncedSerialized = JSON.stringify(syncedPayload);
     try {
-      localStorage.setItem(SHARED_STORAGE_KEY, serialized);
+      localStorage.setItem(SHARED_STORAGE_KEY, JSON.stringify(state));
+      saveLocalFuelSettings(state.fuelSettings);
     } catch {
       // ignore
     }
 
     if (!isSupabaseConfigured || !pin || !remoteReady || readOnly) return;
-    if (!dirtyRef.current && serialized === lastPushedRef.current) return;
+    if (!dirtyRef.current && syncedSerialized === lastPushedRef.current) return;
 
     setSyncStatus('saving');
     const timer = window.setTimeout(() => {
-      pushRemoteState('commun', pin, state)
+      pushRemoteState('commun', pin, syncedPayload)
         .then(() => {
-          lastPushedRef.current = serialized;
+          lastPushedRef.current = syncedSerialized;
           dirtyRef.current = false;
           setSyncStatus('synced');
         })
@@ -396,18 +439,20 @@ export function useSharedStore(
     [mutate]
   );
 
-  const updateFuelSettings = useCallback(
-    (patch: Partial<FuelSettings>) => {
-      mutate((prev) => ({
+  // Local-only preferences: changing dropdowns/filters never syncs or impacts the other user
+  const updateFuelSettings = useCallback((patch: Partial<FuelSettings>) => {
+    setState((prev) => {
+      const nextSettings: FuelSettings = {
+        ...prev.fuelSettings,
+        ...patch,
+      };
+      saveLocalFuelSettings(nextSettings);
+      return {
         ...prev,
-        fuelSettings: {
-          ...prev.fuelSettings,
-          ...patch,
-        },
-      }));
-    },
-    [mutate]
-  );
+        fuelSettings: nextSettings,
+      };
+    });
+  }, []);
 
   const setProfessionLevel = useCallback(
     (name: string, profileId: ProfileId, level: number) => {
@@ -437,7 +482,7 @@ export function useSharedStore(
   );
 
   const setInventoryCell = useCallback(
-    (profileId: ProfileId, series: 't1' | 't2', rowIdx: number, colIdx: number, value: number) => {
+    (profileId: ProfileId, series: InventorySeries, rowIdx: number, colIdx: number, value: number) => {
       const cleaned = Math.max(0, Math.floor(value || 0));
       mutate((prev) => {
         const nextGrid = prev.inventories[profileId][series].map((row, r) =>
@@ -461,7 +506,7 @@ export function useSharedStore(
   const addInventoryQuantity = useCallback(
     (
       profileId: ProfileId,
-      series: 't1' | 't2',
+      series: InventorySeries,
       rowIdx: number,
       colIdx: number,
       delta: number

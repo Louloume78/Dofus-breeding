@@ -67,14 +67,19 @@ export function createDefaultSharedState(): SharedState {
     (p) => ({ ...p })
   );
 
+  const emptyGrid = (): number[][] =>
+    Array.from({ length: 5 }, () => Array.from({ length: 6 }, () => 0));
+
   const inventories: Record<ProfileId, InventoryGridState> = {
     louis: {
       t1: cloneGrid(breedingItemsSeed.louis.t1),
       t2: cloneGrid(breedingItemsSeed.louis.t2),
+      t3: emptyGrid(),
     },
     vincent: {
       t1: cloneGrid(breedingItemsSeed.vincent.t1),
       t2: cloneGrid(breedingItemsSeed.vincent.t2),
+      t3: emptyGrid(),
     },
   };
 
@@ -88,7 +93,8 @@ export function createDefaultSharedState(): SharedState {
     fuelSettings: {
       budget: 2_000_000,
       requiredTier: 0,
-      selectedEffect: 'Maturité',
+      tierFilter: 'all',
+      selectedEffect: 'Sérénité -',
       breederProfile: 'louis',
       breederOverride: 146,
     },

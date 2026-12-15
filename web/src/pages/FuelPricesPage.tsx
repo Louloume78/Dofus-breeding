@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, PackagePlus, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, PackagePlus, Sparkles } from 'lucide-react';
 import {
   BREEDING_ITEMS,
   BREEDING_SIZES,
@@ -9,14 +9,18 @@ import {
   formatRatio,
   formatShortTimestamp,
   FUEL_EFFECTS,
+  FUEL_TIER_FILTER_OPTIONS,
   fuelSizeToRowIndex,
   getBreederLevel,
   getFreshnessStyle,
   getOldestIngredientTimestamp,
+  legacyRequiredTierToFilter,
   suggestInventorySeries,
   type FuelEffect,
   type FuelMarketPrice,
   type FuelSettings,
+  type FuelTierFilter,
+  type InventorySeries,
   type SharedState,
 } from '../core/carburants';
 import type { ProfileId } from '../core/profiles';
@@ -36,11 +40,12 @@ interface Props {
   onUpdateSettings: (patch: Partial<FuelSettings>) => void;
   onAddToInventory: (
     profileId: ProfileId,
-    series: 't1' | 't2',
+    series: InventorySeries,
     rowIdx: number,
     colIdx: number,
     qty: number
   ) => number;
+  onInspectIngredients?: (ingredients: string[], recipeLabel: string) => void;
 }
 
 export function FuelPricesPage({
@@ -51,6 +56,7 @@ export function FuelPricesPage({
   onTouchEffect,
   onUpdateSettings,
   onAddToInventory,
+  onInspectIngredients,
 }: Props) {
   const {
     fuelSettings,
@@ -74,14 +80,32 @@ export function FuelPricesPage({
   const [addProfile, setAddProfile] = useState<ProfileId>(() =>
     fuelSettings.breederProfile === 'vincent' ? 'vincent' : 'louis'
   );
-  const [addSeriesOverride, setAddSeriesOverride] = useState<'t1' | 't2' | null>(null);
+  const [addSeriesOverride, setAddSeriesOverride] = useState<InventorySeries | null>(null);
   const [addQty, setAddQty] = useState<string>('1');
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const activeTierFilter: FuelTierFilter =
+    fuelSettings.tierFilter ?? legacyRequiredTierToFilter(fuelSettings.requiredTier);
+
   const targetItemIdx = top ? effectToItemIndex(top.fuel.effect) : 3;
   const targetRowIdx = top ? fuelSizeToRowIndex(top.fuel.size) : 2;
-  const targetSeries: 't1' | 't2' = addSeriesOverride ?? (top ? suggestInventorySeries(top.fuel.tier) : 't1');
+  const targetSeries: InventorySeries =
+    addSeriesOverride ?? (top ? suggestInventorySeries(top.fuel.tier) : 't1');
   const targetLabel = `${BREEDING_ITEMS[targetItemIdx]} ${BREEDING_SIZES[targetRowIdx].label}`;
+
+  // Group consecutive rows by family (Extrait, Philtre, Potion, Élixir) for merged rowSpan column
+  const groupedRows = useMemo(() => {
+    const groups: Array<{ tier: string; items: typeof rows }> = [];
+    for (const r of rows) {
+      const last = groups[groups.length - 1];
+      if (last && last.tier === r.fuel.tier) {
+        last.items.push(r);
+      } else {
+        groups.push({ tier: r.fuel.tier, items: [r] });
+      }
+    }
+    return groups;
+  }, [rows]);
 
   function handleQuickAdd() {
     if (!top || readOnly) return;
@@ -119,12 +143,13 @@ export function FuelPricesPage({
 
           <label className="space-y-1">
             <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>
-              Tier minimum requis
+              Filtre de tier
             </span>
             <select
-              disabled={readOnly}
-              value={fuelSettings.requiredTier}
-              onChange={(e) => onUpdateSettings({ requiredTier: Number(e.target.value) || 0 })}
+              value={activeTierFilter}
+              onChange={(e) =>
+                onUpdateSettings({ tierFilter: e.target.value as FuelTierFilter })
+              }
               className="w-full rounded-lg border px-3 py-1.5 text-xs font-medium focus:outline-none"
               style={{
                 backgroundColor: 'var(--surface-2)',
@@ -132,11 +157,11 @@ export function FuelPricesPage({
                 color: 'var(--text)',
               }}
             >
-              <option value={0}>Tous (Extrait → Élixir)</option>
-              <option value={1}>Tier 1+ (niv &gt; 0)</option>
-              <option value={2}>Tier 2+ (niv &gt; 50)</option>
-              <option value={3}>Tier 3+ (niv &gt; 100)</option>
-              <option value={4}>Tier 4 (niv &gt; 150)</option>
+              {FUEL_TIER_FILTER_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
             </select>
           </label>
 
@@ -268,7 +293,7 @@ export function FuelPricesPage({
                   Prix actuel
                 </div>
                 <div className="mt-0.5 text-sm font-semibold tabular-nums">
-                  {top.best ? `${formatKamas(top.best.price)} k` : '—'}
+                  {top.best ? `${formatKamas(top.best.price)} ₭` : '—'}
                 </div>
               </div>
 
@@ -277,7 +302,7 @@ export function FuelPricesPage({
                   Prix max rentable
                 </div>
                 <div className="mt-0.5 text-sm font-semibold tabular-nums">
-                  {maxPrice !== null ? `${formatKamas(maxPrice)} k` : '—'}
+                  {maxPrice !== null ? `${formatKamas(maxPrice)} ₭` : '—'}
                 </div>
               </div>
 
@@ -293,7 +318,7 @@ export function FuelPricesPage({
                   }}
                 >
                   {profitIfCraft !== null
-                    ? `${profitIfCraft >= 0 ? '+' : ''}${formatKamas(profitIfCraft)} k`
+                    ? `${profitIfCraft >= 0 ? '+' : ''}${formatKamas(profitIfCraft)} ₭`
                     : '—'}
                 </div>
               </div>
@@ -309,7 +334,7 @@ export function FuelPricesPage({
                   Ingrédients du craft :
                 </span>
                 {top.fuel.ingredients.map((ing) => {
-                  const ingFresh = getFreshnessStyle(resourceTimestamps[ing]);
+                  const ingFresh = getFreshnessStyle(resourceTimestamps[ing], Date.now(), 'resource');
                   return (
                     <span
                       key={ing}
@@ -326,14 +351,36 @@ export function FuelPricesPage({
                       />
                       <span className="font-medium">{ing}</span>
                       <span className="tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                        {formatKamas(resourcePrices[ing] ?? 0)} k
+                        {formatKamas(resourcePrices[ing] ?? 0)} ₭
                       </span>
                     </span>
                   );
                 })}
-                <span className="ml-auto font-semibold tabular-nums">
-                  Total : {top.craftCost !== null ? `${formatKamas(top.craftCost)} k` : '—'}
-                </span>
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  <span className="font-semibold tabular-nums">
+                    Total : {top.craftCost !== null ? `${formatKamas(top.craftCost)} ₭` : '—'}
+                  </span>
+                  {onInspectIngredients && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onInspectIngredients(
+                          top.fuel.ingredients,
+                          `${top.fuel.size} ${top.fuel.tier} (${top.fuel.effect})`
+                        )
+                      }
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition hover:opacity-85"
+                      style={{
+                        backgroundColor: 'var(--surface-2)',
+                        borderColor: 'var(--sp-border)',
+                        color: 'var(--sp-text)',
+                      }}
+                    >
+                      Voir ces ingrédients
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
             )}
 
@@ -366,7 +413,7 @@ export function FuelPricesPage({
                   </select>
                   <select
                     value={targetSeries}
-                    onChange={(e) => setAddSeriesOverride(e.target.value as 't1' | 't2')}
+                    onChange={(e) => setAddSeriesOverride(e.target.value as InventorySeries)}
                     className="rounded-lg border px-2 py-1 text-xs focus:outline-none"
                     style={{
                       backgroundColor: 'var(--surface-2)',
@@ -376,6 +423,7 @@ export function FuelPricesPage({
                   >
                     <option value="t1">T1</option>
                     <option value="t2">T2</option>
+                    <option value="t3">T3</option>
                   </select>
                 </div>
 
@@ -473,7 +521,8 @@ export function FuelPricesPage({
               }}
             >
               <tr>
-                <th className="px-3 py-2 text-left font-medium">Carburant</th>
+                <th className="px-3 py-2 text-left font-medium">Famille</th>
+                <th className="px-3 py-2 text-left font-medium">Taille</th>
                 <th className="px-2 py-2 text-right font-medium">Niv</th>
                 <th className="px-2 py-2 text-right font-medium">Qté</th>
                 <th className="px-2 py-2 text-right font-medium">x1</th>
@@ -481,7 +530,7 @@ export function FuelPricesPage({
                 <th className="px-2 py-2 text-right font-medium">x100</th>
                 <th className="px-2 py-2 text-right font-medium">x1000</th>
                 <th className="px-2 py-2 text-right font-medium">Craft x1</th>
-                <th className="px-2 py-2 text-right font-medium">Qté / k</th>
+                <th className="px-2 py-2 text-right font-medium">Qté / ₭</th>
                 <th className="px-3 py-2 text-center font-medium">Meilleur</th>
                 {!readOnly && (
                   <th className="px-2 py-2 text-center font-medium" title="Marquer la ligne comme vérifiée">
@@ -490,155 +539,198 @@ export function FuelPricesPage({
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
-              {rows.map((row) => {
-                const isTop = top?.fuel.id === row.fuel.id;
-                const rowTs = fuelFieldTimestamps[row.fuel.id];
-                const oldestIng = getOldestIngredientTimestamp(
-                  row.fuel.ingredients,
-                  resourceTimestamps
-                );
-                const craftFresh = getFreshnessStyle(oldestIng.iso);
-                const hasAnyPrice = Boolean(
-                  row.prices.p1 || row.prices.p10 || row.prices.p100 || row.prices.p1000
-                );
-                const priceInput = (field: keyof FuelMarketPrice) => {
-                  const hasValue = Boolean(row.prices[field] && row.prices[field]! > 0);
-                  const fresh = hasValue ? getFreshnessStyle(rowTs?.[field]) : null;
-                  return (
-                    <input
-                      type="number"
-                      min={0}
-                      disabled={readOnly}
-                      placeholder="—"
-                      title={fresh?.tooltip}
-                      value={row.prices[field] ?? ''}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        onSetPrice(
-                          row.fuel.id,
-                          row.fuel.effect,
-                          field,
-                          raw === '' ? null : Number(raw)
-                        );
-                      }}
-                      className="w-20 rounded border px-1.5 py-1 text-right text-xs tabular-nums focus:outline-none disabled:opacity-70"
-                      style={{
-                        backgroundColor: fresh ? fresh.backgroundColor : 'var(--surface-2)',
-                        borderColor: fresh ? fresh.borderColor : 'var(--border)',
-                        color: 'var(--text)',
-                      }}
-                    />
+            <tbody style={{ borderColor: 'var(--border)' }}>
+              {groupedRows.map((group, groupIdx) =>
+                group.items.map((row, itemIdx) => {
+                  const isFirstInGroup = itemIdx === 0;
+                  const isTop = top?.fuel.id === row.fuel.id;
+                  const rowTs = fuelFieldTimestamps[row.fuel.id];
+                  const oldestIng = getOldestIngredientTimestamp(
+                    row.fuel.ingredients,
+                    resourceTimestamps
                   );
-                };
+                  const craftFresh = getFreshnessStyle(oldestIng.iso, Date.now(), 'resource');
+                  const hasAnyPrice = Boolean(
+                    row.prices.p1 || row.prices.p10 || row.prices.p100 || row.prices.p1000
+                  );
+                  const priceInput = (field: keyof FuelMarketPrice) => {
+                    const hasValue = Boolean(row.prices[field] && row.prices[field]! > 0);
+                    const fresh = hasValue ? getFreshnessStyle(rowTs?.[field]) : null;
+                    return (
+                      <input
+                        type="number"
+                        min={0}
+                        disabled={readOnly}
+                        placeholder="—"
+                        title={fresh?.tooltip}
+                        value={row.prices[field] ?? ''}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          onSetPrice(
+                            row.fuel.id,
+                            row.fuel.effect,
+                            field,
+                            raw === '' ? null : Number(raw)
+                          );
+                        }}
+                        className="w-20 rounded border px-1.5 py-1 text-right text-xs tabular-nums focus:outline-none disabled:opacity-70"
+                        style={{
+                          backgroundColor: fresh ? fresh.backgroundColor : 'var(--surface-2)',
+                          borderColor: fresh ? fresh.borderColor : 'var(--border)',
+                          color: 'var(--text)',
+                        }}
+                      />
+                    );
+                  };
 
-                return (
-                  <tr
-                    key={row.fuel.id}
-                    style={{
-                      backgroundColor: isTop ? 'var(--sp-soft)' : undefined,
-                    }}
-                  >
-                    <td className="whitespace-nowrap px-3 py-2 font-medium">
-                      <div>
-                        {row.fuel.size} {row.fuel.tier}
-                      </div>
-                      <div
-                        className="max-w-xs truncate text-[11px] font-normal"
-                        style={{ color: 'var(--text-faint)' }}
-                        title={row.fuel.ingredients.join(' + ')}
-                      >
-                        {row.fuel.ingredients.join(' + ')}
-                      </div>
-                    </td>
-                    <td
-                      className="px-2 py-2 text-right tabular-nums"
-                      style={{ color: 'var(--text-muted)' }}
+                  return (
+                    <tr
+                      key={row.fuel.id}
+                      style={{
+                        backgroundColor: isTop ? 'var(--sp-soft)' : undefined,
+                        borderTop:
+                          isFirstInGroup && groupIdx > 0
+                            ? '2px solid var(--border-strong)'
+                            : '1px solid var(--border)',
+                      }}
                     >
-                      {row.fuel.level}
-                    </td>
-                    <td className="px-2 py-2 text-right tabular-nums">
-                      {formatKamas(row.fuel.qty)}
-                    </td>
-                    <td className="px-2 py-2 text-right">{priceInput('p1')}</td>
-                    <td className="px-2 py-2 text-right">{priceInput('p10')}</td>
-                    <td className="px-2 py-2 text-right">{priceInput('p100')}</td>
-                    <td className="px-2 py-2 text-right">{priceInput('p1000')}</td>
-                    <td
-                      className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${
-                        !row.canCraftByLevel ? 'line-through opacity-50' : ''
-                      }`}
-                      title={
-                        row.missingIngredients.length > 0
-                          ? `Prix manquant : ${row.missingIngredients.join(', ')}`
-                          : !row.canCraftByLevel
-                          ? `Requiert Éleveur niv. ${row.fuel.level}`
-                          : oldestIng.ingredient
-                          ? `Ingrédient le plus ancien : ${oldestIng.ingredient} (${craftFresh.label})`
-                          : undefined
-                      }
-                    >
-                      {row.craftCost !== null ? (
-                        <span className="inline-flex items-center justify-end gap-1.5">
-                          <span
-                            className="h-1.5 w-1.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: craftFresh.dotColor }}
-                          />
-                          {formatKamas(row.craftCost)} k
-                        </span>
-                      ) : (
-                        '—'
-                      )}
-                    </td>
-                    <td
-                      className="px-2 py-2 text-right font-medium tabular-nums"
-                      style={{ color: isTop ? 'var(--sp-text)' : 'var(--text)' }}
-                    >
-                      {row.best ? formatRatio(row.best.ratio) : '—'}
-                    </td>
-                    <td className="px-3 py-2 text-center">
-                      {row.best ? (
-                        <span
-                          className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium"
+                      {isFirstInGroup && (
+                        <td
+                          rowSpan={group.items.length}
+                          className="whitespace-nowrap border-r px-3 py-2 align-middle text-center font-semibold"
                           style={{
-                            backgroundColor:
-                              row.best.mode === 'CRAFT'
-                                ? 'rgba(16,185,129,0.2)'
-                                : 'var(--sp-soft)',
-                            color: row.best.mode === 'CRAFT' ? '#10b981' : 'var(--sp-text)',
+                            backgroundColor: 'var(--surface-2)',
+                            borderColor: 'var(--border-strong)',
+                            color: 'var(--sp-text)',
                           }}
                         >
-                          {row.best.mode}
-                          {row.craftRatioVsMarket !== null && row.craftRatioVsMarket > 1 && (
-                            <span className="text-[11px] opacity-80">
-                              ×{formatRatio(row.craftRatioVsMarket)}
-                            </span>
-                          )}
-                        </span>
-                      ) : (
-                        <span style={{ color: 'var(--text-faint)' }}>—</span>
+                          {group.tier}
+                        </td>
                       )}
-                    </td>
-                    {!readOnly && (
-                      <td className="px-2 py-2 text-center">
-                        <button
-                          type="button"
-                          disabled={!hasAnyPrice}
-                          onClick={() => onTouchRow(row.fuel.id, row.fuel.effect)}
-                          title="Confirmer les prix de cette ligne comme actualisés"
-                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border transition hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-30"
-                          style={{
-                            borderColor: 'var(--border)',
-                            color: '#10b981',
-                          }}
+                      <td className="whitespace-nowrap px-3 py-2 font-medium">
+                        <div>{row.fuel.size}</div>
+                        <div
+                          className="max-w-xs truncate text-[11px] font-normal"
+                          style={{ color: 'var(--text-faint)' }}
+                          title={row.fuel.ingredients.join(' + ')}
                         >
-                          <Check className="h-3.5 w-3.5" />
-                        </button>
+                          {row.fuel.ingredients.join(' + ')}
+                        </div>
                       </td>
-                    )}
-                  </tr>
-                );
-              })}
+                      <td
+                        className="px-2 py-2 text-right tabular-nums"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        {row.fuel.level}
+                      </td>
+                      <td className="px-2 py-2 text-right tabular-nums">
+                        {formatKamas(row.fuel.qty)}
+                      </td>
+                      <td className="px-2 py-2 text-right">{priceInput('p1')}</td>
+                      <td className="px-2 py-2 text-right">{priceInput('p10')}</td>
+                      <td className="px-2 py-2 text-right">{priceInput('p100')}</td>
+                      <td className="px-2 py-2 text-right">{priceInput('p1000')}</td>
+                      <td
+                        className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${
+                          !row.canCraftByLevel ? 'line-through opacity-50' : ''
+                        }`}
+                        title={
+                          row.missingIngredients.length > 0
+                            ? `Prix manquant : ${row.missingIngredients.join(', ')}`
+                            : !row.canCraftByLevel
+                            ? `Requiert Éleveur niv. ${row.fuel.level}`
+                            : oldestIng.ingredient
+                            ? `Ingrédient le plus ancien : ${oldestIng.ingredient} (${craftFresh.label})`
+                            : undefined
+                        }
+                      >
+                        {row.craftCost !== null ? (
+                          <span className="inline-flex items-center justify-end gap-1.5">
+                            <span
+                              className="h-1.5 w-1.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: craftFresh.dotColor }}
+                            />
+                            {formatKamas(row.craftCost)} ₭
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td
+                        className="px-2 py-2 text-right font-medium tabular-nums"
+                        style={{ color: isTop ? 'var(--sp-text)' : 'var(--text)' }}
+                      >
+                        {row.best ? formatRatio(row.best.ratio) : '—'}
+                      </td>
+                      <td className="px-3 py-2 text-center">
+                        {row.best ? (
+                          row.best.mode === 'CRAFT' && onInspectIngredients ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onInspectIngredients(
+                                  row.fuel.ingredients,
+                                  `${row.fuel.size} ${row.fuel.tier} (${row.fuel.effect})`
+                                )
+                              }
+                              title="Ouvrir les ingrédients de cette recette dans Ressources"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium transition hover:opacity-85"
+                              style={{
+                                backgroundColor: 'rgba(16,185,129,0.2)',
+                                color: '#10b981',
+                              }}
+                            >
+                              {row.best.mode}
+                              {row.craftRatioVsMarket !== null && row.craftRatioVsMarket > 1 && (
+                                <span className="text-[11px] opacity-80">
+                                  ×{formatRatio(row.craftRatioVsMarket)}
+                                </span>
+                              )}
+                            </button>
+                          ) : (
+                            <span
+                              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium"
+                              style={{
+                                backgroundColor:
+                                  row.best.mode === 'CRAFT'
+                                    ? 'rgba(16,185,129,0.2)'
+                                    : 'var(--sp-soft)',
+                                color: row.best.mode === 'CRAFT' ? '#10b981' : 'var(--sp-text)',
+                              }}
+                            >
+                              {row.best.mode}
+                              {row.craftRatioVsMarket !== null && row.craftRatioVsMarket > 1 && (
+                                <span className="text-[11px] opacity-80">
+                                  ×{formatRatio(row.craftRatioVsMarket)}
+                                </span>
+                              )}
+                            </span>
+                          )
+                        ) : (
+                          <span style={{ color: 'var(--text-faint)' }}>—</span>
+                        )}
+                      </td>
+                      {!readOnly && (
+                        <td className="px-2 py-2 text-center">
+                          <button
+                            type="button"
+                            disabled={!hasAnyPrice}
+                            onClick={() => onTouchRow(row.fuel.id, row.fuel.effect)}
+                            title="Confirmer les prix de cette ligne comme actualisés"
+                            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border transition hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-30"
+                            style={{
+                              borderColor: 'var(--border)',
+                              color: '#10b981',
+                            }}
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>

@@ -6,6 +6,7 @@ import {
   T1_THRESHOLD,
   T2_THRESHOLD,
   type InventoryGridState,
+  type InventorySeries,
 } from '../core/carburants';
 import type { ProfileId } from '../core/profiles';
 
@@ -16,7 +17,7 @@ interface Props {
   readOnly?: boolean;
   onSetCell: (
     profileId: ProfileId,
-    series: 't1' | 't2',
+    series: InventorySeries,
     rowIdx: number,
     colIdx: number,
     value: number
@@ -30,18 +31,19 @@ export function InventoryPage({
   readOnly = false,
   onSetCell,
 }: Props) {
-  const seriesList: Array<{ key: 't1' | 't2'; label: string; threshold: number }> = [
-    { key: 't1', label: 'Série T1', threshold: T1_THRESHOLD },
-    { key: 't2', label: 'Série T2', threshold: T2_THRESHOLD },
+  const seriesList: Array<{ key: InventorySeries; label: string; thresholdLabel: string; threshold: number }> = [
+    { key: 't1', label: 'Série T1', thresholdLabel: `Seuil : ≥ ${T1_THRESHOLD} pts pondérés`, threshold: T1_THRESHOLD },
+    { key: 't2', label: 'Série T2', thresholdLabel: `Seuil cumulé T2 + T3 : ≥ ${T2_THRESHOLD} pts pondérés`, threshold: T2_THRESHOLD },
+    { key: 't3', label: 'Série T3', thresholdLabel: `Seuil cumulé T2 + T3 : ≥ ${T2_THRESHOLD} pts pondérés`, threshold: T2_THRESHOLD },
   ];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 pb-64 sm:pb-8">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-semibold">Inventaire — {profileName}</h2>
           <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-            Stock d&apos;objets d&apos;élevage (seuils : T1 ≥ {T1_THRESHOLD} pts pondérés • T2 ≥{' '}
+            Stock d&apos;objets d&apos;élevage (seuils : T1 ≥ {T1_THRESHOLD} pts pondérés • T2 + T3 ≥{' '}
             {T2_THRESHOLD} pts pondérés)
           </p>
         </div>
@@ -52,8 +54,9 @@ export function InventoryPage({
         {BREEDING_ITEMS.map((item, colIdx) => {
           const t1 = computeColumnTotals(inventory.t1, colIdx);
           const t2 = computeColumnTotals(inventory.t2, colIdx);
+          const t3 = computeColumnTotals(inventory.t3, colIdx);
           const ok1 = t1.weighted >= T1_THRESHOLD;
-          const ok2 = t2.weighted >= T2_THRESHOLD;
+          const ok23 = t2.weighted + t3.weighted >= T2_THRESHOLD;
           return (
             <div key={item} className="app-card rounded-xl p-3 space-y-1.5">
               <div className="truncate text-xs font-semibold">{item}</div>
@@ -65,8 +68,23 @@ export function InventoryPage({
               </div>
               <div className="flex items-center justify-between text-xs tabular-nums">
                 <span style={{ color: 'var(--text-muted)' }}>T2</span>
-                <span className={ok2 ? 'font-medium text-emerald-500' : 'font-medium text-rose-400'}>
-                  {formatKamas(t2.pts)} {ok2 ? '👍' : '👎'}
+                <span style={{ color: 'var(--text-muted)' }}>
+                  {formatKamas(t2.pts)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-xs tabular-nums">
+                <span style={{ color: 'var(--text-muted)' }}>T3</span>
+                <span style={{ color: 'var(--text-muted)' }}>
+                  {formatKamas(t3.pts)}
+                </span>
+              </div>
+              <div
+                className="flex items-center justify-between border-t pt-1 text-xs tabular-nums"
+                style={{ borderColor: 'var(--border)' }}
+              >
+                <span style={{ color: 'var(--text-muted)' }}>T2+T3</span>
+                <span className={ok23 ? 'font-medium text-emerald-500' : 'font-medium text-rose-400'}>
+                  {formatKamas(t2.pts + t3.pts)} {ok23 ? '👍' : '👎'}
                 </span>
               </div>
             </div>
@@ -75,7 +93,7 @@ export function InventoryPage({
       </div>
 
       {/* Series tables */}
-      {seriesList.map(({ key, label, threshold }) => {
+      {seriesList.map(({ key, label, thresholdLabel }) => {
         const grid = inventory[key];
         return (
           <div key={key} className="app-card overflow-hidden rounded-2xl">
@@ -87,7 +105,7 @@ export function InventoryPage({
                 {label} — {profileName}
               </span>
               <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Seuil : {threshold} pts pondérés
+                {thresholdLabel}
               </span>
             </div>
 
@@ -157,15 +175,23 @@ export function InventoryPage({
                     <td className="px-3 py-2">Total {key.toUpperCase()}</td>
                     {BREEDING_ITEMS.map((_, colIdx) => {
                       const col = computeColumnTotals(grid, colIdx);
-                      const ok = col.weighted >= threshold;
+                      const isT1 = key === 't1';
+                      const combinedWeighted = isT1
+                        ? col.weighted
+                        : computeColumnTotals(inventory.t2, colIdx).weighted +
+                          computeColumnTotals(inventory.t3, colIdx).weighted;
+                      const ok = isT1
+                        ? col.weighted >= T1_THRESHOLD
+                        : combinedWeighted >= T2_THRESHOLD;
                       return (
                         <td
                           key={colIdx}
                           className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${
                             ok ? 'text-emerald-500' : 'text-rose-400'
                           }`}
+                          title={isT1 ? undefined : `T2+T3 pondéré : ${combinedWeighted} / ${T2_THRESHOLD}`}
                         >
-                          {formatKamas(col.pts)} {ok ? '👍' : '👎'}
+                          {formatKamas(col.pts)} {isT1 ? (ok ? '👍' : '👎') : (ok ? '✓' : '·')}
                         </td>
                       );
                     })}

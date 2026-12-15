@@ -31,7 +31,10 @@ interface Props {
   onUpdateState: (id: string, next: FertilityState) => void;
   onUpdateMount: (id: string, patch: Partial<Omit<MountInstance, 'id'>>) => void;
   onDeleteMount: (id: string) => void;
-  onAssignToEnclos: (enclosId: number, mountIds: string[]) => void;
+  onAssignToEnclos: (
+    enclosId: number,
+    mountIds: string[]
+  ) => { assignedIds: string[]; skippedIds: string[] };
   onExportJson: () => string;
   onImportJson: (raw: string) => { ok: boolean; error?: string };
   onHeavyEditChange?: (active: boolean) => void;
@@ -57,7 +60,7 @@ export function TrombinoscopePage({
 
   // Filters & sorting
   const [search, setSearch] = useState('');
-  const [genFilter, setGenFilter] = useState<string>('all');
+  const [genFilters, setGenFilters] = useState<number[]>([]);
   const [sexFilter, setSexFilter] = useState<'all' | Sex>('all');
   const [stateFilter, setStateFilter] = useState<'all' | FertilityState>('all');
   const [hideInEnclos, setHideInEnclos] = useState(false);
@@ -123,7 +126,7 @@ export function TrombinoscopePage({
     const list = mounts.filter((m) => {
       if (hideInEnclos && enclosByMountId.has(m.id)) return false;
       const def = byDefId.get(m.defId);
-      if (genFilter !== 'all' && String(def?.gen ?? '') !== genFilter) return false;
+      if (genFilters.length > 0 && !genFilters.includes(def?.gen ?? -1)) return false;
       if (sexFilter !== 'all' && m.sex !== sexFilter) return false;
       if (stateFilter !== 'all' && m.state !== stateFilter) return false;
       if (q) {
@@ -159,7 +162,7 @@ export function TrombinoscopePage({
           return 0;
       }
     });
-  }, [mounts, byDefId, search, genFilter, sexFilter, stateFilter, hideInEnclos, enclosByMountId, sortBy]);
+  }, [mounts, byDefId, search, genFilters, sexFilter, stateFilter, hideInEnclos, enclosByMountId, sortBy]);
 
   const gens = useMemo(
     () => Array.from(new Set(catalog.map((d) => d.gen))).sort((a, b) => a - b),
@@ -281,15 +284,44 @@ export function TrombinoscopePage({
     }
   }
 
+  function invertVisibleSelection() {
+    const visibleIds = filtered.map((m) => m.id);
+    const visibleSet = new Set(visibleIds);
+    setSelectedIds((prev) => {
+      const prevSet = new Set(prev);
+      const outside = prev.filter((id) => !visibleSet.has(id));
+      const toggledInside = visibleIds.filter((id) => !prevSet.has(id));
+      return [...outside, ...toggledInside];
+    });
+  }
+
+  function handleGenClick(g: number, e: React.MouseEvent<HTMLButtonElement>) {
+    if (e.ctrlKey || e.metaKey) {
+      setGenFilters((prev) =>
+        prev.includes(g) ? prev.filter((x) => x !== g) : [...prev, g].sort((a, b) => a - b)
+      );
+    } else {
+      setGenFilters([g]);
+    }
+  }
+
   function handleSendToEnclos(enclosId?: number) {
     const target = enclosId ?? targetEnclosId;
     if (selectedIds.length === 0) return;
-    onAssignToEnclos(target, selectedIds);
-    setFeedback({
-      type: 'ok',
-      msg: `${selectedIds.length} monture(s) envoyée(s) vers Enclos ${target} (max 10 places).`,
-    });
-    setSelectedIds([]);
+    const result = onAssignToEnclos(target, selectedIds);
+    const assignedSet = new Set(result.assignedIds);
+    if (result.skippedIds.length > 0) {
+      setFeedback({
+        type: 'ok',
+        msg: `${result.assignedIds.length} monture(s) envoyée(s) vers Enclos ${target} — ${result.skippedIds.length} restée(s) sélectionnée(s) (enclos plein).`,
+      });
+    } else {
+      setFeedback({
+        type: 'ok',
+        msg: `${result.assignedIds.length} monture(s) envoyée(s) vers Enclos ${target}.`,
+      });
+    }
+    setSelectedIds((prev) => prev.filter((id) => !assignedSet.has(id)));
   }
 
   function handleExport() {
@@ -680,13 +712,13 @@ export function TrombinoscopePage({
         >
           <div className="flex flex-wrap items-center gap-1">
             <span className="mr-1 text-[11px]" style={{ color: 'var(--text-faint)' }}>
-              Générations :
+              Générations (Ctrl+clic multi) :
             </span>
             <button
               type="button"
-              onClick={() => setGenFilter('all')}
+              onClick={() => setGenFilters([])}
               className={`app-chip cursor-pointer rounded-md px-2 py-0.5 text-[11px] ${
-                genFilter === 'all' ? 'app-chip-active' : ''
+                genFilters.length === 0 ? 'app-chip-active' : ''
               }`}
             >
               Toutes
@@ -695,9 +727,10 @@ export function TrombinoscopePage({
               <button
                 key={g}
                 type="button"
-                onClick={() => setGenFilter(String(g))}
+                onClick={(e) => handleGenClick(g, e)}
+                title="Clic : cette gén · Ctrl+clic : ajouter/retirer"
                 className={`app-chip cursor-pointer rounded-md px-2 py-0.5 text-[11px] ${
-                  genFilter === String(g) ? 'app-chip-active' : ''
+                  genFilters.includes(g) ? 'app-chip-active' : ''
                 }`}
               >
                 G{g}
@@ -1218,6 +1251,14 @@ export function TrombinoscopePage({
                 Enclos {e.id} ({e.mountIds.length}/10)
               </button>
             ))}
+            <button
+              type="button"
+              onClick={invertVisibleSelection}
+              className="app-chip cursor-pointer rounded-lg px-2 py-1.5 text-xs"
+              title="Inverser la sélection parmi les montures affichées"
+            >
+              Inverser
+            </button>
             <button
               type="button"
               onClick={() => setSelectedIds([])}

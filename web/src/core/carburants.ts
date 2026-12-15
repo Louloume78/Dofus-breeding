@@ -9,13 +9,77 @@ export type FuelEffect =
   | 'Expérience';
 
 export const FUEL_EFFECTS: readonly FuelEffect[] = [
-  'Maturité',
-  'Sérénité +',
   'Sérénité -',
+  'Sérénité +',
   'Endurance',
+  'Maturité',
   'Amour',
   'Expérience',
 ];
+
+export const FUEL_TIERS: readonly FuelTier[] = [
+  'Extrait',
+  'Philtre',
+  'Potion',
+  'Élixir',
+];
+
+export type FuelTierFilter =
+  | 'all'
+  | 't1'
+  | 't2'
+  | 't3'
+  | 't4'
+  | 't2plus'
+  | 't3plus'
+  | 't2minus'
+  | 't3minus';
+
+export const FUEL_TIER_FILTER_OPTIONS: ReadonlyArray<{
+  value: FuelTierFilter;
+  label: string;
+}> = [
+  { value: 't1', label: 'T1' },
+  { value: 't2', label: 'T2' },
+  { value: 't3', label: 'T3' },
+  { value: 't4', label: 'T4' },
+  { value: 't2plus', label: 'T2 et +' },
+  { value: 't3plus', label: 'T3 et +' },
+  { value: 't2minus', label: 'T2 et -' },
+  { value: 't3minus', label: 'T3 et -' },
+  { value: 'all', label: 'Tout' },
+];
+
+export function matchesFuelTierFilter(level: number, filter: FuelTierFilter): boolean {
+  switch (filter) {
+    case 't1':
+      return level <= 50;
+    case 't2':
+      return level > 50 && level <= 100;
+    case 't3':
+      return level > 100 && level <= 150;
+    case 't4':
+      return level > 150;
+    case 't2plus':
+      return level > 50;
+    case 't3plus':
+      return level > 100;
+    case 't2minus':
+      return level <= 100;
+    case 't3minus':
+      return level <= 150;
+    case 'all':
+    default:
+      return true;
+  }
+}
+
+export function legacyRequiredTierToFilter(requiredTier?: number): FuelTierFilter {
+  if (requiredTier === 2) return 't2plus';
+  if (requiredTier === 3) return 't3plus';
+  if (requiredTier === 4) return 't4';
+  return 'all';
+}
 
 export type FuelTier = 'Extrait' | 'Philtre' | 'Potion' | 'Élixir';
 export type FuelPurchaseMode = 'x1' | 'x10' | 'x100' | 'x1000' | 'CRAFT';
@@ -63,7 +127,8 @@ export interface XpLevelPoint {
 
 export interface FuelSettings {
   budget: number;
-  requiredTier: number; // 0 = all, 1 = >0, 2 = >50, 3 = >100, 4 = >150
+  requiredTier: number; // kept for legacy compat
+  tierFilter?: FuelTierFilter;
   selectedEffect: FuelEffect;
   breederProfile: ProfileId | 'max' | 'override';
   breederOverride: number;
@@ -72,6 +137,7 @@ export interface FuelSettings {
 export interface InventoryGridState {
   t1: number[][]; // 5 sizes x 6 item types
   t2: number[][]; // 5 sizes x 6 item types
+  t3: number[][]; // 5 sizes x 6 item types
 }
 
 export interface SharedState {
@@ -88,12 +154,12 @@ export interface SharedState {
 }
 
 export const BREEDING_ITEMS = [
-  'Baffeur',
-  'Caresseur',
-  'Foudroyeur',
-  'Abreuvoir',
-  'Dragofesse',
-  'Mangeoire',
+  'Sérénité -',
+  'Sérénité +',
+  'Endurance',
+  'Maturité',
+  'Amour',
+  'Expérience',
 ] as const;
 
 export const BREEDING_SIZES = [
@@ -132,8 +198,12 @@ export function fuelSizeToRowIndex(size: string): number {
   return 2;
 }
 
-export function suggestInventorySeries(tier: FuelTier): 't1' | 't2' {
-  return tier === 'Extrait' || tier === 'Philtre' ? 't1' : 't2';
+export type InventorySeries = 't1' | 't2' | 't3';
+
+export function suggestInventorySeries(tier: FuelTier): InventorySeries {
+  if (tier === 'Extrait') return 't1';
+  if (tier === 'Philtre') return 't2';
+  return 't3';
 }
 
 export function computeCraftCost(
@@ -188,7 +258,8 @@ export function evaluateFuels(
   maxPrice: number | null;
   profitIfCraft: number | null;
 } {
-  const minLevel = settings.requiredTier > 0 ? (settings.requiredTier - 1) * 50 : 0;
+  const activeTierFilter: FuelTierFilter =
+    settings.tierFilter ?? legacyRequiredTierToFilter(settings.requiredTier);
   const budget = Math.max(0, settings.budget || 0);
 
   const rows: EvaluatedFuel[] = fuels
@@ -205,7 +276,7 @@ export function evaluateFuels(
         resourcePrices
       );
       const canCraftByLevel = fuel.level <= breederLevel;
-      const meetsTier = fuel.level > minLevel;
+      const meetsTier = matchesFuelTierFilter(fuel.level, activeTierFilter);
 
       const marketCandidates: FuelCandidate[] = [];
       if (meetsTier) {
@@ -354,7 +425,13 @@ export function formatRelativeAge(iso?: string, nowMs = Date.now()): string {
   return `il y a ${diffDays} j`;
 }
 
-export function getFreshnessStyle(iso?: string, nowMs = Date.now()): FreshnessStyle {
+export type FreshnessKind = 'fuel' | 'resource';
+
+export function getFreshnessStyle(
+  iso?: string,
+  nowMs = Date.now(),
+  kind: FreshnessKind = 'fuel'
+): FreshnessStyle {
   if (!iso) {
     return {
       ageHours: null,
@@ -381,35 +458,29 @@ export function getFreshnessStyle(iso?: string, nowMs = Date.now()): FreshnessSt
   const label = formatRelativeAge(iso, nowMs);
   const tooltip = `Actualisé le ${formatShortTimestamp(iso)} (${label})`;
 
-  // Gradient stops:
-  //   0..24h   -> emerald (16, 185, 129)
-  //   24..72h  -> emerald -> amber (245, 158, 11)
-  //   72..168h -> amber -> rose (244, 63, 94)
-  //   >= 168h  -> rose (244, 63, 94)
+  // Seuils :
+  // - Carburant ('fuel')     : < 3j (72h) vert | 3j..7j (72..168h) ambre | > 7j (168h) rouge
+  // - Ressource ('resource') : < 7j (168h) vert | 7j..30j (168..720h) ambre | > 30j (720h) rouge
+  const greenMaxHours = kind === 'resource' ? 7 * 24 : 3 * 24;
+  const amberMaxHours = kind === 'resource' ? 30 * 24 : 7 * 24;
+
   let r = 16;
   let g = 185;
   let b = 129;
-  let bgAlpha = 0.08;
-  let bdAlpha = 0.38;
+  let bgAlpha = 0.07;
+  let bdAlpha = 0.35;
 
-  if (ageHours <= 24) {
-    const k = ageHours / 24;
+  if (ageHours < greenMaxHours) {
+    const k = ageHours / greenMaxHours;
     bgAlpha = 0.05 + 0.04 * k;
     bdAlpha = 0.30 + 0.12 * k;
-  } else if (ageHours <= 72) {
-    const k = (ageHours - 24) / 48;
-    r = lerp(16, 245, k);
-    g = lerp(185, 158, k);
-    b = lerp(129, 11, k);
-    bgAlpha = 0.09 + 0.05 * k;
-    bdAlpha = 0.42 + 0.1 * k;
-  } else if (ageHours <= 168) {
-    const k = (ageHours - 72) / 96;
-    r = lerp(245, 244, k);
-    g = lerp(158, 63, k);
-    b = lerp(11, 94, k);
-    bgAlpha = 0.14 + 0.04 * k;
-    bdAlpha = 0.52 + 0.08 * k;
+  } else if (ageHours <= amberMaxHours) {
+    const k = (ageHours - greenMaxHours) / (amberMaxHours - greenMaxHours);
+    r = lerp(245, 244, k * 0.4);
+    g = lerp(158, 120, k * 0.4);
+    b = lerp(11, 45, k * 0.4);
+    bgAlpha = 0.10 + 0.05 * k;
+    bdAlpha = 0.44 + 0.10 * k;
   } else {
     r = 244;
     g = 63;

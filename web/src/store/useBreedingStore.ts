@@ -326,7 +326,6 @@ export function useBreedingStore(
           p2Id: winner.p2Id,
           p1DefId: winner.p1DefId,
           p2DefId: winner.p2DefId,
-          note: `Clone de ${formatMountRef(a)} + ${formatMountRef(b)}`,
           createdAt: new Date().toISOString(),
         };
         created = clone;
@@ -427,7 +426,15 @@ export function useBreedingStore(
   );
 
   const addExtraBabyToEvent = useCallback(
-    (eventId: string, babyDefId: string, babySex: Sex) => {
+    (eventId: string, babyDefId: string, babySex: Sex): MountInstance | null => {
+      if (readOnly) return null;
+      const curEv = stateRef.current.history.find((h) => h.id === eventId);
+      if (!curEv) return null;
+      const curCatalog = getCatalog(curEv.species);
+      const curDef = curCatalog.find((d) => d.id === babyDefId);
+      if (!curDef) return null;
+      const previewTag = allocateNextTagNumber(stateRef.current.mounts, curEv.species);
+      let created: MountInstance | null = null;
       commit((prev) => {
         const ev = prev.history.find((h) => h.id === eventId);
         if (!ev) return prev;
@@ -454,6 +461,7 @@ export function useBreedingStore(
           note: `2ᵉ bébé (Reproductrice) de ${p1 ? formatMountRef(p1) : '?'} × ${p2 ? formatMountRef(p2) : '?'}`,
           createdAt: new Date().toISOString(),
         };
+        created = baby;
 
         const newBabyIds = [...ev.babyIds, baby.id];
         const allMounts = [baby, ...prev.mounts];
@@ -489,8 +497,18 @@ export function useBreedingStore(
             : prev.breedingStats,
         };
       });
+      return created ?? {
+        id: 'pending',
+        species: curEv.species,
+        defId: curDef.id,
+        code: buildCode(curDef, babySex),
+        tagNumber: previewTag,
+        sex: babySex,
+        state: 'fertile',
+        createdAt: new Date().toISOString(),
+      };
     },
-    [commit]
+    [commit, readOnly]
   );
 
   const undoBreedingEvent = useCallback(
@@ -530,24 +548,39 @@ export function useBreedingStore(
   );
 
   const assignMountsToEnclos = useCallback(
-    (enclosId: number, mountIds: string[]) => {
-      commit((prev) => {
-        const targetSet = new Set(mountIds);
-        return {
+    (
+      enclosId: number,
+      mountIds: string[]
+    ): { assignedIds: string[]; skippedIds: string[] } => {
+      const targetEnclos = stateRef.current.enclos.find((e) => e.id === enclosId);
+      if (!targetEnclos) return { assignedIds: [], skippedIds: mountIds };
+      const existingSet = new Set(targetEnclos.mountIds);
+      const freeSlots = Math.max(0, ENCLOS_CAPACITY - targetEnclos.mountIds.length);
+      const uniqueIncoming = Array.from(new Set(mountIds));
+      const newIncoming = uniqueIncoming.filter((id) => !existingSet.has(id));
+      const addedIds = newIncoming.slice(0, freeSlots);
+      const skippedIds = newIncoming.slice(freeSlots);
+      const assignedIds = uniqueIncoming.filter((id) => !skippedIds.includes(id));
+
+      if (assignedIds.length > 0) {
+        const assignedSet = new Set(assignedIds);
+        commit((prev) => ({
           ...prev,
           enclos: prev.enclos.map((e) => {
             if (e.id !== enclosId) {
-              // Remove from other enclos to avoid duplicate placement
-              return { ...e, mountIds: e.mountIds.filter((id) => !targetSet.has(id)) };
+              // Remove ONLY actually transferred mounts from other enclos
+              return { ...e, mountIds: e.mountIds.filter((id) => !assignedSet.has(id)) };
             }
-            const merged = Array.from(new Set([...e.mountIds, ...mountIds])).slice(
+            const merged = Array.from(new Set([...e.mountIds, ...addedIds])).slice(
               0,
               ENCLOS_CAPACITY
             );
             return { ...e, mountIds: merged };
           }),
-        };
-      });
+        }));
+      }
+
+      return { assignedIds, skippedIds };
     },
     [commit]
   );

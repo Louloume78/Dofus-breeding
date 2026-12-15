@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Check, Search } from 'lucide-react';
+import { Check, Search, X } from 'lucide-react';
 import {
   computeCraftCost,
   formatKamas,
@@ -8,6 +8,7 @@ import {
   getOldestIngredientTimestamp,
   type SharedState,
 } from '../core/carburants';
+import { normalizeText } from '../core/codes';
 import { FUEL_DEFINITIONS, RESOURCE_DEFINITIONS } from '../data/shared';
 
 interface Props {
@@ -15,6 +16,8 @@ interface Props {
   readOnly?: boolean;
   onSetResourcePrice: (name: string, price: number) => void;
   onTouchResource: (name: string) => void;
+  recipeFilter?: { label: string; ingredients: string[] } | null;
+  onClearRecipeFilter?: () => void;
 }
 
 export function ResourcesPage({
@@ -22,23 +25,30 @@ export function ResourcesPage({
   readOnly = false,
   onSetResourcePrice,
   onTouchResource,
+  recipeFilter = null,
+  onClearRecipeFilter,
 }: Props) {
   const [view, setView] = useState<'base' | 'recipes'>('base');
   const [search, setSearch] = useState('');
   const [effectFilter, setEffectFilter] = useState<string>('all');
   const [onlyMissing, setOnlyMissing] = useState(false);
 
-  const query = search.trim().toLowerCase();
+  const query = normalizeText(search);
+  const recipeIngredientSet = useMemo(
+    () => (recipeFilter ? new Set(recipeFilter.ingredients) : null),
+    [recipeFilter]
+  );
 
   const filteredResources = useMemo(() => {
     return RESOURCE_DEFINITIONS.filter((r) => {
-      if (effectFilter !== 'all' && r.effect !== effectFilter) return false;
+      if (recipeIngredientSet && !recipeIngredientSet.has(r.name)) return false;
+      if (!recipeIngredientSet && effectFilter !== 'all' && r.effect !== effectFilter) return false;
       const price = state.resourcePrices[r.name] ?? 0;
       if (onlyMissing && price > 0) return false;
-      if (query && !r.name.toLowerCase().includes(query)) return false;
+      if (query && !normalizeText(r.name).includes(query)) return false;
       return true;
     });
-  }, [effectFilter, onlyMissing, query, state.resourcePrices]);
+  }, [effectFilter, onlyMissing, query, state.resourcePrices, recipeIngredientSet]);
 
   const filteredRecipes = useMemo(() => {
     return FUEL_DEFINITIONS.filter((f) => {
@@ -47,8 +57,7 @@ export function ResourcesPage({
       if (onlyMissing && cost.total !== null) return false;
       if (
         query &&
-        !`${f.size} ${f.tier} ${f.effect} ${f.job} ${f.ingredients.join(' ')}`
-          .toLowerCase()
+        !normalizeText(`${f.size} ${f.tier} ${f.effect} ${f.job} ${f.ingredients.join(' ')}`)
           .includes(query)
       ) {
         return false;
@@ -59,6 +68,36 @@ export function ResourcesPage({
 
   return (
     <div className="space-y-4">
+      {recipeFilter && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-xs"
+          style={{
+            backgroundColor: 'var(--sp-soft)',
+            borderColor: 'var(--sp-border)',
+            color: 'var(--sp-text)',
+          }}
+        >
+          <span>
+            Filtré sur les ingrédients de la recette :{' '}
+            <strong>{recipeFilter.label}</strong> ({recipeFilter.ingredients.length} ingrédients)
+          </span>
+          {onClearRecipeFilter && (
+            <button
+              type="button"
+              onClick={onClearRecipeFilter}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-medium transition hover:opacity-85"
+              style={{
+                backgroundColor: 'var(--surface)',
+                borderColor: 'var(--sp-border)',
+                color: 'var(--text)',
+              }}
+            >
+              <X className="h-3.5 w-3.5" />
+              Afficher tout
+            </button>
+          )}
+        </div>
+      )}
       <div className="app-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
@@ -179,7 +218,7 @@ export function ResourcesPage({
               <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
                 {filteredResources.map((res) => {
                   const price = state.resourcePrices[res.name] ?? 0;
-                  const fresh = getFreshnessStyle(state.resourceTimestamps[res.name]);
+                  const fresh = getFreshnessStyle(state.resourceTimestamps[res.name], Date.now(), 'resource');
                   return (
                     <tr key={res.name}>
                       <td className="px-3 py-2 font-medium">{res.name}</td>
@@ -275,7 +314,7 @@ export function ResourcesPage({
                     f.ingredients,
                     state.resourceTimestamps
                   );
-                  const totalFresh = getFreshnessStyle(oldestIng.iso);
+                  const totalFresh = getFreshnessStyle(oldestIng.iso, Date.now(), 'resource');
                   return (
                     <tr key={f.id}>
                       <td className="whitespace-nowrap px-3 py-2 font-medium">
@@ -294,7 +333,7 @@ export function ResourcesPage({
                         <div className="flex flex-wrap gap-1">
                           {f.ingredients.map((ing) => {
                             const p = state.resourcePrices[ing] ?? 0;
-                            const ingFresh = getFreshnessStyle(state.resourceTimestamps[ing]);
+                            const ingFresh = getFreshnessStyle(state.resourceTimestamps[ing], Date.now(), 'resource');
                             return (
                               <span
                                 key={ing}
@@ -311,7 +350,7 @@ export function ResourcesPage({
                                   className="h-1.5 w-1.5 rounded-full"
                                   style={{ backgroundColor: ingFresh.dotColor }}
                                 />
-                                {ing} ({formatKamas(p)} k)
+                                {ing} ({formatKamas(p)} ₭)
                               </span>
                             );
                           })}
@@ -331,7 +370,7 @@ export function ResourcesPage({
                               className="h-1.5 w-1.5 rounded-full"
                               style={{ backgroundColor: totalFresh.dotColor }}
                             />
-                            {formatKamas(total)} k
+                            {formatKamas(total)} ₭
                           </span>
                         ) : (
                           <span

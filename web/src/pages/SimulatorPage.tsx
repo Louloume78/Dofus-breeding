@@ -31,7 +31,7 @@ interface Props {
     babyDefId: string,
     babySex: Sex
   ) => { event: BreedingEvent; baby: MountInstance } | null;
-  onAddExtraBaby: (eventId: string, babyDefId: string, babySex: Sex) => void;
+  onAddExtraBaby: (eventId: string, babyDefId: string, babySex: Sex) => MountInstance | null;
 }
 
 type SandboxPickerSlot = 'p1' | 'gp1a' | 'gp1b' | 'p2' | 'gp2a' | 'gp2b' | 'extra';
@@ -73,6 +73,7 @@ export function SimulatorPage({
     event: BreedingEvent;
     babyName: string;
     extraAdded: boolean;
+    extraBabyName?: string;
   } | null>(null);
   const [extraDefId, setExtraDefId] = useState('');
   const [extraSex, setExtraSex] = useState<Sex>('F');
@@ -176,8 +177,13 @@ export function SimulatorPage({
 
   function handleAddExtra() {
     if (!lastEvent || !extraDefId) return;
-    onAddExtraBaby(lastEvent.event.id, extraDefId, extraSex);
-    setLastEvent({ ...lastEvent, extraAdded: true });
+    const baby = onAddExtraBaby(lastEvent.event.id, extraDefId, extraSex);
+    const def = byDefId.get(extraDefId);
+    setLastEvent({
+      ...lastEvent,
+      extraAdded: true,
+      extraBabyName: baby ? `${formatMountRef(baby)} (${def?.name ?? extraDefId})` : undefined,
+    });
   }
 
   const chosenBabyDef = byDefId.get(babyDefId);
@@ -477,24 +483,30 @@ export function SimulatorPage({
                 {extraBabyDef && <MountAvatar species={species} name={extraBabyDef.name} size="xs" />}
                 <span>{extraBabyDef?.name ?? 'Choisir…'}</span>
               </button>
-              <div className="inline-flex overflow-hidden rounded-lg border" style={{ borderColor: 'var(--border)' }}>
-                {(['M', 'F'] as Sex[]).map((sx) => (
-                  <button
-                    key={sx}
-                    type="button"
-                    onClick={() => setExtraSex(sx)}
-                    className="cursor-pointer px-2 py-1 text-xs font-semibold"
-                    style={
-                      extraSex === sx
-                        ? sx === 'M'
-                          ? { backgroundColor: 'var(--sex-m-bg)', color: 'var(--sex-m-fg)' }
-                          : { backgroundColor: 'var(--sex-f-bg)', color: 'var(--sex-f-fg)' }
-                        : { backgroundColor: 'var(--surface)', color: 'var(--text-faint)' }
-                    }
-                  >
-                    {sx === 'M' ? 'M' : 'F'}
-                  </button>
-                ))}
+              <div
+                className="inline-flex overflow-hidden rounded-lg border"
+                style={{ borderColor: 'var(--border-strong)' }}
+              >
+                {(['M', 'F'] as Sex[]).map((sx) => {
+                  const active = extraSex === sx;
+                  return (
+                    <button
+                      key={sx}
+                      type="button"
+                      onClick={() => setExtraSex(sx)}
+                      className="cursor-pointer px-2.5 py-1 text-xs font-bold transition"
+                      style={
+                        active
+                          ? sx === 'M'
+                            ? { backgroundColor: '#2563eb', color: '#ffffff' }
+                            : { backgroundColor: '#db2777', color: '#ffffff' }
+                          : { backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }
+                      }
+                    >
+                      {sx === 'M' ? 'M' : 'F'}
+                    </button>
+                  );
+                })}
               </div>
               <button
                 type="button"
@@ -507,7 +519,9 @@ export function SimulatorPage({
             </div>
           ) : (
             <div className="text-xs font-semibold" style={{ color: 'var(--state-feconde-fg)' }}>
-              2ᵉ bébé ajouté au stock ✓
+              {lastEvent.extraBabyName
+                ? <>2ᵉ bébé ajouté : <strong>{lastEvent.extraBabyName}</strong> ✓</>
+                : '2ᵉ bébé ajouté au stock ✓'}
             </div>
           )}
         </div>

@@ -1,0 +1,355 @@
+import { useMemo, useState } from 'react';
+import { Check, Search } from 'lucide-react';
+import {
+  computeCraftCost,
+  formatKamas,
+  FUEL_EFFECTS,
+  getFreshnessStyle,
+  getOldestIngredientTimestamp,
+  type SharedState,
+} from '../core/carburants';
+import { FUEL_DEFINITIONS, RESOURCE_DEFINITIONS } from '../data/shared';
+
+interface Props {
+  state: SharedState;
+  readOnly?: boolean;
+  onSetResourcePrice: (name: string, price: number) => void;
+  onTouchResource: (name: string) => void;
+}
+
+export function ResourcesPage({
+  state,
+  readOnly = false,
+  onSetResourcePrice,
+  onTouchResource,
+}: Props) {
+  const [view, setView] = useState<'base' | 'recipes'>('base');
+  const [search, setSearch] = useState('');
+  const [effectFilter, setEffectFilter] = useState<string>('all');
+  const [onlyMissing, setOnlyMissing] = useState(false);
+
+  const query = search.trim().toLowerCase();
+
+  const filteredResources = useMemo(() => {
+    return RESOURCE_DEFINITIONS.filter((r) => {
+      if (effectFilter !== 'all' && r.effect !== effectFilter) return false;
+      const price = state.resourcePrices[r.name] ?? 0;
+      if (onlyMissing && price > 0) return false;
+      if (query && !r.name.toLowerCase().includes(query)) return false;
+      return true;
+    });
+  }, [effectFilter, onlyMissing, query, state.resourcePrices]);
+
+  const filteredRecipes = useMemo(() => {
+    return FUEL_DEFINITIONS.filter((f) => {
+      if (effectFilter !== 'all' && f.effect !== effectFilter) return false;
+      const cost = computeCraftCost(f, state.resourcePrices);
+      if (onlyMissing && cost.total !== null) return false;
+      if (
+        query &&
+        !`${f.size} ${f.tier} ${f.effect} ${f.job} ${f.ingredients.join(' ')}`
+          .toLowerCase()
+          .includes(query)
+      ) {
+        return false;
+      }
+      return true;
+    });
+  }, [effectFilter, onlyMissing, query, state.resourcePrices]);
+
+  return (
+    <div className="space-y-4">
+      <div className="app-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setView('base')}
+            className="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+            style={{
+              backgroundColor: view === 'base' ? 'var(--sp-soft)' : 'transparent',
+              color: view === 'base' ? 'var(--sp-text)' : 'var(--text-muted)',
+            }}
+          >
+            Base ressources ({RESOURCE_DEFINITIONS.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setView('recipes')}
+            className="rounded-lg px-3 py-1.5 text-xs font-medium transition"
+            style={{
+              backgroundColor: view === 'recipes' ? 'var(--sp-soft)' : 'transparent',
+              color: view === 'recipes' ? 'var(--sp-text)' : 'var(--text-muted)',
+            }}
+          >
+            Recettes carburants ({FUEL_DEFINITIONS.length})
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={effectFilter}
+            onChange={(e) => setEffectFilter(e.target.value)}
+            className="rounded-lg border px-2.5 py-1.5 text-xs focus:outline-none"
+            style={{
+              backgroundColor: 'var(--surface-2)',
+              borderColor: 'var(--border)',
+              color: 'var(--text)',
+            }}
+          >
+            <option value="all">Tous les effets</option>
+            {FUEL_EFFECTS.map((ef) => (
+              <option key={ef} value={ef}>
+                {ef}
+              </option>
+            ))}
+          </select>
+
+          <label
+            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs"
+            style={{
+              backgroundColor: onlyMissing ? 'var(--sp-soft)' : 'var(--surface-2)',
+              borderColor: onlyMissing ? 'var(--sp-border)' : 'var(--border)',
+              color: onlyMissing ? 'var(--sp-text)' : 'var(--text-muted)',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={onlyMissing}
+              onChange={(e) => setOnlyMissing(e.target.checked)}
+              className="accent-emerald-500"
+            />
+            Prix manquants
+          </label>
+
+          <div className="relative">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2"
+              style={{ color: 'var(--text-faint)' }}
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Rechercher…"
+              className="w-44 rounded-lg border py-1.5 pl-8 pr-2.5 text-xs focus:outline-none sm:w-56"
+              style={{
+                backgroundColor: 'var(--surface-2)',
+                borderColor: 'var(--border)',
+                color: 'var(--text)',
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {view === 'base' ? (
+        <div className="app-card overflow-hidden rounded-2xl">
+          <div
+            className="flex items-center justify-between border-b px-4 py-2.5 text-xs"
+            style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
+          >
+            <span>
+              Modifier un prix met à jour immédiatement le <strong style={{ color: 'var(--text)' }}>Prix Craft x1</strong> dans <em>Prix Carburants</em>.
+            </span>
+            <span className="tabular-nums">{filteredResources.length} lignes</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead
+                className="border-b"
+                style={{
+                  backgroundColor: 'var(--surface-2)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                <tr>
+                  <th className="px-3 py-2 text-left font-medium">Ressource</th>
+                  <th className="px-3 py-2 text-left font-medium">Effet</th>
+                  <th className="px-3 py-2 text-right font-medium">Niv craft</th>
+                  <th className="px-3 py-2 text-right font-medium">Prix unitaire (k)</th>
+                  <th className="px-3 py-2 text-right font-medium">Actualisé</th>
+                  {!readOnly && (
+                    <th className="px-2 py-2 text-center font-medium" title="Confirmer comme vérifié">
+                      OK
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
+                {filteredResources.map((res) => {
+                  const price = state.resourcePrices[res.name] ?? 0;
+                  const fresh = getFreshnessStyle(state.resourceTimestamps[res.name]);
+                  return (
+                    <tr key={res.name}>
+                      <td className="px-3 py-2 font-medium">{res.name}</td>
+                      <td className="px-3 py-2" style={{ color: 'var(--text-muted)' }}>
+                        {res.effect}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums">{res.craftLvl}</td>
+                      <td className="px-3 py-1.5 text-right">
+                        <input
+                          type="number"
+                          min={0}
+                          disabled={readOnly}
+                          title={fresh.tooltip}
+                          value={price}
+                          onChange={(e) => onSetResourcePrice(res.name, Number(e.target.value) || 0)}
+                          className="w-24 rounded border px-2 py-1 text-right text-xs tabular-nums focus:outline-none disabled:opacity-70"
+                          style={{
+                            backgroundColor: price <= 0 ? 'rgba(244,63,94,0.1)' : fresh.backgroundColor,
+                            borderColor: price <= 0 ? 'rgba(244,63,94,0.5)' : fresh.borderColor,
+                            color: 'var(--text)',
+                          }}
+                        />
+                      </td>
+                      <td
+                        className="whitespace-nowrap px-3 py-2 text-right text-[11px] tabular-nums"
+                        style={{ color: 'var(--text-muted)' }}
+                        title={fresh.tooltip}
+                      >
+                        <span className="inline-flex items-center gap-1.5">
+                          <span
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{ backgroundColor: fresh.dotColor }}
+                          />
+                          {fresh.label}
+                        </span>
+                      </td>
+                      {!readOnly && (
+                        <td className="px-2 py-1.5 text-center">
+                          <button
+                            type="button"
+                            disabled={price <= 0}
+                            onClick={() => onTouchResource(res.name)}
+                            title="Marquer ce prix comme vérifié maintenant"
+                            className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border transition hover:bg-emerald-500/15 disabled:cursor-not-allowed disabled:opacity-30"
+                            style={{
+                              borderColor: 'var(--border)',
+                              color: '#10b981',
+                            }}
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <div className="app-card overflow-hidden rounded-2xl">
+          <div
+            className="flex items-center justify-between border-b px-4 py-2.5 text-xs"
+            style={{ borderColor: 'var(--border)', color: 'var(--text-muted)' }}
+          >
+            <span>Coût total recalculé en direct selon la base de ressources</span>
+            <span className="tabular-nums">{filteredRecipes.length} recettes</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead
+                className="border-b"
+                style={{
+                  backgroundColor: 'var(--surface-2)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--text-muted)',
+                }}
+              >
+                <tr>
+                  <th className="px-3 py-2 text-left font-medium">Carburant</th>
+                  <th className="px-2 py-2 text-left font-medium">Effet</th>
+                  <th className="px-2 py-2 text-left font-medium">Métier</th>
+                  <th className="px-2 py-2 text-right font-medium">Craft / Récolte</th>
+                  <th className="px-3 py-2 text-left font-medium">Ingrédients</th>
+                  <th className="px-3 py-2 text-right font-medium">Total craft</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
+                {filteredRecipes.map((f) => {
+                  const { total, missing } = computeCraftCost(f, state.resourcePrices);
+                  const oldestIng = getOldestIngredientTimestamp(
+                    f.ingredients,
+                    state.resourceTimestamps
+                  );
+                  const totalFresh = getFreshnessStyle(oldestIng.iso);
+                  return (
+                    <tr key={f.id}>
+                      <td className="whitespace-nowrap px-3 py-2 font-medium">
+                        {f.size} {f.tier}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-2" style={{ color: 'var(--text-muted)' }}>
+                        {f.effect}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-2" style={{ color: 'var(--text-muted)' }}>
+                        {f.job}
+                      </td>
+                      <td className="whitespace-nowrap px-2 py-2 text-right tabular-nums">
+                        {f.level} / {f.harvestLevel}
+                      </td>
+                      <td className="px-3 py-2" style={{ color: 'var(--text-muted)' }}>
+                        <div className="flex flex-wrap gap-1">
+                          {f.ingredients.map((ing) => {
+                            const p = state.resourcePrices[ing] ?? 0;
+                            const ingFresh = getFreshnessStyle(state.resourceTimestamps[ing]);
+                            return (
+                              <span
+                                key={ing}
+                                title={ingFresh.tooltip}
+                                className="inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px]"
+                                style={{
+                                  backgroundColor:
+                                    p > 0 ? ingFresh.backgroundColor : 'rgba(244,63,94,0.1)',
+                                  borderColor:
+                                    p > 0 ? ingFresh.borderColor : 'rgba(244,63,94,0.45)',
+                                }}
+                              >
+                                <span
+                                  className="h-1.5 w-1.5 rounded-full"
+                                  style={{ backgroundColor: ingFresh.dotColor }}
+                                />
+                                {ing} ({formatKamas(p)} k)
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </td>
+                      <td
+                        className="whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums"
+                        title={
+                          oldestIng.ingredient
+                            ? `Ingrédient le plus ancien : ${oldestIng.ingredient} (${totalFresh.label})`
+                            : undefined
+                        }
+                      >
+                        {total !== null ? (
+                          <span className="inline-flex items-center justify-end gap-1.5">
+                            <span
+                              className="h-1.5 w-1.5 rounded-full"
+                              style={{ backgroundColor: totalFresh.dotColor }}
+                            />
+                            {formatKamas(total)} k
+                          </span>
+                        ) : (
+                          <span
+                            className="text-rose-400"
+                            title={`Prix manquant : ${missing.join(', ')}`}
+                          >
+                            Incomplet
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

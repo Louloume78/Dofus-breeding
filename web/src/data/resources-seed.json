@@ -1,0 +1,2162 @@
+[
+  {
+    "name": "Herbe Folle",
+    "effect": "Amour",
+    "craftLvl": 5,
+    "price": 1377
+  },
+  {
+    "name": "Viande Intangible",
+    "effect": "Amour",
+    "craftLvl": 5,
+    "price": 350
+  },
+  {
+    "name": "Crinière de Scélérat Strubien",
+    "effect": "Amour",
+    "craftLvl": 15,
+    "price": 499
+  },
+  {
+    "name": "Rondelles de Milirat Strubien",
+    "effect": "Amour",
+    "craftLvl": 25,
+    "price": 1499
+  },
+  {
+    "name": "Viande Faisandée",
+    "effect": "Amour",
+    "craftLvl": 25,
+    "price": 40
+  },
+  {
+    "name": "Chauve-souris",
+    "effect": "Amour",
+    "craftLvl": 35,
+    "price": 646
+  },
+  {
+    "name": "Corail Passaoh",
+    "effect": "Amour",
+    "craftLvl": 45,
+    "price": 970
+  },
+  {
+    "name": "Viande Minérale",
+    "effect": "Amour",
+    "craftLvl": 45,
+    "price": 14
+  },
+  {
+    "name": "Fléau de Robot Fléau",
+    "effect": "Amour",
+    "craftLvl": 55,
+    "price": 680
+  },
+  {
+    "name": "Osselet de Black Wabbit Squelette",
+    "effect": "Amour",
+    "craftLvl": 55,
+    "price": 299
+  },
+  {
+    "name": "Kolérat Mort",
+    "effect": "Amour",
+    "craftLvl": 65,
+    "price": 4000
+  },
+  {
+    "name": "Pierre de Crystaloboule",
+    "effect": "Amour",
+    "craftLvl": 65,
+    "price": 134
+  },
+  {
+    "name": "Viande Ladre",
+    "effect": "Amour",
+    "craftLvl": 65,
+    "price": 75
+  },
+  {
+    "name": "Boomerang du Warko Marron",
+    "effect": "Amour",
+    "craftLvl": 75,
+    "price": 200
+  },
+  {
+    "name": "Coquille de Dragoeuf Charbon",
+    "effect": "Amour",
+    "craftLvl": 75,
+    "price": 299
+  },
+  {
+    "name": "Dent de Gargantûl",
+    "effect": "Amour",
+    "craftLvl": 85,
+    "price": 240
+  },
+  {
+    "name": "Poils de Koalak Reinette",
+    "effect": "Amour",
+    "craftLvl": 85,
+    "price": 549
+  },
+  {
+    "name": "Viande Sanguinolente",
+    "effect": "Amour",
+    "craftLvl": 85,
+    "price": 630
+  },
+  {
+    "name": "Patte de Bouledogre",
+    "effect": "Amour",
+    "craftLvl": 95,
+    "price": 699
+  },
+  {
+    "name": "Queue du Mulou",
+    "effect": "Amour",
+    "craftLvl": 95,
+    "price": 753
+  },
+  {
+    "name": "Antenne de Trésantène",
+    "effect": "Amour",
+    "craftLvl": 105,
+    "price": 50
+  },
+  {
+    "name": "Plume de Dostrogo",
+    "effect": "Amour",
+    "craftLvl": 105,
+    "price": 137
+  },
+  {
+    "name": "Viande Exsudative",
+    "effect": "Amour",
+    "craftLvl": 105,
+    "price": 35
+  },
+  {
+    "name": "Couche usagée de Warko Violet",
+    "effect": "Amour",
+    "craftLvl": 115,
+    "price": 148
+  },
+  {
+    "name": "Oreille de Bouftonmouth",
+    "effect": "Amour",
+    "craftLvl": 115,
+    "price": 47
+  },
+  {
+    "name": "Mouchoir de la Gamine Zoth",
+    "effect": "Amour",
+    "craftLvl": 125,
+    "price": 1444
+  },
+  {
+    "name": "Peau de Draguaindrop",
+    "effect": "Amour",
+    "craftLvl": 125,
+    "price": 700
+  },
+  {
+    "name": "Viande Saignante",
+    "effect": "Amour",
+    "craftLvl": 125,
+    "price": 150
+  },
+  {
+    "name": "Aile de Mansobèse",
+    "effect": "Amour",
+    "craftLvl": 135,
+    "price": 2399
+  },
+  {
+    "name": "Écorce de Brouture",
+    "effect": "Amour",
+    "craftLvl": 135,
+    "price": 1790
+  },
+  {
+    "name": "Cuir de Gliglibido",
+    "effect": "Amour",
+    "craftLvl": 145,
+    "price": 255
+  },
+  {
+    "name": "Peau de Rouquette",
+    "effect": "Amour",
+    "craftLvl": 145,
+    "price": 136
+  },
+  {
+    "name": "Viande Macérée",
+    "effect": "Amour",
+    "craftLvl": 145,
+    "price": 300
+  },
+  {
+    "name": "Griffe de Phorrêveur",
+    "effect": "Amour",
+    "craftLvl": 155,
+    "price": 695
+  },
+  {
+    "name": "Résidu de Solfataré",
+    "effect": "Amour",
+    "craftLvl": 155,
+    "price": 4443
+  },
+  {
+    "name": "Cuir de Maho Givrefoux",
+    "effect": "Amour",
+    "craftLvl": 165,
+    "price": 1599
+  },
+  {
+    "name": "Os de Jiangshi-Nobi",
+    "effect": "Amour",
+    "craftLvl": 165,
+    "price": 299
+  },
+  {
+    "name": "Viande Fraîche",
+    "effect": "Amour",
+    "craftLvl": 165,
+    "price": 250
+  },
+  {
+    "name": "Oreille de Fistulor",
+    "effect": "Amour",
+    "craftLvl": 175,
+    "price": 12958
+  },
+  {
+    "name": "Patte de Masticroc",
+    "effect": "Amour",
+    "craftLvl": 175,
+    "price": 218
+  },
+  {
+    "name": "Aile de Puceronde",
+    "effect": "Amour",
+    "craftLvl": 185,
+    "price": 900
+  },
+  {
+    "name": "Manubrium de Wolvero",
+    "effect": "Amour",
+    "craftLvl": 185,
+    "price": 2399
+  },
+  {
+    "name": "Viande Gâtée",
+    "effect": "Amour",
+    "craftLvl": 185,
+    "price": 1500
+  },
+  {
+    "name": "Cœur d'Empaillé",
+    "effect": "Amour",
+    "craftLvl": 195,
+    "price": 3071
+  },
+  {
+    "name": "Huile de Pikoleur",
+    "effect": "Amour",
+    "craftLvl": 195,
+    "price": 12994
+  },
+  {
+    "name": "Aile de Gloursaya",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 3843
+  },
+  {
+    "name": "Barbe de Seith",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 1415
+  },
+  {
+    "name": "Bave de Champ à Gnons",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 540
+  },
+  {
+    "name": "Bave du Kaskargo",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 1190
+  },
+  {
+    "name": "Bec de Dodox",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 3896
+  },
+  {
+    "name": "Bolas de Maltrio",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 148
+  },
+  {
+    "name": "Boule de Panthègros",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 966
+  },
+  {
+    "name": "Bracelet de Force de Trooll",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 2986
+  },
+  {
+    "name": "Broderie d'Eskoglyphe",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 5109
+  },
+  {
+    "name": "Bâton du Kilibriss",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 590
+  },
+  {
+    "name": "Calcanéus de Meliglours",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 11344
+  },
+  {
+    "name": "Caleçon Blanc",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 2182
+  },
+  {
+    "name": "Caleçon Bleu",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 4095
+  },
+  {
+    "name": "Caleçon Brun",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 2574
+  },
+  {
+    "name": "Caleçon Rouge",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 10794
+  },
+  {
+    "name": "Canine de Félygiène",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 404
+  },
+  {
+    "name": "Cawotte Transgénique",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 776
+  },
+  {
+    "name": "Chaussette du Cyclophandre",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 1498
+  },
+  {
+    "name": "Chaîne de Panthègros",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 6780
+  },
+  {
+    "name": "Coco du Bitouf des Plaines",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 1804
+  },
+  {
+    "name": "Collier de Chakichan",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 750
+  },
+  {
+    "name": "Coquille de Fantimonier",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 6498
+  },
+  {
+    "name": "Crinière d'Orfélin",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 163
+  },
+  {
+    "name": "Crinière de Krakal",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 6788
+  },
+  {
+    "name": "Cœur de pierre poli",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 400
+  },
+  {
+    "name": "Dent de Trezz",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 3100
+  },
+  {
+    "name": "Dents de Wabbit Vampire",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 420
+  },
+  {
+    "name": "Enfumoir Zoth",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 120
+  },
+  {
+    "name": "Feuille de Cawotman",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 15000
+  },
+  {
+    "name": "Fleur de Cactiflore",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 888
+  },
+  {
+    "name": "Foulard du Milimaître",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 294
+  },
+  {
+    "name": "Fragment de cerveau poli",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 2996
+  },
+  {
+    "name": "Furoncle de la Mama Bwork",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 3987
+  },
+  {
+    "name": "Griffe de Blérauve",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 390
+  },
+  {
+    "name": "Griffe de Félygiène",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 150
+  },
+  {
+    "name": "Griffe de Kanimate",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 3991
+  },
+  {
+    "name": "Iris de Boulglours",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 4959
+  },
+  {
+    "name": "Kaokurimono",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 694
+  },
+  {
+    "name": "Kapokaza",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 205
+  },
+  {
+    "name": "Laine de Glouragan",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 3999
+  },
+  {
+    "name": "Laine de Trooll Furieux",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 8385
+  },
+  {
+    "name": "Lamelle de Champbis",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 1569
+  },
+  {
+    "name": "Langue de Champodonte",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 1940
+  },
+  {
+    "name": "Lanterne usée",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 450
+  },
+  {
+    "name": "Molaire de Blérice",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 10999
+  },
+  {
+    "name": "Molaire de Nessil",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 3700
+  },
+  {
+    "name": "Moustaches de Cactoblongo",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 89
+  },
+  {
+    "name": "Mât de Fantômat",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 610
+  },
+  {
+    "name": "Oreille de Croleur",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 248
+  },
+  {
+    "name": "Oreille de Fleuro",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 685
+  },
+  {
+    "name": "Oreille de Mécanofoux",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 2190
+  },
+  {
+    "name": "Oreilles de Wabbit Fluo",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 1452
+  },
+  {
+    "name": "Os de Sramouraï",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 2199
+  },
+  {
+    "name": "Pagne de Trantroa",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 1148
+  },
+  {
+    "name": "Parchemin de Cactana",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 96
+  },
+  {
+    "name": "Peau Mandrine",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 396
+  },
+  {
+    "name": "Peau d'Ouilleur",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 614
+  },
+  {
+    "name": "Peau de Kraméléhon",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 374
+  },
+  {
+    "name": "Peau de Minoskito",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 566
+  },
+  {
+    "name": "Peau de Vindeux",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 2995
+  },
+  {
+    "name": "Pic de Malépik",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 8409
+  },
+  {
+    "name": "Pic du Nocturlabe",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 7935
+  },
+  {
+    "name": "Pince du Fancrôme",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 399
+  },
+  {
+    "name": "Poil de Chacrebleu",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 1900
+  },
+  {
+    "name": "Porte-bonheur de Malalfa",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 190
+  },
+  {
+    "name": "Pousse de Malzerb",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 398
+  },
+  {
+    "name": "Pédoncule de Mérulor",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 4106
+  },
+  {
+    "name": "Péroné du Marôdeur",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 597
+  },
+  {
+    "name": "Pétale de Malter",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 842
+  },
+  {
+    "name": "Queue de Chasquatch",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 2272
+  },
+  {
+    "name": "Queue de Fantomalamère",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 179
+  },
+  {
+    "name": "Queue de Sinistrofu",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 19119
+  },
+  {
+    "name": "Queue de Wolvero",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 440
+  },
+  {
+    "name": "Racine d'Abrazif",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 1800
+  },
+  {
+    "name": "Sacoche de Kartouche",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 350
+  },
+  {
+    "name": "Sang de Wabbit Garou",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 780
+  },
+  {
+    "name": "Slip de Troollraj",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 7478
+  },
+  {
+    "name": "Sternum de Mansordide",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 2100
+  },
+  {
+    "name": "String en Cuir de la Mama Bwork",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 2998
+  },
+  {
+    "name": "Sépale de Drosérâle",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 37000
+  },
+  {
+    "name": "Yokayu",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 1200
+  },
+  {
+    "name": "Écaille de Harpirate",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 3000
+  },
+  {
+    "name": "Écorce d'Abrazif",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 555
+  },
+  {
+    "name": "Épaulière de Troolligark",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 3690
+  },
+  {
+    "name": "Étoffe de Kaniblou",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 2097
+  },
+  {
+    "name": "Étoffe de Vigie Pirate",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 998
+  },
+  {
+    "name": "Œil de Champmane",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 247
+  },
+  {
+    "name": "Œil de Madura",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 150
+  },
+  {
+    "name": "Œil de Sapeur",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 933
+  },
+  {
+    "name": "Œil de Wabbit Céphale",
+    "effect": "Autre",
+    "craftLvl": 1,
+    "price": 2218
+  },
+  {
+    "name": "Fer",
+    "effect": "Endurance",
+    "craftLvl": 5,
+    "price": 60
+  },
+  {
+    "name": "Sporme du Champ Champ",
+    "effect": "Endurance",
+    "craftLvl": 5,
+    "price": 1196
+  },
+  {
+    "name": "Étoffe du Sanglier",
+    "effect": "Endurance",
+    "craftLvl": 15,
+    "price": 700
+  },
+  {
+    "name": "Cuivre",
+    "effect": "Endurance",
+    "craftLvl": 25,
+    "price": 69
+  },
+  {
+    "name": "Scalp de Milimulou",
+    "effect": "Endurance",
+    "craftLvl": 25,
+    "price": 600
+  },
+  {
+    "name": "Crâne de Chafer",
+    "effect": "Endurance",
+    "craftLvl": 35,
+    "price": 890
+  },
+  {
+    "name": "Bronze",
+    "effect": "Endurance",
+    "craftLvl": 45,
+    "price": 55
+  },
+  {
+    "name": "Corail Morito",
+    "effect": "Endurance",
+    "craftLvl": 45,
+    "price": 1000
+  },
+  {
+    "name": "Bidule inutile",
+    "effect": "Endurance",
+    "craftLvl": 55,
+    "price": 2680
+  },
+  {
+    "name": "Estomac de Wo Wabbit",
+    "effect": "Endurance",
+    "craftLvl": 55,
+    "price": 90
+  },
+  {
+    "name": "Humérus du Sparo",
+    "effect": "Endurance",
+    "craftLvl": 65,
+    "price": 5480
+  },
+  {
+    "name": "Kobalt",
+    "effect": "Endurance",
+    "craftLvl": 65,
+    "price": 134
+  },
+  {
+    "name": "Langue de Craquelope",
+    "effect": "Endurance",
+    "craftLvl": 65,
+    "price": 215
+  },
+  {
+    "name": "Coquille de Dragoeuf Ardoise",
+    "effect": "Endurance",
+    "craftLvl": 75,
+    "price": 186
+  },
+  {
+    "name": "Racine d'Abraknyde Sombre",
+    "effect": "Endurance",
+    "craftLvl": 75,
+    "price": 400
+  },
+  {
+    "name": "Fil de Néfileuse",
+    "effect": "Endurance",
+    "craftLvl": 85,
+    "price": 420
+  },
+  {
+    "name": "Manganèse",
+    "effect": "Endurance",
+    "craftLvl": 85,
+    "price": 190
+  },
+  {
+    "name": "Poils de Koalak Indigo",
+    "effect": "Endurance",
+    "craftLvl": 85,
+    "price": 649
+  },
+  {
+    "name": "Canine de Mergranlou",
+    "effect": "Endurance",
+    "craftLvl": 95,
+    "price": 447
+  },
+  {
+    "name": "Peau de Drakoalak",
+    "effect": "Endurance",
+    "craftLvl": 95,
+    "price": 1379
+  },
+  {
+    "name": "Corne de Berserkoffre",
+    "effect": "Endurance",
+    "craftLvl": 105,
+    "price": 120
+  },
+  {
+    "name": "Trukikol Mort",
+    "effect": "Endurance",
+    "craftLvl": 105,
+    "price": 187
+  },
+  {
+    "name": "Étain",
+    "effect": "Endurance",
+    "craftLvl": 105,
+    "price": 600
+  },
+  {
+    "name": "Cuir de Bouftonmouth",
+    "effect": "Endurance",
+    "craftLvl": 115,
+    "price": 1799
+  },
+  {
+    "name": "Peau de Maître Koalak",
+    "effect": "Endurance",
+    "craftLvl": 115,
+    "price": 400
+  },
+  {
+    "name": "Argent",
+    "effect": "Endurance",
+    "craftLvl": 125,
+    "price": 800
+  },
+  {
+    "name": "Corne de Dragacé",
+    "effect": "Endurance",
+    "craftLvl": 125,
+    "price": 586
+  },
+  {
+    "name": "Écusson du Sergent Zoth",
+    "effect": "Endurance",
+    "craftLvl": 125,
+    "price": 1497
+  },
+  {
+    "name": "Peau de Mansobèse",
+    "effect": "Endurance",
+    "craftLvl": 135,
+    "price": 65
+  },
+  {
+    "name": "Écorce de Fécorce",
+    "effect": "Endurance",
+    "craftLvl": 135,
+    "price": 2990
+  },
+  {
+    "name": "Bauxite",
+    "effect": "Endurance",
+    "craftLvl": 145,
+    "price": 68
+  },
+  {
+    "name": "Tête de lance de Fangshu",
+    "effect": "Endurance",
+    "craftLvl": 145,
+    "price": 619
+  },
+  {
+    "name": "Étoffe de Gliglidoudur",
+    "effect": "Endurance",
+    "craftLvl": 145,
+    "price": 574
+  },
+  {
+    "name": "Peau de Métaphorreur",
+    "effect": "Endurance",
+    "craftLvl": 155,
+    "price": 495
+  },
+  {
+    "name": "Ulna de Solfataré",
+    "effect": "Endurance",
+    "craftLvl": 155,
+    "price": 976
+  },
+  {
+    "name": "Laine de Maho Grivrefoux",
+    "effect": "Endurance",
+    "craftLvl": 165,
+    "price": 278
+  },
+  {
+    "name": "Or",
+    "effect": "Endurance",
+    "craftLvl": 165,
+    "price": 200
+  },
+  {
+    "name": "Plastron de Tambouraï",
+    "effect": "Endurance",
+    "craftLvl": 165,
+    "price": 479
+  },
+  {
+    "name": "Peau de Trémorse",
+    "effect": "Endurance",
+    "craftLvl": 175,
+    "price": 290
+  },
+  {
+    "name": "Volve de Fistulor",
+    "effect": "Endurance",
+    "craftLvl": 175,
+    "price": 4300
+  },
+  {
+    "name": "Cendrepierre",
+    "effect": "Endurance",
+    "craftLvl": 185,
+    "price": 650
+  },
+  {
+    "name": "Pince de Lucrane",
+    "effect": "Endurance",
+    "craftLvl": 185,
+    "price": 1199
+  },
+  {
+    "name": "Poil de Blérauve",
+    "effect": "Endurance",
+    "craftLvl": 185,
+    "price": 10650
+  },
+  {
+    "name": "Dent de Cuirboule",
+    "effect": "Endurance",
+    "craftLvl": 195,
+    "price": 2700
+  },
+  {
+    "name": "Ethmoïde de Stalak",
+    "effect": "Endurance",
+    "craftLvl": 195,
+    "price": 3019
+  },
+  {
+    "name": "Goujon",
+    "effect": "Expérience",
+    "craftLvl": 5,
+    "price": 3
+  },
+  {
+    "name": "Patte d'Arakne Magique",
+    "effect": "Expérience",
+    "craftLvl": 5,
+    "price": 1400
+  },
+  {
+    "name": "Pierre de Granit",
+    "effect": "Expérience",
+    "craftLvl": 15,
+    "price": 900
+  },
+  {
+    "name": "Truite",
+    "effect": "Expérience",
+    "craftLvl": 25,
+    "price": 31
+  },
+  {
+    "name": "Œil de Pikdoa",
+    "effect": "Expérience",
+    "craftLvl": 25,
+    "price": 495
+  },
+  {
+    "name": "Dent de Kwoan",
+    "effect": "Expérience",
+    "craftLvl": 35,
+    "price": 1498
+  },
+  {
+    "name": "Poisson-Chaton",
+    "effect": "Expérience",
+    "craftLvl": 45,
+    "price": 50
+  },
+  {
+    "name": "Scalp de Bwork Archer",
+    "effect": "Expérience",
+    "craftLvl": 45,
+    "price": 2198
+  },
+  {
+    "name": "Minerai Étrange",
+    "effect": "Expérience",
+    "craftLvl": 55,
+    "price": 2956
+  },
+  {
+    "name": "Poils de Wo Wabbit",
+    "effect": "Expérience",
+    "craftLvl": 55,
+    "price": 396
+  },
+  {
+    "name": "Carpe d'Iem",
+    "effect": "Expérience",
+    "craftLvl": 65,
+    "price": 40
+  },
+  {
+    "name": "Peau de Koalak Immature",
+    "effect": "Expérience",
+    "craftLvl": 65,
+    "price": 7
+  },
+  {
+    "name": "Étoffe de Foufayteur",
+    "effect": "Expérience",
+    "craftLvl": 65,
+    "price": 3874
+  },
+  {
+    "name": "Œil de Kanigrou",
+    "effect": "Expérience",
+    "craftLvl": 75,
+    "price": 6955
+  },
+  {
+    "name": "Œuf de Dragoeuf Calcaire",
+    "effect": "Expérience",
+    "craftLvl": 75,
+    "price": 490
+  },
+  {
+    "name": "Brochet",
+    "effect": "Expérience",
+    "craftLvl": 85,
+    "price": 550
+  },
+  {
+    "name": "Peau de Piralak",
+    "effect": "Expérience",
+    "craftLvl": 85,
+    "price": 209
+  },
+  {
+    "name": "Peau de Tivelo",
+    "effect": "Expérience",
+    "craftLvl": 85,
+    "price": 5900
+  },
+  {
+    "name": "Peau de Cochon de Farle",
+    "effect": "Expérience",
+    "craftLvl": 95,
+    "price": 177
+  },
+  {
+    "name": "Échasse de Molette",
+    "effect": "Expérience",
+    "craftLvl": 95,
+    "price": 5800
+  },
+  {
+    "name": "Anguille",
+    "effect": "Expérience",
+    "craftLvl": 105,
+    "price": 806
+  },
+  {
+    "name": "Bourgeon de Fourbasse",
+    "effect": "Expérience",
+    "craftLvl": 105,
+    "price": 7988
+  },
+  {
+    "name": "Faux menton du Bourbassingue",
+    "effect": "Expérience",
+    "craftLvl": 105,
+    "price": 255
+  },
+  {
+    "name": "Corne de Boufmouth de guerre",
+    "effect": "Expérience",
+    "craftLvl": 115,
+    "price": 50
+  },
+  {
+    "name": "Étoffe du Fauchalak",
+    "effect": "Expérience",
+    "craftLvl": 115,
+    "price": 12000
+  },
+  {
+    "name": "Morpion de Truchideur",
+    "effect": "Expérience",
+    "craftLvl": 125,
+    "price": 4600
+  },
+  {
+    "name": "Perche",
+    "effect": "Expérience",
+    "craftLvl": 125,
+    "price": 120
+  },
+  {
+    "name": "Tibia du Guerrier Zoth",
+    "effect": "Expérience",
+    "craftLvl": 125,
+    "price": 350
+  },
+  {
+    "name": "Amygdales du Bitouf Sombre",
+    "effect": "Expérience",
+    "craftLvl": 135,
+    "price": 699
+  },
+  {
+    "name": "Duvet de Mamansot",
+    "effect": "Expérience",
+    "craftLvl": 135,
+    "price": 185
+  },
+  {
+    "name": "Bracelet de Ino-Naru",
+    "effect": "Expérience",
+    "craftLvl": 145,
+    "price": 877
+  },
+  {
+    "name": "Défense de Gliglicérin",
+    "effect": "Expérience",
+    "craftLvl": 145,
+    "price": 798
+  },
+  {
+    "name": "Lotte",
+    "effect": "Expérience",
+    "craftLvl": 145,
+    "price": 250
+  },
+  {
+    "name": "Œil de Phozami",
+    "effect": "Expérience",
+    "craftLvl": 155,
+    "price": 778
+  },
+  {
+    "name": "Œuf de Crapeur",
+    "effect": "Expérience",
+    "craftLvl": 155,
+    "price": 4608
+  },
+  {
+    "name": "Bar Rikain",
+    "effect": "Expérience",
+    "craftLvl": 165,
+    "price": 24
+  },
+  {
+    "name": "Oreille de Chargus",
+    "effect": "Expérience",
+    "craftLvl": 165,
+    "price": 1100
+  },
+  {
+    "name": "Queue de Yomi Grivefroux",
+    "effect": "Expérience",
+    "craftLvl": 165,
+    "price": 999
+  },
+  {
+    "name": "Volve de Fongeur",
+    "effect": "Expérience",
+    "craftLvl": 175,
+    "price": 309
+  },
+  {
+    "name": "Écorce de Champaknyde",
+    "effect": "Expérience",
+    "craftLvl": 175,
+    "price": 1897
+  },
+  {
+    "name": "Oreille de Blérice",
+    "effect": "Expérience",
+    "craftLvl": 185,
+    "price": 3891
+  },
+  {
+    "name": "Tanche",
+    "effect": "Expérience",
+    "craftLvl": 185,
+    "price": 320
+  },
+  {
+    "name": "Vomer d'Apériglours",
+    "effect": "Expérience",
+    "craftLvl": 185,
+    "price": 6986
+  },
+  {
+    "name": "Cervelle de Verglasseur",
+    "effect": "Expérience",
+    "craftLvl": 195,
+    "price": 3300
+  },
+  {
+    "name": "Pince de Krabouilleur",
+    "effect": "Expérience",
+    "craftLvl": 195,
+    "price": 32990
+  },
+  {
+    "name": "Bois Vermoulu",
+    "effect": "Maturité",
+    "craftLvl": 5,
+    "price": 2554
+  },
+  {
+    "name": "Ortie",
+    "effect": "Maturité",
+    "craftLvl": 5,
+    "price": 35
+  },
+  {
+    "name": "Bougie du Mineur Sombre",
+    "effect": "Maturité",
+    "craftLvl": 15,
+    "price": 797
+  },
+  {
+    "name": "Plume de Tofu Maléfique",
+    "effect": "Maturité",
+    "craftLvl": 25,
+    "price": 2897
+  },
+  {
+    "name": "Sauge",
+    "effect": "Maturité",
+    "craftLvl": 25,
+    "price": 22
+  },
+  {
+    "name": "Estomac de Tofu Ventripotent",
+    "effect": "Maturité",
+    "craftLvl": 35,
+    "price": 2990
+  },
+  {
+    "name": "Lait de Cochon de Lait",
+    "effect": "Maturité",
+    "craftLvl": 45,
+    "price": 5555
+  },
+  {
+    "name": "Trèfle à 5 feuilles",
+    "effect": "Maturité",
+    "craftLvl": 45,
+    "price": 45
+  },
+  {
+    "name": "Oreille du Grand Pa Wabbit",
+    "effect": "Maturité",
+    "craftLvl": 55,
+    "price": 749
+  },
+  {
+    "name": "Peau de Larve Champètre",
+    "effect": "Maturité",
+    "craftLvl": 55,
+    "price": 1972
+  },
+  {
+    "name": "Baballe",
+    "effect": "Maturité",
+    "craftLvl": 65,
+    "price": 682
+  },
+  {
+    "name": "Boîte de Vétauran",
+    "effect": "Maturité",
+    "craftLvl": 65,
+    "price": 2844
+  },
+  {
+    "name": "Menthe Sauvage",
+    "effect": "Maturité",
+    "craftLvl": 65,
+    "price": 42
+  },
+  {
+    "name": "Boomerang du Dok Alako",
+    "effect": "Maturité",
+    "craftLvl": 75,
+    "price": 790
+  },
+  {
+    "name": "Œuf de Dragoeuf Charbon",
+    "effect": "Maturité",
+    "craftLvl": 75,
+    "price": 2785
+  },
+  {
+    "name": "Orchidée Freyesque",
+    "effect": "Maturité",
+    "craftLvl": 85,
+    "price": 10
+  },
+  {
+    "name": "Os de Pékeualak",
+    "effect": "Maturité",
+    "craftLvl": 85,
+    "price": 2951
+  },
+  {
+    "name": "Œil de Saltik",
+    "effect": "Maturité",
+    "craftLvl": 85,
+    "price": 299
+  },
+  {
+    "name": "Os de Mama Koalak",
+    "effect": "Maturité",
+    "craftLvl": 95,
+    "price": 500
+  },
+  {
+    "name": "Plume de Gobvious",
+    "effect": "Maturité",
+    "craftLvl": 95,
+    "price": 3800
+  },
+  {
+    "name": "Bec du Kido",
+    "effect": "Maturité",
+    "craftLvl": 105,
+    "price": 1280
+  },
+  {
+    "name": "Edelweiss",
+    "effect": "Maturité",
+    "craftLvl": 105,
+    "price": 440
+  },
+  {
+    "name": "Glouto Rhum",
+    "effect": "Maturité",
+    "craftLvl": 105,
+    "price": 1800
+  },
+  {
+    "name": "Boomerang du Maître Koalak",
+    "effect": "Maturité",
+    "craftLvl": 115,
+    "price": 16989
+  },
+  {
+    "name": "Œil de Boufmouth de guerre",
+    "effect": "Maturité",
+    "craftLvl": 115,
+    "price": 367
+  },
+  {
+    "name": "Graine de Pandouille",
+    "effect": "Maturité",
+    "craftLvl": 125,
+    "price": 500
+  },
+  {
+    "name": "Peau de Dragnarok",
+    "effect": "Maturité",
+    "craftLvl": 125,
+    "price": 409
+  },
+  {
+    "name": "Plume de Truchideur",
+    "effect": "Maturité",
+    "craftLvl": 125,
+    "price": 3700
+  },
+  {
+    "name": "Coco du Bitouf Sombre",
+    "effect": "Maturité",
+    "craftLvl": 135,
+    "price": 3198
+  },
+  {
+    "name": "Huile de Mamansot",
+    "effect": "Maturité",
+    "craftLvl": 135,
+    "price": 1290
+  },
+  {
+    "name": "Ginseng",
+    "effect": "Maturité",
+    "craftLvl": 145,
+    "price": 70
+  },
+  {
+    "name": "Sabot de Gliglicérin",
+    "effect": "Maturité",
+    "craftLvl": 145,
+    "price": 8599
+  },
+  {
+    "name": "Étoffe de Kurookin",
+    "effect": "Maturité",
+    "craftLvl": 145,
+    "price": 90
+  },
+  {
+    "name": "Corne de Père Phorreur",
+    "effect": "Maturité",
+    "craftLvl": 155,
+    "price": 569
+  },
+  {
+    "name": "Cœur de Crapeur",
+    "effect": "Maturité",
+    "craftLvl": 155,
+    "price": 408
+  },
+  {
+    "name": "Belladone",
+    "effect": "Maturité",
+    "craftLvl": 165,
+    "price": 84
+  },
+  {
+    "name": "Croissant de Tsukinochi",
+    "effect": "Maturité",
+    "craftLvl": 165,
+    "price": 610
+  },
+  {
+    "name": "Crâne de Yokaï Givrefoux",
+    "effect": "Maturité",
+    "craftLvl": 165,
+    "price": 16498
+  },
+  {
+    "name": "Carapace de Ver des Sables",
+    "effect": "Maturité",
+    "craftLvl": 175,
+    "price": 1200
+  },
+  {
+    "name": "Pédoncule de Fongeur",
+    "effect": "Maturité",
+    "craftLvl": 175,
+    "price": 1400
+  },
+  {
+    "name": "Mandragore",
+    "effect": "Maturité",
+    "craftLvl": 185,
+    "price": 100
+  },
+  {
+    "name": "Venin d'Éperfide",
+    "effect": "Maturité",
+    "craftLvl": 185,
+    "price": 899
+  },
+  {
+    "name": "Étoffe de Croleur",
+    "effect": "Maturité",
+    "craftLvl": 185,
+    "price": 7500
+  },
+  {
+    "name": "Bec de Granduk",
+    "effect": "Maturité",
+    "craftLvl": 195,
+    "price": 7198
+  },
+  {
+    "name": "Malleus de Karkanik",
+    "effect": "Maturité",
+    "craftLvl": 195,
+    "price": 2987
+  },
+  {
+    "name": "Blé",
+    "effect": "Sérénité +",
+    "craftLvl": 5,
+    "price": 15
+  },
+  {
+    "name": "Engrais",
+    "effect": "Sérénité +",
+    "craftLvl": 5,
+    "price": 263
+  },
+  {
+    "name": "Feuille de Rose Obscure",
+    "effect": "Sérénité +",
+    "craftLvl": 15,
+    "price": 2494
+  },
+  {
+    "name": "Orge",
+    "effect": "Sérénité +",
+    "craftLvl": 25,
+    "price": 14
+  },
+  {
+    "name": "Œil de Ramane Strubien",
+    "effect": "Sérénité +",
+    "craftLvl": 25,
+    "price": 555
+  },
+  {
+    "name": "Champignon Luidegit",
+    "effect": "Sérénité +",
+    "craftLvl": 35,
+    "price": 500
+  },
+  {
+    "name": "Avoine",
+    "effect": "Sérénité +",
+    "craftLvl": 45,
+    "price": 345
+  },
+  {
+    "name": "Corail Malibout",
+    "effect": "Sérénité +",
+    "craftLvl": 45,
+    "price": 248
+  },
+  {
+    "name": "Bandeau de Black Wabbit Squelette",
+    "effect": "Sérénité +",
+    "craftLvl": 55,
+    "price": 1444
+  },
+  {
+    "name": "Souris verte",
+    "effect": "Sérénité +",
+    "craftLvl": 55,
+    "price": 57
+  },
+  {
+    "name": "Cœur de Craqueleur",
+    "effect": "Sérénité +",
+    "craftLvl": 65,
+    "price": 65
+  },
+  {
+    "name": "Fragment d'Épée Reptilienne",
+    "effect": "Sérénité +",
+    "craftLvl": 65,
+    "price": 3548
+  },
+  {
+    "name": "Houblon",
+    "effect": "Sérénité +",
+    "craftLvl": 65,
+    "price": 40
+  },
+  {
+    "name": "Coquille de Dragoeuf Argile",
+    "effect": "Sérénité +",
+    "craftLvl": 75,
+    "price": 70
+  },
+  {
+    "name": "Écorce de Liroye Merline",
+    "effect": "Sérénité +",
+    "craftLvl": 75,
+    "price": 2600
+  },
+  {
+    "name": "Laine de Dardalaine",
+    "effect": "Sérénité +",
+    "craftLvl": 85,
+    "price": 310
+  },
+  {
+    "name": "Lin",
+    "effect": "Sérénité +",
+    "craftLvl": 85,
+    "price": 97
+  },
+  {
+    "name": "Poils de Koalak Coco",
+    "effect": "Sérénité +",
+    "craftLvl": 85,
+    "price": 300
+  },
+  {
+    "name": "Oreille de Bouledogre",
+    "effect": "Sérénité +",
+    "craftLvl": 95,
+    "price": 1595
+  },
+  {
+    "name": "Testicules de Cocholou",
+    "effect": "Sérénité +",
+    "craftLvl": 95,
+    "price": 2955
+  },
+  {
+    "name": "Fleur de Gloutovore",
+    "effect": "Sérénité +",
+    "craftLvl": 105,
+    "price": 89
+  },
+  {
+    "name": "Langue de Mimikado",
+    "effect": "Sérénité +",
+    "craftLvl": 105,
+    "price": 38
+  },
+  {
+    "name": "Seigle",
+    "effect": "Sérénité +",
+    "craftLvl": 105,
+    "price": 50
+  },
+  {
+    "name": "Clavicule de Boufmouth",
+    "effect": "Sérénité +",
+    "craftLvl": 115,
+    "price": 333
+  },
+  {
+    "name": "Poils de Barbe du Warko Violet",
+    "effect": "Sérénité +",
+    "craftLvl": 115,
+    "price": 9000
+  },
+  {
+    "name": "Aile de Draguaindrop",
+    "effect": "Sérénité +",
+    "craftLvl": 125,
+    "price": 4333
+  },
+  {
+    "name": "Braguette du Maître Zoth",
+    "effect": "Sérénité +",
+    "craftLvl": 125,
+    "price": 600
+  },
+  {
+    "name": "Malt",
+    "effect": "Sérénité +",
+    "craftLvl": 125,
+    "price": 250
+  },
+  {
+    "name": "Plume du Timansot",
+    "effect": "Sérénité +",
+    "craftLvl": 135,
+    "price": 80
+  },
+  {
+    "name": "Écorce de Nerbe",
+    "effect": "Sérénité +",
+    "craftLvl": 135,
+    "price": 720
+  },
+  {
+    "name": "Chanvre",
+    "effect": "Sérénité +",
+    "craftLvl": 145,
+    "price": 24
+  },
+  {
+    "name": "Estomac de Gliglidoudur",
+    "effect": "Sérénité +",
+    "craftLvl": 145,
+    "price": 430
+  },
+  {
+    "name": "Poils de Pétartifoux",
+    "effect": "Sérénité +",
+    "craftLvl": 145,
+    "price": 250
+  },
+  {
+    "name": "Cloaque du Poolay",
+    "effect": "Sérénité +",
+    "craftLvl": 155,
+    "price": 1999
+  },
+  {
+    "name": "Téphra d'Atomystique",
+    "effect": "Sérénité +",
+    "craftLvl": 155,
+    "price": 1998
+  },
+  {
+    "name": "Maïs",
+    "effect": "Sérénité +",
+    "craftLvl": 165,
+    "price": 300
+  },
+  {
+    "name": "Oreille de Soryo Givrefoux",
+    "effect": "Sérénité +",
+    "craftLvl": 165,
+    "price": 100
+  },
+  {
+    "name": "Étoffe de Samouraï fantôme",
+    "effect": "Sérénité +",
+    "craftLvl": 165,
+    "price": 1954
+  },
+  {
+    "name": "Langue de Morsquale",
+    "effect": "Sérénité +",
+    "craftLvl": 175,
+    "price": 346
+  },
+  {
+    "name": "Œil de Dramanite",
+    "effect": "Sérénité +",
+    "craftLvl": 175,
+    "price": 12999
+  },
+  {
+    "name": "Millet",
+    "effect": "Sérénité +",
+    "craftLvl": 185,
+    "price": 500
+  },
+  {
+    "name": "Patte de Scoliopode",
+    "effect": "Sérénité +",
+    "craftLvl": 185,
+    "price": 1334
+  },
+  {
+    "name": "Œil de Fleuro",
+    "effect": "Sérénité +",
+    "craftLvl": 185,
+    "price": 8098
+  },
+  {
+    "name": "Molaire de Ventrublion",
+    "effect": "Sérénité +",
+    "craftLvl": 195,
+    "price": 3000
+  },
+  {
+    "name": "Étoffe de Grodruche",
+    "effect": "Sérénité +",
+    "craftLvl": 195,
+    "price": 2997
+  },
+  {
+    "name": "Feuille de Tournesol Sauvage",
+    "effect": "Sérénité -",
+    "craftLvl": 5,
+    "price": 647
+  },
+  {
+    "name": "Frêne",
+    "effect": "Sérénité -",
+    "craftLvl": 5,
+    "price": 43
+  },
+  {
+    "name": "Os Invisible du Chafer Invisible",
+    "effect": "Sérénité -",
+    "craftLvl": 15,
+    "price": 764
+  },
+  {
+    "name": "Châtaignier",
+    "effect": "Sérénité -",
+    "craftLvl": 25,
+    "price": 5
+  },
+  {
+    "name": "Patte d'Arkane des Égouts",
+    "effect": "Sérénité -",
+    "craftLvl": 25,
+    "price": 1000
+  },
+  {
+    "name": "Colonne Vertébrale",
+    "effect": "Sérénité -",
+    "craftLvl": 35,
+    "price": 150
+  },
+  {
+    "name": "Corail Kouraçao",
+    "effect": "Sérénité -",
+    "craftLvl": 45,
+    "price": 290
+  },
+  {
+    "name": "Noyer",
+    "effect": "Sérénité -",
+    "craftLvl": 45,
+    "price": 30
+  },
+  {
+    "name": "Crâne de Wabbit Squelette",
+    "effect": "Sérénité -",
+    "craftLvl": 55,
+    "price": 1899
+  },
+  {
+    "name": "Duvet de Bourdard",
+    "effect": "Sérénité -",
+    "craftLvl": 55,
+    "price": 3350
+  },
+  {
+    "name": "Chêne",
+    "effect": "Sérénité -",
+    "craftLvl": 65,
+    "price": 60
+  },
+  {
+    "name": "Dent en Or de Craqueleur",
+    "effect": "Sérénité -",
+    "craftLvl": 65,
+    "price": 586
+  },
+  {
+    "name": "Œil de Crowneille",
+    "effect": "Sérénité -",
+    "craftLvl": 65,
+    "price": 1788
+  },
+  {
+    "name": "Ambre d'Abraknyde Sombre",
+    "effect": "Sérénité -",
+    "craftLvl": 75,
+    "price": 4900
+  },
+  {
+    "name": "Coquille de Dragoeuf Calcaire",
+    "effect": "Sérénité -",
+    "craftLvl": 75,
+    "price": 59
+  },
+  {
+    "name": "Chélicères d'Arapex",
+    "effect": "Sérénité -",
+    "craftLvl": 85,
+    "price": 110
+  },
+  {
+    "name": "Erable",
+    "effect": "Sérénité -",
+    "craftLvl": 85,
+    "price": 35
+  },
+  {
+    "name": "Poils de Koalak Griotte",
+    "effect": "Sérénité -",
+    "craftLvl": 85,
+    "price": 679
+  },
+  {
+    "name": "Jus de Ouassingue",
+    "effect": "Sérénité -",
+    "craftLvl": 95,
+    "price": 1287
+  },
+  {
+    "name": "Poils de Mulounoké",
+    "effect": "Sérénité -",
+    "craftLvl": 95,
+    "price": 150
+  },
+  {
+    "name": "Corde de Boursoin",
+    "effect": "Sérénité -",
+    "craftLvl": 105,
+    "price": 50
+  },
+  {
+    "name": "Feuille de Fourbasse",
+    "effect": "Sérénité -",
+    "craftLvl": 105,
+    "price": 679
+  },
+  {
+    "name": "Pin",
+    "effect": "Sérénité -",
+    "craftLvl": 105,
+    "price": 300
+  },
+  {
+    "name": "Cubitus de Momie Koalak",
+    "effect": "Sérénité -",
+    "craftLvl": 115,
+    "price": 2089
+  },
+  {
+    "name": "Laine de Boufmouth",
+    "effect": "Sérénité -",
+    "craftLvl": 115,
+    "price": 189
+  },
+  {
+    "name": "Merisier",
+    "effect": "Sérénité -",
+    "craftLvl": 125,
+    "price": 75
+  },
+  {
+    "name": "Peau de Dragueuse",
+    "effect": "Sérénité -",
+    "craftLvl": 125,
+    "price": 150
+  },
+  {
+    "name": "Rotule du Disciple Zoth",
+    "effect": "Sérénité -",
+    "craftLvl": 125,
+    "price": 1998
+  },
+  {
+    "name": "Bec du Timansot",
+    "effect": "Sérénité -",
+    "craftLvl": 135,
+    "price": 2759
+  },
+  {
+    "name": "Écorce de Chiendent",
+    "effect": "Sérénité -",
+    "craftLvl": 135,
+    "price": 1900
+  },
+  {
+    "name": "Ebène",
+    "effect": "Sérénité -",
+    "craftLvl": 145,
+    "price": 600
+  },
+  {
+    "name": "Poil de Gliglitch",
+    "effect": "Sérénité -",
+    "craftLvl": 145,
+    "price": 397
+  },
+  {
+    "name": "Poils de Boumbardier",
+    "effect": "Sérénité -",
+    "craftLvl": 145,
+    "price": 2200
+  },
+  {
+    "name": "Pierre d'Atomystique",
+    "effect": "Sérénité -",
+    "craftLvl": 155,
+    "price": 274
+  },
+  {
+    "name": "Tresse du Poolay",
+    "effect": "Sérénité -",
+    "craftLvl": 155,
+    "price": 1490
+  },
+  {
+    "name": "Charme",
+    "effect": "Sérénité -",
+    "craftLvl": 165,
+    "price": 65
+  },
+  {
+    "name": "Fleur d'Onabu-Geisha",
+    "effect": "Sérénité -",
+    "craftLvl": 165,
+    "price": 268
+  },
+  {
+    "name": "Patte de Soryo Givrefoux",
+    "effect": "Sérénité -",
+    "craftLvl": 165,
+    "price": 1689
+  },
+  {
+    "name": "Dent de Cycloporth",
+    "effect": "Sérénité -",
+    "craftLvl": 175,
+    "price": 345
+  },
+  {
+    "name": "Lamelle de Dramanite",
+    "effect": "Sérénité -",
+    "craftLvl": 175,
+    "price": 2990
+  },
+  {
+    "name": "Oreille d'Apériglours",
+    "effect": "Sérénité -",
+    "craftLvl": 185,
+    "price": 1200
+  },
+  {
+    "name": "Oreille de Gobosteur",
+    "effect": "Sérénité -",
+    "craftLvl": 185,
+    "price": 1000
+  },
+  {
+    "name": "Orme",
+    "effect": "Sérénité -",
+    "craftLvl": 185,
+    "price": 150
+  },
+  {
+    "name": "Culotte de Harrogant",
+    "effect": "Sérénité -",
+    "craftLvl": 195,
+    "price": 3043
+  },
+  {
+    "name": "Plume de Cycloïde",
+    "effect": "Sérénité -",
+    "craftLvl": 195,
+    "price": 3900
+  }
+]

@@ -1,0 +1,2702 @@
+{
+  "fuels": [
+    {
+      "id": "minuscule-extrait-amour",
+      "tier": "Extrait",
+      "size": "Minuscule",
+      "effect": "Amour",
+      "qty": 2000,
+      "level": 5,
+      "maximum": 40000,
+      "job": "Chasseur",
+      "harvestLevel": 1,
+      "ingredients": [
+        "Viande Intangible",
+        "Herbe Folle"
+      ]
+    },
+    {
+      "id": "petit-extrait-amour",
+      "tier": "Extrait",
+      "size": "Petit",
+      "effect": "Amour",
+      "qty": 4000,
+      "level": 15,
+      "maximum": 40000,
+      "job": "Chasseur",
+      "harvestLevel": 1,
+      "ingredients": [
+        "Viande Intangible",
+        "Crinière de Scélérat Strubien"
+      ]
+    },
+    {
+      "id": "extrait-extrait-amour",
+      "tier": "Extrait",
+      "size": "Extrait",
+      "effect": "Amour",
+      "qty": 6000,
+      "level": 25,
+      "maximum": 40000,
+      "job": "Chasseur",
+      "harvestLevel": 20,
+      "ingredients": [
+        "Viande Faisandée",
+        "Rondelles de Milirat Strubien"
+      ]
+    },
+    {
+      "id": "grand-extrait-amour",
+      "tier": "Extrait",
+      "size": "Grand",
+      "effect": "Amour",
+      "qty": 8000,
+      "level": 35,
+      "maximum": 40000,
+      "job": "Chasseur",
+      "harvestLevel": 20,
+      "ingredients": [
+        "Viande Faisandée",
+        "Chauve-souris"
+      ]
+    },
+    {
+      "id": "gigantesque-extrait-amour",
+      "tier": "Extrait",
+      "size": "Gigantesque",
+      "effect": "Amour",
+      "qty": 10000,
+      "level": 45,
+      "maximum": 40000,
+      "job": "Chasseur",
+      "harvestLevel": 40,
+      "ingredients": [
+        "Viande Minérale",
+        "Corail Passaoh"
+      ]
+    },
+    {
+      "id": "minuscule-philtre-amour",
+      "tier": "Philtre",
+      "size": "Minuscule",
+      "effect": "Amour",
+      "qty": 2000,
+      "level": 55,
+      "maximum": 70000,
+      "job": "Chasseur",
+      "harvestLevel": 40,
+      "ingredients": [
+        "Viande Minérale",
+        "Osselet de Black Wabbit Squelette",
+        "Fléau de Robot Fléau"
+      ]
+    },
+    {
+      "id": "petit-philtre-amour",
+      "tier": "Philtre",
+      "size": "Petit",
+      "effect": "Amour",
+      "qty": 4000,
+      "level": 65,
+      "maximum": 70000,
+      "job": "Chasseur",
+      "harvestLevel": 60,
+      "ingredients": [
+        "Viande Ladre",
+        "Pierre de Crystaloboule",
+        "Kolérat Mort"
+      ]
+    },
+    {
+      "id": "philtre-philtre-amour",
+      "tier": "Philtre",
+      "size": "Philtre",
+      "effect": "Amour",
+      "qty": 6000,
+      "level": 75,
+      "maximum": 70000,
+      "job": "Chasseur",
+      "harvestLevel": 60,
+      "ingredients": [
+        "Viande Ladre",
+        "Coquille de Dragoeuf Charbon",
+        "Boomerang du Warko Marron"
+      ]
+    },
+    {
+      "id": "grand-philtre-amour",
+      "tier": "Philtre",
+      "size": "Grand",
+      "effect": "Amour",
+      "qty": 8000,
+      "level": 85,
+      "maximum": 70000,
+      "job": "Chasseur",
+      "harvestLevel": 80,
+      "ingredients": [
+        "Viande Sanguinolente",
+        "Poils de Koalak Reinette",
+        "Dent de Gargantûl"
+      ]
+    },
+    {
+      "id": "gigantesque-philtre-amour",
+      "tier": "Philtre",
+      "size": "Gigantesque",
+      "effect": "Amour",
+      "qty": 10000,
+      "level": 95,
+      "maximum": 70000,
+      "job": "Chasseur",
+      "harvestLevel": 80,
+      "ingredients": [
+        "Viande Sanguinolente",
+        "Patte de Bouledogre",
+        "Queue du Mulou"
+      ]
+    },
+    {
+      "id": "minuscule-potion-amour",
+      "tier": "Potion",
+      "size": "Minuscule",
+      "effect": "Amour",
+      "qty": 2000,
+      "level": 105,
+      "maximum": 90000,
+      "job": "Chasseur",
+      "harvestLevel": 100,
+      "ingredients": [
+        "Viande Exsudative",
+        "Plume de Dostrogo",
+        "Antenne de Trésantène",
+        "Coco du Bitouf des Plaines"
+      ]
+    },
+    {
+      "id": "petit-potion-amour",
+      "tier": "Potion",
+      "size": "Petit",
+      "effect": "Amour",
+      "qty": 4000,
+      "level": 115,
+      "maximum": 90000,
+      "job": "Chasseur",
+      "harvestLevel": 100,
+      "ingredients": [
+        "Viande Exsudative",
+        "Oreille de Bouftonmouth",
+        "Couche usagée de Warko Violet",
+        "Laine de Trooll Furieux"
+      ]
+    },
+    {
+      "id": "potion-potion-amour",
+      "tier": "Potion",
+      "size": "Potion",
+      "effect": "Amour",
+      "qty": 6000,
+      "level": 125,
+      "maximum": 90000,
+      "job": "Chasseur",
+      "harvestLevel": 120,
+      "ingredients": [
+        "Viande Saignante",
+        "Peau de Draguaindrop",
+        "Mouchoir de la Gamine Zoth",
+        "Oreilles de Wabbit Fluo"
+      ]
+    },
+    {
+      "id": "grand-potion-amour",
+      "tier": "Potion",
+      "size": "Grand",
+      "effect": "Amour",
+      "qty": 8000,
+      "level": 135,
+      "maximum": 90000,
+      "job": "Chasseur",
+      "harvestLevel": 120,
+      "ingredients": [
+        "Viande Saignante",
+        "Aile de Mansobèse",
+        "Écorce de Brouture",
+        "Os de Sramouraï"
+      ]
+    },
+    {
+      "id": "gigantesque-potion-amour",
+      "tier": "Potion",
+      "size": "Gigantesque",
+      "effect": "Amour",
+      "qty": 10000,
+      "level": 145,
+      "maximum": 90000,
+      "job": "Chasseur",
+      "harvestLevel": 140,
+      "ingredients": [
+        "Viande Macérée",
+        "Cuir de Gliglibido",
+        "Peau de Rouquette",
+        "Coquille de Fantimonier"
+      ]
+    },
+    {
+      "id": "minuscule-elixir-amour",
+      "tier": "Élixir",
+      "size": "Minuscule",
+      "effect": "Amour",
+      "qty": 2000,
+      "level": 155,
+      "maximum": 1000000,
+      "job": "Chasseur",
+      "harvestLevel": 140,
+      "ingredients": [
+        "Viande Macérée",
+        "Résidu de Solfataré",
+        "Griffe de Phorrêveur",
+        "Bolas de Maltrio",
+        "Chaîne de Panthègros"
+      ]
+    },
+    {
+      "id": "petit-elixir-amour",
+      "tier": "Élixir",
+      "size": "Petit",
+      "effect": "Amour",
+      "qty": 4000,
+      "level": 165,
+      "maximum": 1000000,
+      "job": "Chasseur",
+      "harvestLevel": 160,
+      "ingredients": [
+        "Viande Fraîche",
+        "Os de Jiangshi-Nobi",
+        "Cuir de Maho Givrefoux",
+        "Dent de Trezz",
+        "Œil de Madura"
+      ]
+    },
+    {
+      "id": "elixir-elixir-amour",
+      "tier": "Élixir",
+      "size": "Élixir",
+      "effect": "Amour",
+      "qty": 6000,
+      "level": 175,
+      "maximum": 1000000,
+      "job": "Chasseur",
+      "harvestLevel": 160,
+      "ingredients": [
+        "Viande Fraîche",
+        "Oreille de Fistulor",
+        "Patte de Masticroc",
+        "Lamelle de Champbis",
+        "Caleçon Rouge"
+      ]
+    },
+    {
+      "id": "grand-elixir-amour",
+      "tier": "Élixir",
+      "size": "Grand",
+      "effect": "Amour",
+      "qty": 8000,
+      "level": 185,
+      "maximum": 1000000,
+      "job": "Chasseur",
+      "harvestLevel": 180,
+      "ingredients": [
+        "Viande Gâtée",
+        "Manubrium de Wolvero",
+        "Aile de Puceronde",
+        "Péroné du Marôdeur",
+        "Queue de Wolvero"
+      ]
+    },
+    {
+      "id": "gigantesque-elixir-amour",
+      "tier": "Élixir",
+      "size": "Gigantesque",
+      "effect": "Amour",
+      "qty": 10000,
+      "level": 195,
+      "maximum": 1000000,
+      "job": "Chasseur",
+      "harvestLevel": 180,
+      "ingredients": [
+        "Viande Gâtée",
+        "Cœur d'Empaillé",
+        "Huile de Pikoleur",
+        "Griffe de Kanimate",
+        "Bec de Dodox"
+      ]
+    },
+    {
+      "id": "minuscule-extrait-endurance",
+      "tier": "Extrait",
+      "size": "Minuscule",
+      "effect": "Endurance",
+      "qty": 2000,
+      "level": 5,
+      "maximum": 40000,
+      "job": "Mineur",
+      "harvestLevel": 1,
+      "ingredients": [
+        "Fer",
+        "Sporme du Champ Champ"
+      ]
+    },
+    {
+      "id": "petit-extrait-endurance",
+      "tier": "Extrait",
+      "size": "Petit",
+      "effect": "Endurance",
+      "qty": 4000,
+      "level": 15,
+      "maximum": 40000,
+      "job": "Mineur",
+      "harvestLevel": 1,
+      "ingredients": [
+        "Fer",
+        "Étoffe du Sanglier"
+      ]
+    },
+    {
+      "id": "extrait-extrait-endurance",
+      "tier": "Extrait",
+      "size": "Extrait",
+      "effect": "Endurance",
+      "qty": 6000,
+      "level": 25,
+      "maximum": 40000,
+      "job": "Mineur",
+      "harvestLevel": 20,
+      "ingredients": [
+        "Cuivre",
+        "Scalp de Milimulou"
+      ]
+    },
+    {
+      "id": "grand-extrait-endurance",
+      "tier": "Extrait",
+      "size": "Grand",
+      "effect": "Endurance",
+      "qty": 8000,
+      "level": 35,
+      "maximum": 40000,
+      "job": "Mineur",
+      "harvestLevel": 20,
+      "ingredients": [
+        "Cuivre",
+        "Crâne de Chafer"
+      ]
+    },
+    {
+      "id": "gigantesque-extrait-endurance",
+      "tier": "Extrait",
+      "size": "Gigantesque",
+      "effect": "Endurance",
+      "qty": 10000,
+      "level": 45,
+      "maximum": 40000,
+      "job": "Mineur",
+      "harvestLevel": 40,
+      "ingredients": [
+        "Bronze",
+        "Corail Morito"
+      ]
+    },
+    {
+      "id": "minuscule-philtre-endurance",
+      "tier": "Philtre",
+      "size": "Minuscule",
+      "effect": "Endurance",
+      "qty": 2000,
+      "level": 55,
+      "maximum": 70000,
+      "job": "Mineur",
+      "harvestLevel": 40,
+      "ingredients": [
+        "Bronze",
+        "Estomac de Wo Wabbit",
+        "Bidule inutile"
+      ]
+    },
+    {
+      "id": "petit-philtre-endurance",
+      "tier": "Philtre",
+      "size": "Petit",
+      "effect": "Endurance",
+      "qty": 4000,
+      "level": 65,
+      "maximum": 70000,
+      "job": "Mineur",
+      "harvestLevel": 60,
+      "ingredients": [
+        "Kobalt",
+        "Humérus du Sparo",
+        "Langue de Craquelope"
+      ]
+    },
+    {
+      "id": "philtre-philtre-endurance",
+      "tier": "Philtre",
+      "size": "Philtre",
+      "effect": "Endurance",
+      "qty": 6000,
+      "level": 75,
+      "maximum": 70000,
+      "job": "Mineur",
+      "harvestLevel": 60,
+      "ingredients": [
+        "Kobalt",
+        "Coquille de Dragoeuf Ardoise",
+        "Racine d'Abraknyde Sombre"
+      ]
+    },
+    {
+      "id": "grand-philtre-endurance",
+      "tier": "Philtre",
+      "size": "Grand",
+      "effect": "Endurance",
+      "qty": 8000,
+      "level": 85,
+      "maximum": 70000,
+      "job": "Mineur",
+      "harvestLevel": 80,
+      "ingredients": [
+        "Manganèse",
+        "Poils de Koalak Indigo",
+        "Fil de Néfileuse"
+      ]
+    },
+    {
+      "id": "gigantesque-philtre-endurance",
+      "tier": "Philtre",
+      "size": "Gigantesque",
+      "effect": "Endurance",
+      "qty": 10000,
+      "level": 95,
+      "maximum": 70000,
+      "job": "Mineur",
+      "harvestLevel": 80,
+      "ingredients": [
+        "Manganèse",
+        "Peau de Drakoalak",
+        "Canine de Mergranlou"
+      ]
+    },
+    {
+      "id": "minuscule-potion-endurance",
+      "tier": "Potion",
+      "size": "Minuscule",
+      "effect": "Endurance",
+      "qty": 2000,
+      "level": 105,
+      "maximum": 90000,
+      "job": "Mineur",
+      "harvestLevel": 100,
+      "ingredients": [
+        "Étain",
+        "Trukikol Mort",
+        "Corne de Berserkoffre",
+        "Peau de Minoskito"
+      ]
+    },
+    {
+      "id": "petit-potion-endurance",
+      "tier": "Potion",
+      "size": "Petit",
+      "effect": "Endurance",
+      "qty": 4000,
+      "level": 115,
+      "maximum": 90000,
+      "job": "Mineur",
+      "harvestLevel": 100,
+      "ingredients": [
+        "Étain",
+        "Cuir de Bouftonmouth",
+        "Peau de Maître Koalak",
+        "Épaulière de Troolligark"
+      ]
+    },
+    {
+      "id": "potion-potion-endurance",
+      "tier": "Potion",
+      "size": "Potion",
+      "effect": "Endurance",
+      "qty": 6000,
+      "level": 125,
+      "maximum": 90000,
+      "job": "Mineur",
+      "harvestLevel": 120,
+      "ingredients": [
+        "Argent",
+        "Corne de Dragacé",
+        "Écusson du Sergent Zoth",
+        "Dents de Wabbit Vampire"
+      ]
+    },
+    {
+      "id": "grand-potion-endurance",
+      "tier": "Potion",
+      "size": "Grand",
+      "effect": "Endurance",
+      "qty": 8000,
+      "level": 135,
+      "maximum": 90000,
+      "job": "Mineur",
+      "harvestLevel": 120,
+      "ingredients": [
+        "Argent",
+        "Peau de Mansobèse",
+        "Écorce de Fécorce",
+        "Moustaches de Cactoblongo"
+      ]
+    },
+    {
+      "id": "gigantesque-potion-endurance",
+      "tier": "Potion",
+      "size": "Gigantesque",
+      "effect": "Endurance",
+      "qty": 10000,
+      "level": 145,
+      "maximum": 90000,
+      "job": "Mineur",
+      "harvestLevel": 140,
+      "ingredients": [
+        "Bauxite",
+        "Étoffe de Gliglidoudur",
+        "Tête de lance de Fangshu",
+        "Mât de Fantômat"
+      ]
+    },
+    {
+      "id": "minuscule-elixir-endurance",
+      "tier": "Élixir",
+      "size": "Minuscule",
+      "effect": "Endurance",
+      "qty": 2000,
+      "level": 155,
+      "maximum": 1000000,
+      "job": "Mineur",
+      "harvestLevel": 140,
+      "ingredients": [
+        "Bauxite",
+        "Ulna de Solfataré",
+        "Peau de Métaphorreur",
+        "Pic de Malépik",
+        "Boule de Panthègros"
+      ]
+    },
+    {
+      "id": "petit-elixir-endurance",
+      "tier": "Élixir",
+      "size": "Petit",
+      "effect": "Endurance",
+      "qty": 4000,
+      "level": 165,
+      "maximum": 1000000,
+      "job": "Mineur",
+      "harvestLevel": 160,
+      "ingredients": [
+        "Or",
+        "Plastron de Tambouraï",
+        "Laine de Maho Grivrefoux",
+        "Peau de Vindeux",
+        "Kapokaza"
+      ]
+    },
+    {
+      "id": "elixir-elixir-endurance",
+      "tier": "Élixir",
+      "size": "Élixir",
+      "effect": "Endurance",
+      "qty": 6000,
+      "level": 175,
+      "maximum": 1000000,
+      "job": "Mineur",
+      "harvestLevel": 160,
+      "ingredients": [
+        "Or",
+        "Volve de Fistulor",
+        "Peau de Trémorse",
+        "Bave de Champ à Gnons",
+        "Caleçon Brun"
+      ]
+    },
+    {
+      "id": "grand-elixir-endurance",
+      "tier": "Élixir",
+      "size": "Grand",
+      "effect": "Endurance",
+      "qty": 8000,
+      "level": 185,
+      "maximum": 1000000,
+      "job": "Mineur",
+      "harvestLevel": 180,
+      "ingredients": [
+        "Cendrepierre",
+        "Poil de Blérauve",
+        "Pince de Lucrane",
+        "Iris de Boulglours",
+        "Griffe de Blérauve"
+      ]
+    },
+    {
+      "id": "gigantesque-elixir-endurance",
+      "tier": "Élixir",
+      "size": "Gigantesque",
+      "effect": "Endurance",
+      "qty": 10000,
+      "level": 195,
+      "maximum": 1000000,
+      "job": "Mineur",
+      "harvestLevel": 180,
+      "ingredients": [
+        "Cendrepierre",
+        "Dent de Cuirboule",
+        "Ethmoïde de Stalak",
+        "Sternum de Mansordide",
+        "Sépale de Drosérâle"
+      ]
+    },
+    {
+      "id": "minuscule-extrait-experience",
+      "tier": "Extrait",
+      "size": "Minuscule",
+      "effect": "Expérience",
+      "qty": 2000,
+      "level": 5,
+      "maximum": 40000,
+      "job": "Pêcheur",
+      "harvestLevel": 1,
+      "ingredients": [
+        "Goujon",
+        "Patte d'Arakne Magique"
+      ]
+    },
+    {
+      "id": "petit-extrait-experience",
+      "tier": "Extrait",
+      "size": "Petit",
+      "effect": "Expérience",
+      "qty": 4000,
+      "level": 15,
+      "maximum": 40000,
+      "job": "Pêcheur",
+      "harvestLevel": 1,
+      "ingredients": [
+        "Goujon",
+        "Pierre de Granit"
+      ]
+    },
+    {
+      "id": "extrait-extrait-experience",
+      "tier": "Extrait",
+      "size": "Extrait",
+      "effect": "Expérience",
+      "qty": 6000,
+      "level": 25,
+      "maximum": 40000,
+      "job": "Pêcheur",
+      "harvestLevel": 20,
+      "ingredients": [
+        "Truite",
+        "Œil de Pikdoa"
+      ]
+    },
+    {
+      "id": "grand-extrait-experience",
+      "tier": "Extrait",
+      "size": "Grand",
+      "effect": "Expérience",
+      "qty": 8000,
+      "level": 35,
+      "maximum": 40000,
+      "job": "Pêcheur",
+      "harvestLevel": 20,
+      "ingredients": [
+        "Truite",
+        "Dent de Kwoan"
+      ]
+    },
+    {
+      "id": "gigantesque-extrait-experience",
+      "tier": "Extrait",
+      "size": "Gigantesque",
+      "effect": "Expérience",
+      "qty": 10000,
+      "level": 45,
+      "maximum": 40000,
+      "job": "Pêcheur",
+      "harvestLevel": 40,
+      "ingredients": [
+        "Poisson-Chaton",
+        "Scalp de Bwork Archer"
+      ]
+    },
+    {
+      "id": "minuscule-philtre-experience",
+      "tier": "Philtre",
+      "size": "Minuscule",
+      "effect": "Expérience",
+      "qty": 2000,
+      "level": 55,
+      "maximum": 70000,
+      "job": "Pêcheur",
+      "harvestLevel": 40,
+      "ingredients": [
+        "Poisson-Chaton",
+        "Minerai Étrange",
+        "Poils de Wo Wabbit"
+      ]
+    },
+    {
+      "id": "petit-philtre-experience",
+      "tier": "Philtre",
+      "size": "Petit",
+      "effect": "Expérience",
+      "qty": 4000,
+      "level": 65,
+      "maximum": 70000,
+      "job": "Pêcheur",
+      "harvestLevel": 60,
+      "ingredients": [
+        "Carpe d'Iem",
+        "Peau de Koalak Immature",
+        "Étoffe de Foufayteur"
+      ]
+    },
+    {
+      "id": "philtre-philtre-experience",
+      "tier": "Philtre",
+      "size": "Philtre",
+      "effect": "Expérience",
+      "qty": 6000,
+      "level": 75,
+      "maximum": 70000,
+      "job": "Pêcheur",
+      "harvestLevel": 60,
+      "ingredients": [
+        "Carpe d'Iem",
+        "Œuf de Dragoeuf Calcaire",
+        "Œil de Kanigrou"
+      ]
+    },
+    {
+      "id": "grand-philtre-experience",
+      "tier": "Philtre",
+      "size": "Grand",
+      "effect": "Expérience",
+      "qty": 8000,
+      "level": 85,
+      "maximum": 70000,
+      "job": "Pêcheur",
+      "harvestLevel": 80,
+      "ingredients": [
+        "Brochet",
+        "Peau de Piralak",
+        "Peau de Tivelo"
+      ]
+    },
+    {
+      "id": "gigantesque-philtre-experience",
+      "tier": "Philtre",
+      "size": "Gigantesque",
+      "effect": "Expérience",
+      "qty": 10000,
+      "level": 95,
+      "maximum": 70000,
+      "job": "Pêcheur",
+      "harvestLevel": 80,
+      "ingredients": [
+        "Brochet",
+        "Peau de Cochon de Farle",
+        "Échasse de Molette"
+      ]
+    },
+    {
+      "id": "minuscule-potion-experience",
+      "tier": "Potion",
+      "size": "Minuscule",
+      "effect": "Expérience",
+      "qty": 2000,
+      "level": 105,
+      "maximum": 90000,
+      "job": "Pêcheur",
+      "harvestLevel": 100,
+      "ingredients": [
+        "Anguille",
+        "Bourgeon de Fourbasse",
+        "Faux menton du Bourbassingue",
+        "Bâton du Kilibriss"
+      ]
+    },
+    {
+      "id": "petit-potion-experience",
+      "tier": "Potion",
+      "size": "Petit",
+      "effect": "Expérience",
+      "qty": 4000,
+      "level": 115,
+      "maximum": 90000,
+      "job": "Pêcheur",
+      "harvestLevel": 100,
+      "ingredients": [
+        "Anguille",
+        "Corne de Boufmouth de guerre",
+        "Étoffe du Fauchalak",
+        "Slip de Troollraj"
+      ]
+    },
+    {
+      "id": "potion-potion-experience",
+      "tier": "Potion",
+      "size": "Potion",
+      "effect": "Expérience",
+      "qty": 6000,
+      "level": 125,
+      "maximum": 90000,
+      "job": "Pêcheur",
+      "harvestLevel": 120,
+      "ingredients": [
+        "Perche",
+        "Tibia du Guerrier Zoth",
+        "Morpion de Truchideur",
+        "Cawotte Transgénique"
+      ]
+    },
+    {
+      "id": "grand-potion-experience",
+      "tier": "Potion",
+      "size": "Grand",
+      "effect": "Expérience",
+      "qty": 8000,
+      "level": 135,
+      "maximum": 90000,
+      "job": "Pêcheur",
+      "harvestLevel": 120,
+      "ingredients": [
+        "Perche",
+        "Duvet de Mamansot",
+        "Amygdales du Bitouf Sombre",
+        "Fleur de Cactiflore"
+      ]
+    },
+    {
+      "id": "gigantesque-potion-experience",
+      "tier": "Potion",
+      "size": "Gigantesque",
+      "effect": "Expérience",
+      "qty": 10000,
+      "level": 145,
+      "maximum": 90000,
+      "job": "Pêcheur",
+      "harvestLevel": 140,
+      "ingredients": [
+        "Lotte",
+        "Défense de Gliglicérin",
+        "Bracelet de Ino-Naru",
+        "Étoffe de Vigie Pirate"
+      ]
+    },
+    {
+      "id": "minuscule-elixir-experience",
+      "tier": "Élixir",
+      "size": "Minuscule",
+      "effect": "Expérience",
+      "qty": 2000,
+      "level": 155,
+      "maximum": 1000000,
+      "job": "Pêcheur",
+      "harvestLevel": 140,
+      "ingredients": [
+        "Lotte",
+        "Œuf de Crapeur",
+        "Œil de Phozami",
+        "Bave du Kaskargo",
+        "Crinière d'Orfélin"
+      ]
+    },
+    {
+      "id": "petit-elixir-experience",
+      "tier": "Élixir",
+      "size": "Petit",
+      "effect": "Expérience",
+      "qty": 4000,
+      "level": 165,
+      "maximum": 1000000,
+      "job": "Pêcheur",
+      "harvestLevel": 160,
+      "ingredients": [
+        "Bar Rikain",
+        "Oreille de Chargus",
+        "Queue de Yomi Grivefroux",
+        "Barbe de Seith",
+        "Lanterne usée"
+      ]
+    },
+    {
+      "id": "elixir-elixir-experience",
+      "tier": "Élixir",
+      "size": "Élixir",
+      "effect": "Expérience",
+      "qty": 6000,
+      "level": 175,
+      "maximum": 1000000,
+      "job": "Pêcheur",
+      "harvestLevel": 160,
+      "ingredients": [
+        "Bar Rikain",
+        "Volve de Fongeur",
+        "Écorce de Champaknyde",
+        "Racine d'Abrazif",
+        "Caleçon Blanc"
+      ]
+    },
+    {
+      "id": "grand-elixir-experience",
+      "tier": "Élixir",
+      "size": "Grand",
+      "effect": "Expérience",
+      "qty": 8000,
+      "level": 185,
+      "maximum": 1000000,
+      "job": "Pêcheur",
+      "harvestLevel": 180,
+      "ingredients": [
+        "Tanche",
+        "Oreille de Blérice",
+        "Vomer d'Apériglours",
+        "Aile de Gloursaya",
+        "Molaire de Blérice"
+      ]
+    },
+    {
+      "id": "gigantesque-elixir-experience",
+      "tier": "Élixir",
+      "size": "Gigantesque",
+      "effect": "Expérience",
+      "qty": 10000,
+      "level": 195,
+      "maximum": 1000000,
+      "job": "Pêcheur",
+      "harvestLevel": 180,
+      "ingredients": [
+        "Tanche",
+        "Pince de Krabouilleur",
+        "Cervelle de Verglasseur",
+        "Pédoncule de Mérulor",
+        "Pic du Nocturlabe"
+      ]
+    },
+    {
+      "id": "minuscule-extrait-maturite",
+      "tier": "Extrait",
+      "size": "Minuscule",
+      "effect": "Maturité",
+      "qty": 2000,
+      "level": 5,
+      "maximum": 40000,
+      "job": "Alchimiste",
+      "harvestLevel": 1,
+      "ingredients": [
+        "Ortie",
+        "Bois Vermoulu"
+      ]
+    },
+    {
+      "id": "petit-extrait-maturite",
+      "tier": "Extrait",
+      "size": "Petit",
+      "effect": "Maturité",
+      "qty": 4000,
+      "level": 15,
+      "maximum": 40000,
+      "job": "Alchimiste",
+      "harvestLevel": 1,
+      "ingredients": [
+        "Ortie",
+        "Bougie du Mineur Sombre"
+      ]
+    },
+    {
+      "id": "extrait-extrait-maturite",
+      "tier": "Extrait",
+      "size": "Extrait",
+      "effect": "Maturité",
+      "qty": 6000,
+      "level": 25,
+      "maximum": 40000,
+      "job": "Alchimiste",
+      "harvestLevel": 20,
+      "ingredients": [
+        "Sauge",
+        "Plume de Tofu Maléfique"
+      ]
+    },
+    {
+      "id": "grand-extrait-maturite",
+      "tier": "Extrait",
+      "size": "Grand",
+      "effect": "Maturité",
+      "qty": 8000,
+      "level": 35,
+      "maximum": 40000,
+      "job": "Alchimiste",
+      "harvestLevel": 20,
+      "ingredients": [
+        "Sauge",
+        "Estomac de Tofu Ventripotent"
+      ]
+    },
+    {
+      "id": "gigantesque-extrait-maturite",
+      "tier": "Extrait",
+      "size": "Gigantesque",
+      "effect": "Maturité",
+      "qty": 10000,
+      "level": 45,
+      "maximum": 40000,
+      "job": "Alchimiste",
+      "harvestLevel": 40,
+      "ingredients": [
+        "Trèfle à 5 feuilles",
+        "Lait de Cochon de Lait"
+      ]
+    },
+    {
+      "id": "minuscule-philtre-maturite",
+      "tier": "Philtre",
+      "size": "Minuscule",
+      "effect": "Maturité",
+      "qty": 2000,
+      "level": 55,
+      "maximum": 70000,
+      "job": "Alchimiste",
+      "harvestLevel": 40,
+      "ingredients": [
+        "Trèfle à 5 feuilles",
+        "Oreille du Grand Pa Wabbit",
+        "Peau de Larve Champètre"
+      ]
+    },
+    {
+      "id": "petit-philtre-maturite",
+      "tier": "Philtre",
+      "size": "Petit",
+      "effect": "Maturité",
+      "qty": 4000,
+      "level": 65,
+      "maximum": 70000,
+      "job": "Alchimiste",
+      "harvestLevel": 60,
+      "ingredients": [
+        "Menthe Sauvage",
+        "Baballe",
+        "Boîte de Vétauran"
+      ]
+    },
+    {
+      "id": "philtre-philtre-maturite",
+      "tier": "Philtre",
+      "size": "Philtre",
+      "effect": "Maturité",
+      "qty": 6000,
+      "level": 75,
+      "maximum": 70000,
+      "job": "Alchimiste",
+      "harvestLevel": 60,
+      "ingredients": [
+        "Menthe Sauvage",
+        "Œuf de Dragoeuf Charbon",
+        "Boomerang du Dok Alako"
+      ]
+    },
+    {
+      "id": "grand-philtre-maturite",
+      "tier": "Philtre",
+      "size": "Grand",
+      "effect": "Maturité",
+      "qty": 8000,
+      "level": 85,
+      "maximum": 70000,
+      "job": "Alchimiste",
+      "harvestLevel": 80,
+      "ingredients": [
+        "Orchidée Freyesque",
+        "Os de Pékeualak",
+        "Œil de Saltik"
+      ]
+    },
+    {
+      "id": "gigantesque-philtre-maturite",
+      "tier": "Philtre",
+      "size": "Gigantesque",
+      "effect": "Maturité",
+      "qty": 10000,
+      "level": 95,
+      "maximum": 70000,
+      "job": "Alchimiste",
+      "harvestLevel": 80,
+      "ingredients": [
+        "Orchidée Freyesque",
+        "Os de Mama Koalak",
+        "Plume de Gobvious"
+      ]
+    },
+    {
+      "id": "minuscule-potion-maturite",
+      "tier": "Potion",
+      "size": "Minuscule",
+      "effect": "Maturité",
+      "qty": 2000,
+      "level": 105,
+      "maximum": 90000,
+      "job": "Alchimiste",
+      "harvestLevel": 100,
+      "ingredients": [
+        "Edelweiss",
+        "Glouto Rhum",
+        "Bec du Kido",
+        "Peau Mandrine"
+      ]
+    },
+    {
+      "id": "petit-potion-maturite",
+      "tier": "Potion",
+      "size": "Petit",
+      "effect": "Maturité",
+      "qty": 4000,
+      "level": 115,
+      "maximum": 90000,
+      "job": "Alchimiste",
+      "harvestLevel": 100,
+      "ingredients": [
+        "Edelweiss",
+        "Œil de Boufmouth de guerre",
+        "Boomerang du Maître Koalak",
+        "Bracelet de Force de Trooll"
+      ]
+    },
+    {
+      "id": "potion-potion-maturite",
+      "tier": "Potion",
+      "size": "Potion",
+      "effect": "Maturité",
+      "qty": 6000,
+      "level": 125,
+      "maximum": 90000,
+      "job": "Alchimiste",
+      "harvestLevel": 120,
+      "ingredients": [
+        "Graine de Pandouille",
+        "Peau de Dragnarok",
+        "Plume de Truchideur",
+        "Œil de Wabbit Céphale"
+      ]
+    },
+    {
+      "id": "grand-potion-maturite",
+      "tier": "Potion",
+      "size": "Grand",
+      "effect": "Maturité",
+      "qty": 8000,
+      "level": 135,
+      "maximum": 90000,
+      "job": "Alchimiste",
+      "harvestLevel": 120,
+      "ingredients": [
+        "Graine de Pandouille",
+        "Huile de Mamansot",
+        "Coco du Bitouf Sombre",
+        "Parchemin de Cactana"
+      ]
+    },
+    {
+      "id": "gigantesque-potion-maturite",
+      "tier": "Potion",
+      "size": "Gigantesque",
+      "effect": "Maturité",
+      "qty": 10000,
+      "level": 145,
+      "maximum": 90000,
+      "job": "Alchimiste",
+      "harvestLevel": 140,
+      "ingredients": [
+        "Ginseng",
+        "Sabot de Gliglicérin",
+        "Étoffe de Kurookin",
+        "Écaille de Harpirate"
+      ]
+    },
+    {
+      "id": "minuscule-elixir-maturite",
+      "tier": "Élixir",
+      "size": "Minuscule",
+      "effect": "Maturité",
+      "qty": 2000,
+      "level": 155,
+      "maximum": 1000000,
+      "job": "Alchimiste",
+      "harvestLevel": 140,
+      "ingredients": [
+        "Ginseng",
+        "Cœur de Crapeur",
+        "Corne de Père Phorreur",
+        "Porte-bonheur de Malalfa",
+        "Étoffe de Kaniblou"
+      ]
+    },
+    {
+      "id": "petit-elixir-maturite",
+      "tier": "Élixir",
+      "size": "Petit",
+      "effect": "Maturité",
+      "qty": 4000,
+      "level": 165,
+      "maximum": 1000000,
+      "job": "Alchimiste",
+      "harvestLevel": 160,
+      "ingredients": [
+        "Belladone",
+        "Croissant de Tsukinochi",
+        "Crâne de Yokaï Givrefoux",
+        "Pagne de Trantroa",
+        "Collier de Chakichan"
+      ]
+    },
+    {
+      "id": "elixir-elixir-maturite",
+      "tier": "Élixir",
+      "size": "Élixir",
+      "effect": "Maturité",
+      "qty": 6000,
+      "level": 175,
+      "maximum": 1000000,
+      "job": "Alchimiste",
+      "harvestLevel": 160,
+      "ingredients": [
+        "Belladone",
+        "Pédoncule de Fongeur",
+        "Carapace de Ver des Sables",
+        "Écorce d'Abrazif",
+        "Caleçon Bleu"
+      ]
+    },
+    {
+      "id": "grand-elixir-maturite",
+      "tier": "Élixir",
+      "size": "Grand",
+      "effect": "Maturité",
+      "qty": 8000,
+      "level": 185,
+      "maximum": 1000000,
+      "job": "Alchimiste",
+      "harvestLevel": 180,
+      "ingredients": [
+        "Mandragore",
+        "Étoffe de Croleur",
+        "Venin d'Éperfide",
+        "Laine de Glouragan",
+        "Oreille de Croleur"
+      ]
+    },
+    {
+      "id": "gigantesque-elixir-maturite",
+      "tier": "Élixir",
+      "size": "Gigantesque",
+      "effect": "Maturité",
+      "qty": 10000,
+      "level": 195,
+      "maximum": 1000000,
+      "job": "Alchimiste",
+      "harvestLevel": 180,
+      "ingredients": [
+        "Mandragore",
+        "Bec de Granduk",
+        "Malleus de Karkanik",
+        "Oreille de Mécanofoux",
+        "Chaussette du Cyclophandre"
+      ]
+    },
+    {
+      "id": "minuscule-extrait-serenite-plus",
+      "tier": "Extrait",
+      "size": "Minuscule",
+      "effect": "Sérénité +",
+      "qty": 2000,
+      "level": 5,
+      "maximum": 40000,
+      "job": "Paysan",
+      "harvestLevel": 1,
+      "ingredients": [
+        "Blé",
+        "Engrais"
+      ]
+    },
+    {
+      "id": "petit-extrait-serenite-plus",
+      "tier": "Extrait",
+      "size": "Petit",
+      "effect": "Sérénité +",
+      "qty": 4000,
+      "level": 15,
+      "maximum": 40000,
+      "job": "Paysan",
+      "harvestLevel": 1,
+      "ingredients": [
+        "Blé",
+        "Feuille de Rose Obscure"
+      ]
+    },
+    {
+      "id": "extrait-extrait-serenite-plus",
+      "tier": "Extrait",
+      "size": "Extrait",
+      "effect": "Sérénité +",
+      "qty": 6000,
+      "level": 25,
+      "maximum": 40000,
+      "job": "Paysan",
+      "harvestLevel": 20,
+      "ingredients": [
+        "Orge",
+        "Œil de Ramane Strubien"
+      ]
+    },
+    {
+      "id": "grand-extrait-serenite-plus",
+      "tier": "Extrait",
+      "size": "Grand",
+      "effect": "Sérénité +",
+      "qty": 8000,
+      "level": 35,
+      "maximum": 40000,
+      "job": "Paysan",
+      "harvestLevel": 20,
+      "ingredients": [
+        "Orge",
+        "Champignon Luidegit"
+      ]
+    },
+    {
+      "id": "gigantesque-extrait-serenite-plus",
+      "tier": "Extrait",
+      "size": "Gigantesque",
+      "effect": "Sérénité +",
+      "qty": 10000,
+      "level": 45,
+      "maximum": 40000,
+      "job": "Paysan",
+      "harvestLevel": 40,
+      "ingredients": [
+        "Avoine",
+        "Corail Malibout"
+      ]
+    },
+    {
+      "id": "minuscule-philtre-serenite-plus",
+      "tier": "Philtre",
+      "size": "Minuscule",
+      "effect": "Sérénité +",
+      "qty": 2000,
+      "level": 55,
+      "maximum": 70000,
+      "job": "Paysan",
+      "harvestLevel": 40,
+      "ingredients": [
+        "Avoine",
+        "Bandeau de Black Wabbit Squelette",
+        "Souris verte"
+      ]
+    },
+    {
+      "id": "petit-philtre-serenite-plus",
+      "tier": "Philtre",
+      "size": "Petit",
+      "effect": "Sérénité +",
+      "qty": 4000,
+      "level": 65,
+      "maximum": 70000,
+      "job": "Paysan",
+      "harvestLevel": 60,
+      "ingredients": [
+        "Houblon",
+        "Cœur de Craqueleur",
+        "Fragment d'Épée Reptilienne"
+      ]
+    },
+    {
+      "id": "philtre-philtre-serenite-plus",
+      "tier": "Philtre",
+      "size": "Philtre",
+      "effect": "Sérénité +",
+      "qty": 6000,
+      "level": 75,
+      "maximum": 70000,
+      "job": "Paysan",
+      "harvestLevel": 60,
+      "ingredients": [
+        "Houblon",
+        "Coquille de Dragoeuf Argile",
+        "Écorce de Liroye Merline"
+      ]
+    },
+    {
+      "id": "grand-philtre-serenite-plus",
+      "tier": "Philtre",
+      "size": "Grand",
+      "effect": "Sérénité +",
+      "qty": 8000,
+      "level": 85,
+      "maximum": 70000,
+      "job": "Paysan",
+      "harvestLevel": 80,
+      "ingredients": [
+        "Lin",
+        "Poils de Koalak Coco",
+        "Laine de Dardalaine"
+      ]
+    },
+    {
+      "id": "gigantesque-philtre-serenite-plus",
+      "tier": "Philtre",
+      "size": "Gigantesque",
+      "effect": "Sérénité +",
+      "qty": 10000,
+      "level": 95,
+      "maximum": 70000,
+      "job": "Paysan",
+      "harvestLevel": 80,
+      "ingredients": [
+        "Lin",
+        "Oreille de Bouledogre",
+        "Testicules de Cocholou"
+      ]
+    },
+    {
+      "id": "minuscule-potion-serenite-plus",
+      "tier": "Potion",
+      "size": "Minuscule",
+      "effect": "Sérénité +",
+      "qty": 2000,
+      "level": 105,
+      "maximum": 90000,
+      "job": "Paysan",
+      "harvestLevel": 100,
+      "ingredients": [
+        "Seigle",
+        "Fleur de Gloutovore",
+        "Langue de Mimikado",
+        "Fragment de cerveau poli"
+      ]
+    },
+    {
+      "id": "petit-potion-serenite-plus",
+      "tier": "Potion",
+      "size": "Petit",
+      "effect": "Sérénité +",
+      "qty": 4000,
+      "level": 115,
+      "maximum": 90000,
+      "job": "Paysan",
+      "harvestLevel": 100,
+      "ingredients": [
+        "Seigle",
+        "Clavicule de Boufmouth",
+        "Poils de Barbe du Warko Violet",
+        "Enfumoir Zoth"
+      ]
+    },
+    {
+      "id": "potion-potion-serenite-plus",
+      "tier": "Potion",
+      "size": "Potion",
+      "effect": "Sérénité +",
+      "qty": 6000,
+      "level": 125,
+      "maximum": 90000,
+      "job": "Paysan",
+      "harvestLevel": 120,
+      "ingredients": [
+        "Malt",
+        "Aile de Draguaindrop",
+        "Braguette du Maître Zoth",
+        "Feuille de Cawotman"
+      ]
+    },
+    {
+      "id": "grand-potion-serenite-plus",
+      "tier": "Potion",
+      "size": "Grand",
+      "effect": "Sérénité +",
+      "qty": 8000,
+      "level": 135,
+      "maximum": 90000,
+      "job": "Paysan",
+      "harvestLevel": 120,
+      "ingredients": [
+        "Malt",
+        "Plume du Timansot",
+        "Écorce de Nerbe",
+        "Sacoche de Kartouche"
+      ]
+    },
+    {
+      "id": "gigantesque-potion-serenite-plus",
+      "tier": "Potion",
+      "size": "Gigantesque",
+      "effect": "Sérénité +",
+      "qty": 10000,
+      "level": 145,
+      "maximum": 90000,
+      "job": "Paysan",
+      "harvestLevel": 140,
+      "ingredients": [
+        "Chanvre",
+        "Estomac de Gliglidoudur",
+        "Poils de Pétartifoux",
+        "Queue de Fantomalamère"
+      ]
+    },
+    {
+      "id": "minuscule-elixir-serenite-plus",
+      "tier": "Élixir",
+      "size": "Minuscule",
+      "effect": "Sérénité +",
+      "qty": 2000,
+      "level": 155,
+      "maximum": 1000000,
+      "job": "Paysan",
+      "harvestLevel": 140,
+      "ingredients": [
+        "Chanvre",
+        "Téphra d'Atomystique",
+        "Cloaque du Poolay",
+        "Pousse de Malzerb",
+        "Canine de Félygiène"
+      ]
+    },
+    {
+      "id": "petit-elixir-serenite-plus",
+      "tier": "Élixir",
+      "size": "Petit",
+      "effect": "Sérénité +",
+      "qty": 4000,
+      "level": 165,
+      "maximum": 1000000,
+      "job": "Paysan",
+      "harvestLevel": 160,
+      "ingredients": [
+        "Maïs",
+        "Étoffe de Samouraï fantôme",
+        "Oreille de Soryo Givrefoux",
+        "Poil de Chacrebleu",
+        "Yokayu"
+      ]
+    },
+    {
+      "id": "elixir-elixir-serenite-plus",
+      "tier": "Élixir",
+      "size": "Élixir",
+      "effect": "Sérénité +",
+      "qty": 6000,
+      "level": 175,
+      "maximum": 1000000,
+      "job": "Paysan",
+      "harvestLevel": 160,
+      "ingredients": [
+        "Maïs",
+        "Œil de Dramanite",
+        "Langue de Morsquale",
+        "Œil de Champmane",
+        "String en Cuir de la Mama Bwork"
+      ]
+    },
+    {
+      "id": "grand-elixir-serenite-plus",
+      "tier": "Élixir",
+      "size": "Grand",
+      "effect": "Sérénité +",
+      "qty": 8000,
+      "level": 185,
+      "maximum": 1000000,
+      "job": "Paysan",
+      "harvestLevel": 180,
+      "ingredients": [
+        "Millet",
+        "Œil de Fleuro",
+        "Patte de Scoliopode",
+        "Peau d'Ouilleur",
+        "Oreille de Fleuro"
+      ]
+    },
+    {
+      "id": "gigantesque-elixir-serenite-plus",
+      "tier": "Élixir",
+      "size": "Gigantesque",
+      "effect": "Sérénité +",
+      "qty": 10000,
+      "level": 195,
+      "maximum": 1000000,
+      "job": "Paysan",
+      "harvestLevel": 180,
+      "ingredients": [
+        "Millet",
+        "Étoffe de Grodruche",
+        "Molaire de Ventrublion",
+        "Queue de Sinistrofu",
+        "Crinière de Krakal"
+      ]
+    },
+    {
+      "id": "minuscule-extrait-serenite-moins",
+      "tier": "Extrait",
+      "size": "Minuscule",
+      "effect": "Sérénité -",
+      "qty": 2000,
+      "level": 5,
+      "maximum": 40000,
+      "job": "Bûcheron",
+      "harvestLevel": 1,
+      "ingredients": [
+        "Frêne",
+        "Feuille de Tournesol Sauvage"
+      ]
+    },
+    {
+      "id": "petit-extrait-serenite-moins",
+      "tier": "Extrait",
+      "size": "Petit",
+      "effect": "Sérénité -",
+      "qty": 4000,
+      "level": 15,
+      "maximum": 40000,
+      "job": "Bûcheron",
+      "harvestLevel": 1,
+      "ingredients": [
+        "Frêne",
+        "Os Invisible du Chafer Invisible"
+      ]
+    },
+    {
+      "id": "extrait-extrait-serenite-moins",
+      "tier": "Extrait",
+      "size": "Extrait",
+      "effect": "Sérénité -",
+      "qty": 6000,
+      "level": 25,
+      "maximum": 40000,
+      "job": "Bûcheron",
+      "harvestLevel": 20,
+      "ingredients": [
+        "Châtaignier",
+        "Patte d'Arkane des Égouts"
+      ]
+    },
+    {
+      "id": "grand-extrait-serenite-moins",
+      "tier": "Extrait",
+      "size": "Grand",
+      "effect": "Sérénité -",
+      "qty": 8000,
+      "level": 35,
+      "maximum": 40000,
+      "job": "Bûcheron",
+      "harvestLevel": 20,
+      "ingredients": [
+        "Châtaignier",
+        "Colonne Vertébrale"
+      ]
+    },
+    {
+      "id": "gigantesque-extrait-serenite-moins",
+      "tier": "Extrait",
+      "size": "Gigantesque",
+      "effect": "Sérénité -",
+      "qty": 10000,
+      "level": 45,
+      "maximum": 40000,
+      "job": "Bûcheron",
+      "harvestLevel": 40,
+      "ingredients": [
+        "Noyer",
+        "Corail Kouraçao"
+      ]
+    },
+    {
+      "id": "minuscule-philtre-serenite-moins",
+      "tier": "Philtre",
+      "size": "Minuscule",
+      "effect": "Sérénité -",
+      "qty": 2000,
+      "level": 55,
+      "maximum": 70000,
+      "job": "Bûcheron",
+      "harvestLevel": 40,
+      "ingredients": [
+        "Noyer",
+        "Crâne de Wabbit Squelette",
+        "Duvet de Bourdard"
+      ]
+    },
+    {
+      "id": "petit-philtre-serenite-moins",
+      "tier": "Philtre",
+      "size": "Petit",
+      "effect": "Sérénité -",
+      "qty": 4000,
+      "level": 65,
+      "maximum": 70000,
+      "job": "Bûcheron",
+      "harvestLevel": 60,
+      "ingredients": [
+        "Chêne",
+        "Dent en Or de Craqueleur",
+        "Œil de Crowneille"
+      ]
+    },
+    {
+      "id": "philtre-philtre-serenite-moins",
+      "tier": "Philtre",
+      "size": "Philtre",
+      "effect": "Sérénité -",
+      "qty": 6000,
+      "level": 75,
+      "maximum": 70000,
+      "job": "Bûcheron",
+      "harvestLevel": 60,
+      "ingredients": [
+        "Chêne",
+        "Coquille de Dragoeuf Calcaire",
+        "Ambre d'Abraknyde Sombre"
+      ]
+    },
+    {
+      "id": "grand-philtre-serenite-moins",
+      "tier": "Philtre",
+      "size": "Grand",
+      "effect": "Sérénité -",
+      "qty": 8000,
+      "level": 85,
+      "maximum": 70000,
+      "job": "Bûcheron",
+      "harvestLevel": 80,
+      "ingredients": [
+        "Erable",
+        "Poils de Koalak Griotte",
+        "Chélicères d'Arapex"
+      ]
+    },
+    {
+      "id": "gigantesque-philtre-serenite-moins",
+      "tier": "Philtre",
+      "size": "Gigantesque",
+      "effect": "Sérénité -",
+      "qty": 10000,
+      "level": 95,
+      "maximum": 70000,
+      "job": "Bûcheron",
+      "harvestLevel": 80,
+      "ingredients": [
+        "Erable",
+        "Jus de Ouassingue",
+        "Poils de Mulounoké"
+      ]
+    },
+    {
+      "id": "minuscule-potion-serenite-moins",
+      "tier": "Potion",
+      "size": "Minuscule",
+      "effect": "Sérénité -",
+      "qty": 2000,
+      "level": 105,
+      "maximum": 90000,
+      "job": "Bûcheron",
+      "harvestLevel": 100,
+      "ingredients": [
+        "Pin",
+        "Feuille de Fourbasse",
+        "Corde de Boursoin",
+        "Cœur de pierre poli"
+      ]
+    },
+    {
+      "id": "petit-potion-serenite-moins",
+      "tier": "Potion",
+      "size": "Petit",
+      "effect": "Sérénité -",
+      "qty": 4000,
+      "level": 115,
+      "maximum": 90000,
+      "job": "Bûcheron",
+      "harvestLevel": 100,
+      "ingredients": [
+        "Pin",
+        "Laine de Boufmouth",
+        "Cubitus de Momie Koalak",
+        "Peau de Kraméléhon"
+      ]
+    },
+    {
+      "id": "potion-potion-serenite-moins",
+      "tier": "Potion",
+      "size": "Potion",
+      "effect": "Sérénité -",
+      "qty": 6000,
+      "level": 125,
+      "maximum": 90000,
+      "job": "Bûcheron",
+      "harvestLevel": 120,
+      "ingredients": [
+        "Merisier",
+        "Peau de Dragueuse",
+        "Rotule du Disciple Zoth",
+        "Sang de Wabbit Garou"
+      ]
+    },
+    {
+      "id": "grand-potion-serenite-moins",
+      "tier": "Potion",
+      "size": "Grand",
+      "effect": "Sérénité -",
+      "qty": 8000,
+      "level": 135,
+      "maximum": 90000,
+      "job": "Bûcheron",
+      "harvestLevel": 120,
+      "ingredients": [
+        "Merisier",
+        "Bec du Timansot",
+        "Écorce de Chiendent",
+        "Foulard du Milimaître"
+      ]
+    },
+    {
+      "id": "gigantesque-potion-serenite-moins",
+      "tier": "Potion",
+      "size": "Gigantesque",
+      "effect": "Sérénité -",
+      "qty": 10000,
+      "level": 145,
+      "maximum": 90000,
+      "job": "Bûcheron",
+      "harvestLevel": 140,
+      "ingredients": [
+        "Ebène",
+        "Poil de Gliglitch",
+        "Poils de Boumbardier",
+        "Pince du Fancrôme"
+      ]
+    },
+    {
+      "id": "minuscule-elixir-serenite-moins",
+      "tier": "Élixir",
+      "size": "Minuscule",
+      "effect": "Sérénité -",
+      "qty": 2000,
+      "level": 155,
+      "maximum": 1000000,
+      "job": "Bûcheron",
+      "harvestLevel": 140,
+      "ingredients": [
+        "Ebène",
+        "Pierre d'Atomystique",
+        "Tresse du Poolay",
+        "Pétale de Malter",
+        "Griffe de Félygiène"
+      ]
+    },
+    {
+      "id": "petit-elixir-serenite-moins",
+      "tier": "Élixir",
+      "size": "Petit",
+      "effect": "Sérénité -",
+      "qty": 4000,
+      "level": 165,
+      "maximum": 1000000,
+      "job": "Bûcheron",
+      "harvestLevel": 160,
+      "ingredients": [
+        "Charme",
+        "Fleur d'Onabu-Geisha",
+        "Patte de Soryo Givrefoux",
+        "Queue de Chasquatch",
+        "Kaokurimono"
+      ]
+    },
+    {
+      "id": "elixir-elixir-serenite-moins",
+      "tier": "Élixir",
+      "size": "Élixir",
+      "effect": "Sérénité -",
+      "qty": 6000,
+      "level": 175,
+      "maximum": 1000000,
+      "job": "Bûcheron",
+      "harvestLevel": 160,
+      "ingredients": [
+        "Charme",
+        "Lamelle de Dramanite",
+        "Dent de Cycloporth",
+        "Langue de Champodonte",
+        "Furoncle de la Mama Bwork"
+      ]
+    },
+    {
+      "id": "grand-elixir-serenite-moins",
+      "tier": "Élixir",
+      "size": "Grand",
+      "effect": "Sérénité -",
+      "qty": 8000,
+      "level": 185,
+      "maximum": 1000000,
+      "job": "Bûcheron",
+      "harvestLevel": 180,
+      "ingredients": [
+        "Orme",
+        "Oreille de Gobosteur",
+        "Oreille d'Apériglours",
+        "Œil de Sapeur",
+        "Calcanéus de Meliglours"
+      ]
+    },
+    {
+      "id": "gigantesque-elixir-serenite-moins",
+      "tier": "Élixir",
+      "size": "Gigantesque",
+      "effect": "Sérénité -",
+      "qty": 10000,
+      "level": 195,
+      "maximum": 1000000,
+      "job": "Bûcheron",
+      "harvestLevel": 180,
+      "ingredients": [
+        "Orme",
+        "Culotte de Harrogant",
+        "Plume de Cycloïde",
+        "Broderie d'Eskoglyphe",
+        "Molaire de Nessil"
+      ]
+    }
+  ],
+  "marketPrices": {
+    "minuscule-extrait-serenite-moins": {
+      "p1": 40,
+      "p10": 350,
+      "p100": 3450,
+      "p1000": 34999
+    },
+    "minuscule-extrait-endurance": {
+      "p1": 800,
+      "p10": 8000,
+      "p100": 67999,
+      "p1000": null
+    },
+    "minuscule-extrait-serenite-plus": {
+      "p1": 138,
+      "p10": 1197,
+      "p100": 12895,
+      "p1000": null
+    },
+    "minuscule-extrait-amour": {
+      "p1": 2448,
+      "p10": 20000,
+      "p100": 219000,
+      "p1000": null
+    },
+    "minuscule-extrait-maturite": {
+      "p1": 5000005,
+      "p10": 5000005,
+      "p100": 209988,
+      "p1000": null
+    },
+    "minuscule-extrait-experience": {
+      "p1": 5977,
+      "p10": 28500,
+      "p100": 149999,
+      "p1000": null
+    },
+    "petit-extrait-serenite-moins": {
+      "p1": 29,
+      "p10": 298,
+      "p100": 4995,
+      "p1000": 40000
+    },
+    "petit-extrait-serenite-plus": {
+      "p1": 6168,
+      "p10": 49999,
+      "p100": 489898,
+      "p1000": null
+    },
+    "petit-extrait-endurance": {
+      "p1": 772,
+      "p10": 6999,
+      "p100": 69499,
+      "p1000": null
+    },
+    "petit-extrait-maturite": {
+      "p1": 2949,
+      "p10": 31998,
+      "p100": null,
+      "p1000": null
+    },
+    "petit-extrait-experience": {
+      "p1": 2493,
+      "p10": 20000,
+      "p100": 169999,
+      "p1000": 2100000
+    },
+    "petit-extrait-amour": {
+      "p1": 1999,
+      "p10": 18999,
+      "p100": 90000,
+      "p1000": null
+    },
+    "extrait-extrait-serenite-moins": {
+      "p1": 3499,
+      "p10": 5000005,
+      "p100": 5000005,
+      "p1000": null
+    },
+    "extrait-extrait-serenite-plus": {
+      "p1": 4987,
+      "p10": 14999,
+      "p100": 149999,
+      "p1000": null
+    },
+    "extrait-extrait-endurance": {
+      "p1": 2493,
+      "p10": 19994,
+      "p100": 177997,
+      "p1000": null
+    },
+    "extrait-extrait-maturite": {
+      "p1": 3000000,
+      "p10": 5000005,
+      "p100": null,
+      "p1000": null
+    },
+    "extrait-extrait-amour": {
+      "p1": 3292,
+      "p10": 29492,
+      "p100": 238980,
+      "p1000": null
+    },
+    "extrait-extrait-experience": {
+      "p1": 1597,
+      "p10": 54109,
+      "p100": 218995,
+      "p1000": 1490000
+    },
+    "grand-extrait-serenite-moins": {
+      "p1": 149,
+      "p10": 1496,
+      "p100": 18376,
+      "p1000": 183800
+    },
+    "grand-extrait-serenite-plus": {
+      "p1": 248,
+      "p10": 2497,
+      "p100": 22899,
+      "p1000": null
+    },
+    "grand-extrait-endurance": {
+      "p1": 1555,
+      "p10": 14396,
+      "p100": 104444,
+      "p1000": null
+    },
+    "grand-extrait-amour": {
+      "p1": 849,
+      "p10": 8992,
+      "p100": 88688,
+      "p1000": null
+    },
+    "grand-extrait-maturite": {
+      "p1": 9000,
+      "p10": 59979,
+      "p100": null,
+      "p1000": null
+    },
+    "grand-extrait-experience": {
+      "p1": 4290,
+      "p10": 31990,
+      "p100": 300000,
+      "p1000": null
+    },
+    "gigantesque-extrait-serenite-moins": {
+      "p1": 198,
+      "p10": 1985,
+      "p100": 8993,
+      "p1000": 159999
+    },
+    "gigantesque-extrait-endurance": {
+      "p1": 1098,
+      "p10": 10899,
+      "p100": 5000005,
+      "p1000": null
+    },
+    "gigantesque-extrait-serenite-plus": {
+      "p1": 348,
+      "p10": 3949,
+      "p100": 34500,
+      "p1000": 349900
+    },
+    "gigantesque-extrait-amour": {
+      "p1": 2188,
+      "p10": 13993,
+      "p100": 58988,
+      "p1000": null
+    },
+    "gigantesque-extrait-maturite": {
+      "p1": 9300,
+      "p10": 62995,
+      "p100": 649800,
+      "p1000": null
+    },
+    "gigantesque-extrait-experience": {
+      "p1": 2899,
+      "p10": 5000005,
+      "p100": 264891,
+      "p1000": 2500000
+    },
+    "minuscule-philtre-serenite-moins": {
+      "p1": 3333,
+      "p10": 22499,
+      "p100": 199999,
+      "p1000": null
+    },
+    "minuscule-philtre-serenite-plus": {
+      "p1": 849,
+      "p10": 7999,
+      "p100": 79999,
+      "p1000": null
+    },
+    "minuscule-philtre-experience": {
+      "p1": 4999,
+      "p10": 48894,
+      "p100": 450000,
+      "p1000": null
+    },
+    "minuscule-philtre-endurance": {
+      "p1": 3500,
+      "p10": 5000005,
+      "p100": 249000,
+      "p1000": null
+    },
+    "minuscule-philtre-amour": {
+      "p1": 1750,
+      "p10": 17999,
+      "p100": null,
+      "p1000": null
+    },
+    "minuscule-philtre-maturite": {
+      "p1": 3999,
+      "p10": 65450,
+      "p100": 500000,
+      "p1000": null
+    },
+    "petit-philtre-serenite-plus": {
+      "p1": 1500,
+      "p10": 31998,
+      "p100": 119999,
+      "p1000": null
+    },
+    "petit-philtre-amour": {
+      "p1": 2500,
+      "p10": 10700,
+      "p100": 5000005,
+      "p1000": null
+    },
+    "petit-philtre-experience": {
+      "p1": 5998,
+      "p10": 84999,
+      "p100": 500000,
+      "p1000": null
+    },
+    "petit-philtre-endurance": {
+      "p1": 5000005,
+      "p10": 45000,
+      "p100": 449999,
+      "p1000": null
+    },
+    "petit-philtre-maturite": {
+      "p1": 4990,
+      "p10": 49700,
+      "p100": null,
+      "p1000": null
+    },
+    "petit-philtre-serenite-moins": {
+      "p1": 998,
+      "p10": 8998,
+      "p100": null,
+      "p1000": null
+    },
+    "philtre-philtre-serenite-moins": {
+      "p1": 1199,
+      "p10": 11999,
+      "p100": 125000,
+      "p1000": null
+    },
+    "philtre-philtre-amour": {
+      "p1": 5979,
+      "p10": 29480,
+      "p100": 266945,
+      "p1000": null
+    },
+    "philtre-philtre-serenite-plus": {
+      "p1": 1950,
+      "p10": 19000,
+      "p100": 190000,
+      "p1000": null
+    },
+    "philtre-philtre-experience": {
+      "p1": 5999,
+      "p10": 59999,
+      "p100": null,
+      "p1000": null
+    },
+    "philtre-philtre-endurance": {
+      "p1": 998,
+      "p10": 9999,
+      "p100": 99999,
+      "p1000": 1119000
+    },
+    "philtre-philtre-maturite": {
+      "p1": 5000005,
+      "p10": 54442,
+      "p100": null,
+      "p1000": null
+    },
+    "grand-philtre-serenite-moins": {
+      "p1": 1800,
+      "p10": 17420,
+      "p100": 109990,
+      "p1000": null
+    },
+    "grand-philtre-serenite-plus": {
+      "p1": 1247,
+      "p10": 14948,
+      "p100": 159995,
+      "p1000": null
+    },
+    "grand-philtre-amour": {
+      "p1": 1299,
+      "p10": 30000,
+      "p100": null,
+      "p1000": null
+    },
+    "grand-philtre-experience": {
+      "p1": 5000005,
+      "p10": 5000005,
+      "p100": null,
+      "p1000": null
+    },
+    "grand-philtre-maturite": {
+      "p1": 5999,
+      "p10": 5000005,
+      "p100": null,
+      "p1000": null
+    },
+    "grand-philtre-endurance": {
+      "p1": 2500,
+      "p10": 5000005,
+      "p100": null,
+      "p1000": 1500000
+    },
+    "gigantesque-philtre-amour": {
+      "p1": 3500,
+      "p10": 40000,
+      "p100": 500000,
+      "p1000": null
+    },
+    "gigantesque-philtre-serenite-moins": {
+      "p1": 1200,
+      "p10": 29896,
+      "p100": 279999,
+      "p1000": null
+    },
+    "gigantesque-philtre-serenite-plus": {
+      "p1": 7950,
+      "p10": 78898,
+      "p100": 770000,
+      "p1000": null
+    },
+    "gigantesque-philtre-experience": {
+      "p1": 17999,
+      "p10": 171982,
+      "p100": null,
+      "p1000": null
+    },
+    "gigantesque-philtre-maturite": {
+      "p1": 15999,
+      "p10": 5000005,
+      "p100": null,
+      "p1000": null
+    },
+    "gigantesque-philtre-endurance": {
+      "p1": 2998,
+      "p10": 29900,
+      "p100": 349999,
+      "p1000": null
+    },
+    "minuscule-potion-maturite": {
+      "p1": 6500,
+      "p10": null,
+      "p100": null,
+      "p1000": null
+    },
+    "minuscule-potion-serenite-moins": {
+      "p1": 550,
+      "p10": 4500,
+      "p100": 38999,
+      "p1000": null
+    },
+    "minuscule-potion-serenite-plus": {
+      "p1": 4950,
+      "p10": 48948,
+      "p100": 478888,
+      "p1000": 4790000
+    },
+    "minuscule-potion-amour": {
+      "p1": 2500,
+      "p10": 27552,
+      "p100": 249991,
+      "p1000": null
+    },
+    "minuscule-potion-endurance": {
+      "p1": 3499,
+      "p10": 36399,
+      "p100": 349330,
+      "p1000": null
+    },
+    "minuscule-potion-experience": {
+      "p1": 14999,
+      "p10": 149499,
+      "p100": 1350000,
+      "p1000": null
+    },
+    "petit-potion-maturite": {
+      "p1": 55000,
+      "p10": null,
+      "p100": null,
+      "p1000": null
+    },
+    "petit-potion-serenite-moins": {
+      "p1": 1699,
+      "p10": 15999,
+      "p100": 146546,
+      "p1000": null
+    },
+    "petit-potion-serenite-plus": {
+      "p1": 12850,
+      "p10": null,
+      "p100": null,
+      "p1000": null
+    },
+    "petit-potion-amour": {
+      "p1": 24900,
+      "p10": null,
+      "p100": null,
+      "p1000": null
+    },
+    "petit-potion-endurance": {
+      "p1": 3850,
+      "p10": null,
+      "p100": null,
+      "p1000": null
+    },
+    "potion-potion-maturite": {
+      "p1": 5000005,
+      "p10": 5000005,
+      "p100": 600000,
+      "p1000": null
+    },
+    "potion-potion-serenite-moins": {
+      "p1": 2799,
+      "p10": 26999,
+      "p100": 278745,
+      "p1000": null
+    },
+    "potion-potion-serenite-plus": {
+      "p1": 4999,
+      "p10": null,
+      "p100": null,
+      "p1000": null
+    },
+    "potion-potion-amour": {
+      "p1": 4299,
+      "p10": 69995,
+      "p100": 469745,
+      "p1000": null
+    },
+    "potion-potion-endurance": {
+      "p1": 3649,
+      "p10": 36899,
+      "p100": 323997,
+      "p1000": null
+    },
+    "potion-potion-experience": {
+      "p1": 9181,
+      "p10": 5000005,
+      "p100": null,
+      "p1000": null
+    },
+    "grand-potion-maturite": {
+      "p1": 12000,
+      "p10": 5000005,
+      "p100": 1150000,
+      "p1000": null
+    },
+    "grand-potion-serenite-moins": {
+      "p1": 3449,
+      "p10": 38900,
+      "p100": 66666,
+      "p1000": null
+    },
+    "grand-potion-serenite-plus": {
+      "p1": 18950,
+      "p10": 189998,
+      "p100": 1989996,
+      "p1000": null
+    },
+    "grand-potion-amour": {
+      "p1": 16850,
+      "p10": 169000,
+      "p100": 1700000,
+      "p1000": null
+    },
+    "grand-potion-endurance": {
+      "p1": 7499,
+      "p10": 60000,
+      "p100": 476598,
+      "p1000": null
+    },
+    "grand-potion-experience": {
+      "p1": 5000005,
+      "p10": 5000005,
+      "p100": null,
+      "p1000": null
+    },
+    "gigantesque-potion-maturite": {
+      "p1": 12000,
+      "p10": 5000005,
+      "p100": 999999,
+      "p1000": null
+    },
+    "gigantesque-potion-serenite-moins": {
+      "p1": 1248,
+      "p10": 19950,
+      "p100": 88888,
+      "p1000": 1070000
+    },
+    "gigantesque-potion-serenite-plus": {
+      "p1": 9999,
+      "p10": 99990,
+      "p100": 999990,
+      "p1000": null
+    },
+    "gigantesque-potion-amour": {
+      "p1": 10996,
+      "p10": 99992,
+      "p100": 999990,
+      "p1000": null
+    },
+    "gigantesque-potion-endurance": {
+      "p1": 3950,
+      "p10": 39987,
+      "p100": 315998,
+      "p1000": null
+    },
+    "minuscule-elixir-maturite": {
+      "p1": null,
+      "p10": 119999,
+      "p100": 1100000,
+      "p1000": null
+    },
+    "minuscule-elixir-serenite-moins": {
+      "p1": 13998,
+      "p10": 127999,
+      "p100": 1198000,
+      "p1000": null
+    },
+    "minuscule-elixir-serenite-plus": {
+      "p1": 14997,
+      "p10": 99000,
+      "p100": null,
+      "p1000": null
+    },
+    "minuscule-elixir-amour": {
+      "p1": 3999,
+      "p10": 44399,
+      "p100": 750000,
+      "p1000": null
+    },
+    "minuscule-elixir-endurance": {
+      "p1": 34999,
+      "p10": 250000,
+      "p100": null,
+      "p1000": null
+    },
+    "minuscule-elixir-experience": {
+      "p1": null,
+      "p10": 299998,
+      "p100": 2990000,
+      "p1000": null
+    },
+    "petit-elixir-maturite": {
+      "p1": null,
+      "p10": 159999,
+      "p100": 1799999,
+      "p1000": null
+    },
+    "petit-elixir-serenite-moins": {
+      "p1": 7750,
+      "p10": 78990,
+      "p100": 700000,
+      "p1000": null
+    },
+    "petit-elixir-serenite-plus": {
+      "p1": 18000,
+      "p10": 98999,
+      "p100": 999998,
+      "p1000": null
+    },
+    "petit-elixir-amour": {
+      "p1": null,
+      "p10": 127000,
+      "p100": null,
+      "p1000": null
+    },
+    "petit-elixir-endurance": {
+      "p1": 9995,
+      "p10": 69000,
+      "p100": 699999,
+      "p1000": null
+    },
+    "petit-elixir-experience": {
+      "p1": null,
+      "p10": 220000,
+      "p100": 1999999,
+      "p1000": null
+    },
+    "elixir-elixir-maturite": {
+      "p1": 25496,
+      "p10": 259993,
+      "p100": null,
+      "p1000": null
+    },
+    "elixir-elixir-serenite-moins": {
+      "p1": 12222,
+      "p10": 92990,
+      "p100": 890000,
+      "p1000": null
+    },
+    "elixir-elixir-serenite-plus": {
+      "p1": 18999,
+      "p10": 189996,
+      "p100": null,
+      "p1000": null
+    },
+    "elixir-elixir-amour": {
+      "p1": 39980,
+      "p10": 350665,
+      "p100": null,
+      "p1000": null
+    },
+    "elixir-elixir-endurance": {
+      "p1": 54998,
+      "p10": 499992,
+      "p100": null,
+      "p1000": null
+    },
+    "elixir-elixir-experience": {
+      "p1": null,
+      "p10": 350000,
+      "p100": 3500000,
+      "p1000": null
+    },
+    "grand-elixir-maturite": {
+      "p1": 23000,
+      "p10": 220797,
+      "p100": 2000000,
+      "p1000": null
+    },
+    "grand-elixir-serenite-moins": {
+      "p1": null,
+      "p10": 299879,
+      "p100": 2999000,
+      "p1000": null
+    },
+    "grand-elixir-serenite-plus": {
+      "p1": 25555,
+      "p10": 218888,
+      "p100": 2999999,
+      "p1000": null
+    },
+    "grand-elixir-amour": {
+      "p1": 20000,
+      "p10": 177774,
+      "p100": null,
+      "p1000": null
+    },
+    "grand-elixir-endurance": {
+      "p1": 39998,
+      "p10": 399999,
+      "p100": null,
+      "p1000": null
+    },
+    "grand-elixir-experience": {
+      "p1": 54990,
+      "p10": 444444,
+      "p100": 4499999,
+      "p1000": null
+    },
+    "gigantesque-elixir-maturite": {
+      "p1": 31991,
+      "p10": 294999,
+      "p100": 4000000,
+      "p1000": null
+    },
+    "gigantesque-elixir-serenite-moins": {
+      "p1": 63999,
+      "p10": 649997,
+      "p100": null,
+      "p1000": null
+    },
+    "gigantesque-elixir-serenite-plus": {
+      "p1": 68397,
+      "p10": 650665,
+      "p100": 6900000,
+      "p1000": null
+    },
+    "gigantesque-elixir-amour": {
+      "p1": 59998,
+      "p10": 599999,
+      "p100": null,
+      "p1000": null
+    },
+    "gigantesque-elixir-endurance": {
+      "p1": null,
+      "p10": 239997,
+      "p100": null,
+      "p1000": null
+    },
+    "gigantesque-elixir-experience": {
+      "p1": 199987,
+      "p10": 1699999,
+      "p100": null,
+      "p1000": null
+    }
+  },
+  "effectTimestamps": {
+    "Sérénité +": "2026-12-11T08:27:00",
+    "Sérénité -": "2026-12-10T14:43:00",
+    "Endurance": "2026-12-10T14:08:00",
+    "Maturité": "2026-12-10T14:37:00",
+    "Amour": "2026-12-10T12:25:00",
+    "Expérience": "2026-12-10T14:18:00"
+  }
+}

@@ -14,6 +14,7 @@ import {
   ListChecks,
   Lock,
   Moon,
+  Package,
   Pencil,
   Scale,
   Sun,
@@ -49,6 +50,7 @@ import {
 import { getSpeciesRepresentativeSprite } from './core/sprites';
 import { getCatalog, SPECIES_META } from './data';
 import { useBreedingStore, type SyncStatus } from './store/useBreedingStore';
+import { useSharedStore } from './store/useSharedStore';
 import { TrombinoscopePage } from './pages/TrombinoscopePage';
 import { EnclosPage } from './pages/EnclosPage';
 import { SimulatorPage } from './pages/SimulatorPage';
@@ -60,14 +62,17 @@ import { SuccesPage } from './pages/SuccesPage';
 import { HistoryPage } from './pages/HistoryPage';
 import { StatsPage } from './pages/StatsPage';
 import { CatalogPage } from './pages/CatalogPage';
+import { InventoryPage } from './pages/InventoryPage';
+import { CommunWorkspace } from './pages/CommunWorkspace';
 
-type TabId = 'trombi' | 'enclos' | 'sim' | 'goals' | 'strategy' | 'balance' | 'cloning' | 'succes' | 'history' | 'stats' | 'catalog';
+type TabId = 'trombi' | 'enclos' | 'inventory' | 'sim' | 'goals' | 'strategy' | 'balance' | 'cloning' | 'succes' | 'history' | 'stats' | 'catalog';
 
-const TAB_IDS: readonly TabId[] = ['trombi', 'enclos', 'strategy', 'balance', 'cloning', 'goals', 'succes', 'sim', 'history', 'stats', 'catalog'];
+const TAB_IDS: readonly TabId[] = ['trombi', 'enclos', 'inventory', 'strategy', 'balance', 'cloning', 'goals', 'succes', 'sim', 'history', 'stats', 'catalog'];
 
 const TABS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'trombi', label: 'Trombinoscope', icon: ListChecks },
   { id: 'enclos', label: 'Enclos', icon: Timer },
+  { id: 'inventory', label: 'Inventaire', icon: Package },
   { id: 'strategy', label: 'Stratégie', icon: Compass },
   { id: 'balance', label: 'Balance sexes', icon: Scale },
   { id: 'cloning', label: 'Clonage', icon: Dna },
@@ -90,6 +95,14 @@ const SYNC_LABEL: Record<SyncStatus, { text: string; dot: string }> = {
 export default function App() {
   const [pin, setPin] = useState<string | null>(() => (isSupabaseConfigured ? loadSavedPin() : null));
   const [session, setSession] = useState<ProfileSession | null>(loadActiveSession);
+  const [communMode, setCommunMode] = useState<AccessMode | null>(() => {
+    try {
+      const saved = localStorage.getItem('dofus-elevage-commun-mode');
+      return saved === 'edit' || saved === 'readonly' ? saved : null;
+    } catch {
+      return null;
+    }
+  });
   const [theme, setTheme] = useState<ThemeMode>(loadThemeMode);
   const [viewMode, setViewMode] = useState<ViewMode>(loadViewMode);
 
@@ -113,14 +126,37 @@ export default function App() {
   }
 
   function handleSelectSession(profileId: ProfileId, mode: AccessMode) {
+    try {
+      localStorage.removeItem('dofus-elevage-commun-mode');
+    } catch {
+      // ignore
+    }
+    setCommunMode(null);
     const next: ProfileSession = { profileId, mode };
     saveActiveSession(next);
     setSession(next);
   }
 
+  function handleSelectCommun(mode: AccessMode) {
+    saveActiveSession(null);
+    setSession(null);
+    try {
+      localStorage.setItem('dofus-elevage-commun-mode', mode);
+    } catch {
+      // ignore
+    }
+    setCommunMode(mode);
+  }
+
   function handleSwitchProfile() {
     saveActiveSession(null);
     setSession(null);
+    try {
+      localStorage.removeItem('dofus-elevage-commun-mode');
+    } catch {
+      // ignore
+    }
+    setCommunMode(null);
   }
 
   function handleUnlock(validPin: string) {
@@ -135,6 +171,20 @@ export default function App() {
 
   if (isSupabaseConfigured && !pin) {
     return <PinGate theme={theme} onToggleTheme={toggleTheme} onUnlock={handleUnlock} />;
+  }
+
+  if (communMode) {
+    return (
+      <CommunWorkspace
+        mode={communMode}
+        pin={pin}
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onInvalidPin={handleLock}
+        onChangeMode={handleSelectCommun}
+        onSwitchProfile={handleSwitchProfile}
+      />
+    );
   }
 
   const profile = getProfileById(session?.profileId ?? null);
@@ -217,6 +267,43 @@ export default function App() {
                 </div>
               </div>
             ))}
+
+            <div className="app-soft rounded-xl border border-emerald-500/40 p-4">
+              <div className="flex items-center gap-3.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-sm font-bold text-slate-950">
+                  C
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 font-semibold">
+                    Commun
+                    <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-400">
+                      Partagé
+                    </span>
+                  </div>
+                  <div className="truncate text-xs" style={{ color: 'var(--text-muted)' }}>
+                    Prix carburants, ressources &amp; métiers
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleSelectCommun('edit')}
+                  className="flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-emerald-500 px-3 py-2 text-xs font-semibold text-slate-950 transition hover:bg-emerald-400"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                  Éditer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSelectCommun('readonly')}
+                  className="app-chip flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold"
+                >
+                  <Eye className="h-3.5 w-3.5" />
+                  Lecture seule
+                </button>
+              </div>
+            </div>
           </div>
 
           <p className="mt-5 text-center text-[11px]" style={{ color: 'var(--text-faint)' }}>
@@ -400,6 +487,7 @@ function BreedingWorkspace({
 
   const readOnly = mode === 'readonly';
   const store = useBreedingStore(profile.id, readOnly, pin, onInvalidPin);
+  const shared = useSharedStore(pin, onInvalidPin, readOnly);
   const syncInfo = SYNC_LABEL[store.syncStatus];
   const catalog = useMemo(() => getCatalog(species), [species]);
   const speciesMounts = useMemo(
@@ -745,6 +833,15 @@ function BreedingWorkspace({
             onMarkNotified={store.markEnclosNotified}
             onAdvanceStage={store.advanceEnclosStage}
             onValidateBatch={store.validateEnclosBatchFeconde}
+          />
+        )}
+        {tab === 'inventory' && (
+          <InventoryPage
+            profileId={profile.id}
+            profileName={profile.name}
+            inventory={shared.state.inventories[profile.id]}
+            readOnly={readOnly}
+            onSetCell={shared.setInventoryCell}
           />
         )}
         {tab === 'strategy' && (

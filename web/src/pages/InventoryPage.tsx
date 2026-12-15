@@ -1,0 +1,181 @@
+import {
+  BREEDING_ITEMS,
+  BREEDING_SIZES,
+  computeColumnTotals,
+  formatKamas,
+  T1_THRESHOLD,
+  T2_THRESHOLD,
+  type InventoryGridState,
+} from '../core/carburants';
+import type { ProfileId } from '../core/profiles';
+
+interface Props {
+  profileId: ProfileId;
+  profileName: string;
+  inventory: InventoryGridState;
+  readOnly?: boolean;
+  onSetCell: (
+    profileId: ProfileId,
+    series: 't1' | 't2',
+    rowIdx: number,
+    colIdx: number,
+    value: number
+  ) => void;
+}
+
+export function InventoryPage({
+  profileId,
+  profileName,
+  inventory,
+  readOnly = false,
+  onSetCell,
+}: Props) {
+  const seriesList: Array<{ key: 't1' | 't2'; label: string; threshold: number }> = [
+    { key: 't1', label: 'Série T1', threshold: T1_THRESHOLD },
+    { key: 't2', label: 'Série T2', threshold: T2_THRESHOLD },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-semibold">Inventaire — {profileName}</h2>
+          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            Stock d&apos;objets d&apos;élevage (seuils : T1 ≥ {T1_THRESHOLD} pts pondérés • T2 ≥{' '}
+            {T2_THRESHOLD} pts pondérés)
+          </p>
+        </div>
+      </div>
+
+      {/* Summary cards */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+        {BREEDING_ITEMS.map((item, colIdx) => {
+          const t1 = computeColumnTotals(inventory.t1, colIdx);
+          const t2 = computeColumnTotals(inventory.t2, colIdx);
+          const ok1 = t1.weighted >= T1_THRESHOLD;
+          const ok2 = t2.weighted >= T2_THRESHOLD;
+          return (
+            <div key={item} className="app-card rounded-xl p-3 space-y-1.5">
+              <div className="truncate text-xs font-semibold">{item}</div>
+              <div className="flex items-center justify-between text-xs tabular-nums">
+                <span style={{ color: 'var(--text-muted)' }}>T1</span>
+                <span className={ok1 ? 'font-medium text-emerald-500' : 'font-medium text-rose-400'}>
+                  {formatKamas(t1.pts)} {ok1 ? '👍' : '👎'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-xs tabular-nums">
+                <span style={{ color: 'var(--text-muted)' }}>T2</span>
+                <span className={ok2 ? 'font-medium text-emerald-500' : 'font-medium text-rose-400'}>
+                  {formatKamas(t2.pts)} {ok2 ? '👍' : '👎'}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Series tables */}
+      {seriesList.map(({ key, label, threshold }) => {
+        const grid = inventory[key];
+        return (
+          <div key={key} className="app-card overflow-hidden rounded-2xl">
+            <div
+              className="flex items-center justify-between border-b px-4 py-2.5"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              <span className="text-xs font-semibold">
+                {label} — {profileName}
+              </span>
+              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                Seuil : {threshold} pts pondérés
+              </span>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead
+                  className="border-b"
+                  style={{
+                    backgroundColor: 'var(--surface-2)',
+                    borderColor: 'var(--border)',
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  <tr>
+                    <th className="px-3 py-2 text-left font-medium">Taille</th>
+                    {BREEDING_ITEMS.map((item) => (
+                      <th key={item} className="px-2 py-2 text-right font-medium">
+                        {item}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
+                  {BREEDING_SIZES.map((size, rowIdx) => (
+                    <tr key={size.label}>
+                      <td className="whitespace-nowrap px-3 py-2 font-medium">
+                        {size.label}{' '}
+                        <span className="font-normal" style={{ color: 'var(--text-faint)' }}>
+                          (×{size.pts})
+                        </span>
+                      </td>
+                      {BREEDING_ITEMS.map((_, colIdx) => {
+                        const val = grid[rowIdx]?.[colIdx] ?? 0;
+                        return (
+                          <td key={colIdx} className="px-2 py-1.5 text-right">
+                            <input
+                              type="number"
+                              min={0}
+                              disabled={readOnly}
+                              placeholder="0"
+                              value={val === 0 ? '' : val}
+                              onChange={(e) =>
+                                onSetCell(
+                                  profileId,
+                                  key,
+                                  rowIdx,
+                                  colIdx,
+                                  Number(e.target.value) || 0
+                                )
+                              }
+                              className="w-16 rounded border px-1.5 py-1 text-right text-xs tabular-nums focus:outline-none disabled:opacity-70"
+                              style={{
+                                backgroundColor: 'var(--surface-2)',
+                                borderColor: 'var(--border)',
+                                color: 'var(--text)',
+                              }}
+                            />
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                  <tr
+                    className="font-semibold"
+                    style={{ backgroundColor: 'var(--surface-2)' }}
+                  >
+                    <td className="px-3 py-2">Total {key.toUpperCase()}</td>
+                    {BREEDING_ITEMS.map((_, colIdx) => {
+                      const col = computeColumnTotals(grid, colIdx);
+                      const ok = col.weighted >= threshold;
+                      return (
+                        <td
+                          key={colIdx}
+                          className={`whitespace-nowrap px-2 py-2 text-right tabular-nums ${
+                            ok ? 'text-emerald-500' : 'text-rose-400'
+                          }`}
+                        >
+                          {formatKamas(col.pts)} {ok ? '👍' : '👎'}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

@@ -29,8 +29,10 @@ export async function verifyRemotePin(pin: string): Promise<boolean> {
   return Boolean(data);
 }
 
+export type RemoteScope = ProfileId | 'commun';
+
 export async function fetchRemoteState<T>(
-  profileId: ProfileId,
+  profileId: RemoteScope,
   pin: string
 ): Promise<T | null> {
   if (!supabase) return null;
@@ -43,7 +45,7 @@ export async function fetchRemoteState<T>(
 }
 
 export async function pushRemoteState<T>(
-  profileId: ProfileId,
+  profileId: RemoteScope,
   pin: string,
   payload: T
 ): Promise<void> {

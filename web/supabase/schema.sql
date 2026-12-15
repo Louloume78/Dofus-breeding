@@ -6,7 +6,7 @@ create extension if not exists pgcrypto;
 
 -- 1. Table principale (les données d'élevage)
 create table if not exists public.breeding_state (
-  profile_id text primary key check (profile_id in ('louis', 'vincent')),
+  profile_id text primary key check (profile_id in ('louis', 'vincent', 'commun')),
   data jsonb not null,
   updated_at timestamptz not null default now()
 );
@@ -64,7 +64,7 @@ begin
     raise exception 'PIN invalide' using errcode = '42501';
   end if;
 
-  if p_profile_id not in ('louis', 'vincent') then
+  if p_profile_id not in ('louis', 'vincent', 'commun') then
     raise exception 'Profil invalide' using errcode = '22023';
   end if;
 
@@ -91,7 +91,7 @@ begin
     raise exception 'PIN invalide' using errcode = '42501';
   end if;
 
-  if p_profile_id not in ('louis', 'vincent') then
+  if p_profile_id not in ('louis', 'vincent', 'commun') then
     raise exception 'Profil invalide' using errcode = '22023';
   end if;
 

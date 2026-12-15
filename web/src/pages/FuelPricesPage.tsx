@@ -3,6 +3,7 @@ import { ArrowRight, Check, PackagePlus, Sparkles } from 'lucide-react';
 import {
   BREEDING_ITEMS,
   BREEDING_SIZES,
+  computeColumnTotals,
   effectToItemIndex,
   evaluateFuels,
   formatKamas,
@@ -16,6 +17,8 @@ import {
   getOldestIngredientTimestamp,
   legacyRequiredTierToFilter,
   suggestInventorySeries,
+  T1_THRESHOLD,
+  T2_THRESHOLD,
   type FuelEffect,
   type FuelMarketPrice,
   type FuelSettings,
@@ -123,7 +126,7 @@ export function FuelPricesPage({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="space-y-1">
             <span className="block text-xs" style={{ color: 'var(--text-muted)' }}>
-              Bourse disponible (k)
+              Bourse disponible (₭)
             </span>
             <input
               type="number"
@@ -248,6 +251,60 @@ export function FuelPricesPage({
             );
           })}
         </div>
+
+        {/* Stock breakdown by profile for the selected effect */}
+        {(() => {
+          const colIdx = effectToItemIndex(fuelSettings.selectedEffect);
+          const profiles: Array<{ id: ProfileId; name: string }> = [
+            { id: 'louis', name: 'Louis' },
+            { id: 'vincent', name: 'Vincent' },
+          ];
+          return (
+            <div
+              className="grid grid-cols-1 gap-2 border-t pt-3 sm:grid-cols-2"
+              style={{ borderColor: 'var(--border)' }}
+            >
+              {profiles.map((prof) => {
+                const inv = state.inventories[prof.id];
+                const t1 = computeColumnTotals(inv.t1, colIdx);
+                const t2 = computeColumnTotals(inv.t2, colIdx);
+                const t3 = computeColumnTotals(inv.t3, colIdx);
+                const ok1 = t1.weighted >= T1_THRESHOLD;
+                const ok23 = t2.weighted + t3.weighted >= T2_THRESHOLD;
+                return (
+                  <div
+                    key={prof.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-xs"
+                    style={{
+                      backgroundColor: 'var(--surface-2)',
+                      borderColor: 'var(--border)',
+                    }}
+                  >
+                    <span className="font-semibold">
+                      Stock {fuelSettings.selectedEffect} — {prof.name}
+                    </span>
+                    <div className="flex flex-wrap items-center gap-3 tabular-nums">
+                      <span className={`inline-flex items-center gap-1.5 font-medium ${ok1 ? 'text-emerald-500' : 'text-rose-400'}`}>
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${ok1 ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                        T1 : {formatKamas(t1.pts)}
+                      </span>
+                      <span style={{ color: 'var(--text-muted)' }}>
+                        T2 : {formatKamas(t2.pts)}
+                      </span>
+                      <span style={{ color: 'var(--text-muted)' }}>
+                        T3 : {formatKamas(t3.pts)}
+                      </span>
+                      <span className={`inline-flex items-center gap-1.5 font-medium ${ok23 ? 'text-emerald-500' : 'text-rose-400'}`}>
+                        <span className={`h-2 w-2 shrink-0 rounded-full ${ok23 ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                        T2+T3 : {formatKamas(t2.pts + t3.pts)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
       </div>
 
       {/* Recommendation Card */}

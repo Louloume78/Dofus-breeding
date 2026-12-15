@@ -206,7 +206,7 @@ export function ResourcesPage({
                   <th className="px-3 py-2 text-left font-medium">Ressource</th>
                   <th className="px-3 py-2 text-left font-medium">Effet</th>
                   <th className="px-3 py-2 text-right font-medium">Niv craft</th>
-                  <th className="px-3 py-2 text-right font-medium">Prix unitaire (k)</th>
+                  <th className="px-3 py-2 text-right font-medium">Prix unitaire (₭)</th>
                   <th className="px-3 py-2 text-right font-medium">Actualisé</th>
                   {!readOnly && (
                     <th className="px-2 py-2 text-center font-medium" title="Confirmer comme vérifié">

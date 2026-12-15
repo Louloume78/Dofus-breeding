@@ -823,7 +823,6 @@ function BreedingWorkspace({
             catalog={catalog}
             goals={store.goals}
             unlockedDefIds={store.unlockedDefIds}
-            inventories={shared.state.inventories}
             viewMode={viewMode}
             onSetBreederLevel={store.setBreederLevel}
             onAssignMounts={store.assignMountsToEnclos}

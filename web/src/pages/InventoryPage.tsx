@@ -62,8 +62,9 @@ export function InventoryPage({
               <div className="truncate text-xs font-semibold">{item}</div>
               <div className="flex items-center justify-between text-xs tabular-nums">
                 <span style={{ color: 'var(--text-muted)' }}>T1</span>
-                <span className={ok1 ? 'font-medium text-emerald-500' : 'font-medium text-rose-400'}>
-                  {formatKamas(t1.pts)} {ok1 ? '👍' : '👎'}
+                <span className={`inline-flex items-center gap-1.5 font-medium ${ok1 ? 'text-emerald-500' : 'text-rose-400'}`}>
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${ok1 ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                  {formatKamas(t1.pts)}
                 </span>
               </div>
               <div className="flex items-center justify-between text-xs tabular-nums">
@@ -83,8 +84,9 @@ export function InventoryPage({
                 style={{ borderColor: 'var(--border)' }}
               >
                 <span style={{ color: 'var(--text-muted)' }}>T2+T3</span>
-                <span className={ok23 ? 'font-medium text-emerald-500' : 'font-medium text-rose-400'}>
-                  {formatKamas(t2.pts + t3.pts)} {ok23 ? '👍' : '👎'}
+                <span className={`inline-flex items-center gap-1.5 font-medium ${ok23 ? 'text-emerald-500' : 'text-rose-400'}`}>
+                  <span className={`h-2 w-2 shrink-0 rounded-full ${ok23 ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                  {formatKamas(t2.pts + t3.pts)}
                 </span>
               </div>
             </div>
@@ -191,7 +193,14 @@ export function InventoryPage({
                           }`}
                           title={isT1 ? undefined : `T2+T3 pondéré : ${combinedWeighted} / ${T2_THRESHOLD}`}
                         >
-                          {formatKamas(col.pts)} {isT1 ? (ok ? '👍' : '👎') : (ok ? '✓' : '·')}
+                          <span className="inline-flex items-center justify-end gap-1.5">
+                            <span
+                              className={`h-2 w-2 shrink-0 rounded-full ${
+                                ok ? 'bg-emerald-500' : 'bg-rose-500'
+                              }`}
+                            />
+                            {formatKamas(col.pts)}
+                          </span>
                         </td>
                       );
                     })}

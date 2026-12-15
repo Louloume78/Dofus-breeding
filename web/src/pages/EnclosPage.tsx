@@ -15,13 +15,6 @@ import {
 } from 'lucide-react';
 import type { Enclos, FuelTierMix, Goal, MountDefinition, MountInstance, Species } from '../core/types';
 import type { ViewMode } from '../core/uiPrefs';
-import type { ProfileId } from '../core/profiles';
-import {
-  BREEDING_ITEMS,
-  computeColumnTotals,
-  formatKamas,
-  type InventoryGridState,
-} from '../core/carburants';
 import {
   BASE_GAUGE_POINTS,
   ENCLOS_CAPACITY,
@@ -49,7 +42,6 @@ interface Props {
   catalog: MountDefinition[];
   goals: Goal[];
   unlockedDefIds: string[];
-  inventories?: Record<ProfileId, InventoryGridState>;
   viewMode: ViewMode;
   onSetBreederLevel: (lvl: number) => void;
   onAssignMounts: (enclosId: number, mountIds: string[]) => void;
@@ -100,7 +92,6 @@ export function EnclosPage({
   catalog,
   goals,
   unlockedDefIds,
-  inventories,
   viewMode,
   onSetBreederLevel,
   onAssignMounts,
@@ -509,54 +500,6 @@ export function EnclosPage({
                         );
                       })}
                     </div>
-
-                    {inventories && (
-                      <div
-                        className="border-t pt-2 space-y-1.5"
-                        style={{ borderColor: 'var(--border)' }}
-                      >
-                        <div
-                          className="text-[10px] font-semibold uppercase tracking-wide"
-                          style={{ color: 'var(--text-faint)' }}
-                        >
-                          Stock en inventaire (pts) — détail par profil
-                        </div>
-                        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-                          {BREEDING_ITEMS.map((item, colIdx) => {
-                            const l1 = computeColumnTotals(inventories.louis.t1, colIdx).pts;
-                            const l2 = computeColumnTotals(inventories.louis.t2, colIdx).pts;
-                            const l3 = computeColumnTotals(inventories.louis.t3, colIdx).pts;
-                            const v1 = computeColumnTotals(inventories.vincent.t1, colIdx).pts;
-                            const v2 = computeColumnTotals(inventories.vincent.t2, colIdx).pts;
-                            const v3 = computeColumnTotals(inventories.vincent.t3, colIdx).pts;
-                            return (
-                              <div
-                                key={item}
-                                className="rounded-lg border px-2 py-1 text-[10px]"
-                                style={{
-                                  backgroundColor: 'var(--surface)',
-                                  borderColor: 'var(--border)',
-                                }}
-                              >
-                                <div className="truncate font-semibold">{item}</div>
-                                <div className="flex justify-between gap-1 tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                                  <span>Louis</span>
-                                  <span>
-                                    T1:{formatKamas(l1)} · T2:{formatKamas(l2)} · T3:{formatKamas(l3)}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between gap-1 tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                                  <span>Vincent</span>
-                                  <span>
-                                    T1:{formatKamas(v1)} · T2:{formatKamas(v2)} · T3:{formatKamas(v3)}
-                                  </span>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
                   </div>
 
                   {/* Assigned mounts (Visual Slots OR Fast Chips) */}

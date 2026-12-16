@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BarChart3, AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
-import type { BreedingStatEntry, Species } from '../core/types';
+import type { BreedingEvent, BreedingStatEntry, MountInstance, Species } from '../core/types';
 import { PROFILES, type ProfileId } from '../core/profiles';
-import { aggregateBreedingStats } from '../core/historyStats';
+import { aggregateBreedingStats, backfillBreedingStats } from '../core/historyStats';
+import { getCatalog } from '../data';
 import { fetchRemoteState, isSupabaseConfigured } from '../core/supabase';
 import { loadProfileBreedingStats } from '../store/useBreedingStore';
 
@@ -28,6 +29,7 @@ export function StatsPage({ species, activeProfileId, activeProfileStats, pin = 
   const [scope, setScope] = useState<AccountScope>(activeProfileId);
   const [remoteStats, setRemoteStats] = useState<Partial<Record<ProfileId, BreedingStatEntry[]>>>({});
   const [loadingRemote, setLoadingRemote] = useState(false);
+  const [remoteError, setRemoteError] = useState(false);
 
   useEffect(() => {
     if (!isSupabaseConfigured || !pin) return;
@@ -36,12 +38,22 @@ export function StatsPage({ species, activeProfileId, activeProfileStats, pin = 
 
     let cancelled = false;
     setLoadingRemote(true);
+    setRemoteError(false);
     Promise.all(
       otherProfiles.map(async (p) => {
         try {
-          const data = await fetchRemoteState<{ breedingStats?: BreedingStatEntry[] }>(p.id, pin);
-          return [p.id, data?.breedingStats ?? []] as const;
+          const data = await fetchRemoteState<{
+            breedingStats?: BreedingStatEntry[];
+            history?: BreedingEvent[];
+            mounts?: MountInstance[];
+          }>(p.id, pin);
+          const rawStats = Array.isArray(data?.breedingStats) ? data.breedingStats : [];
+          const history = Array.isArray(data?.history) ? data.history : [];
+          const mounts = Array.isArray(data?.mounts) ? data.mounts : [];
+          const computed = backfillBreedingStats(history, rawStats, mounts, getCatalog);
+          return [p.id, computed] as const;
         } catch {
+          setRemoteError(true);
           return [p.id, loadProfileBreedingStats(p.id)] as const;
         }
       })
@@ -126,7 +138,9 @@ export function StatsPage({ species, activeProfileId, activeProfileStats, pin = 
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
             {loadingRemote && scope !== activeProfileId
               ? 'Chargement des statistiques…'
-              : 'Aucune statistique enregistrée pour cette sélection.'}
+              : remoteError && scope !== activeProfileId
+                ? 'Impossible de charger les statistiques distantes de ce profil.'
+                : 'Aucune statistique enregistrée pour cette sélection.'}
           </p>
         </div>
       ) : (

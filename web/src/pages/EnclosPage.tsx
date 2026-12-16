@@ -30,6 +30,7 @@ import {
 } from '../core/enclos';
 import { resolveInstanceGps } from '../core/genetics';
 import { formatMountRef, normalizeText } from '../core/codes';
+import { SPECIES_META } from '../data';
 import { GenBadge, GpLabel, SexBadge } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
 
@@ -40,6 +41,8 @@ interface Props {
   enclos: Enclos[];
   mounts: MountInstance[];
   catalog: MountDefinition[];
+  allMounts?: MountInstance[];
+  allCatalog?: MountDefinition[];
   goals: Goal[];
   unlockedDefIds: string[];
   viewMode: ViewMode;
@@ -90,6 +93,8 @@ export function EnclosPage({
   enclos,
   mounts,
   catalog,
+  allMounts,
+  allCatalog,
   goals,
   unlockedDefIds,
   viewMode,
@@ -110,9 +115,18 @@ export function EnclosPage({
   const [addTarget, setAddTarget] = useState<number | null>(null);
   const [pickedIds, setPickedIds] = useState<string[]>([]);
   const [modalSearch, setModalSearch] = useState('');
+  const [batchFeedback, setBatchFeedback] = useState<string | null>(null);
 
   const byDefId = useMemo(() => new Map(catalog.map((d) => [d.id, d])), [catalog]);
   const byInstId = useMemo(() => new Map(mounts.map((m) => [m.id, m])), [mounts]);
+  const allByDefId = useMemo(
+    () => new Map((allCatalog ?? catalog).map((d) => [d.id, d])),
+    [allCatalog, catalog]
+  );
+  const allByInstId = useMemo(
+    () => new Map((allMounts ?? mounts).map((m) => [m.id, m])),
+    [allMounts, mounts]
+  );
 
   const assignedSet = useMemo(() => {
     const s = new Set<string>();
@@ -300,6 +314,19 @@ export function EnclosPage({
         </span>
       </div>
 
+      {batchFeedback && (
+        <div
+          className="rounded-xl border px-3.5 py-2 text-xs font-medium"
+          style={{
+            backgroundColor: 'var(--state-feconde-bg)',
+            borderColor: 'var(--state-feconde-bd)',
+            color: 'var(--state-feconde-fg)',
+          }}
+        >
+          {batchFeedback}
+        </div>
+      )}
+
       {/* Enclos Grid */}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         {enclos.map((e) => {
@@ -317,7 +344,7 @@ export function EnclosPage({
               : 0;
           const freeSlots = Math.max(0, ENCLOS_CAPACITY - e.mountIds.length);
           const resolvedMounts = e.mountIds
-            .map((mid) => byInstId.get(mid))
+            .map((mid) => allByInstId.get(mid))
             .filter((m): m is MountInstance => Boolean(m));
 
           return (
@@ -531,8 +558,8 @@ export function EnclosPage({
                     {viewMode === 'visual' ? (
                       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
                         {resolvedMounts.map((m) => {
-                          const def = byDefId.get(m.defId);
-                          const gps = resolveInstanceGps(m, byInstId, byDefId);
+                          const def = allByDefId.get(m.defId);
+                          const gps = resolveInstanceGps(m, allByInstId, allByDefId);
                           const gpTitle = gps.isEmpty
                             ? 'GP non renseignés'
                             : `${gps.isFallback ? 'GP (recette) : ' : 'GP : '}${gps.gp1?.name ?? '?'} · ${gps.gp2?.name ?? '?'}`;
@@ -542,6 +569,14 @@ export function EnclosPage({
                               title={`${def?.name ?? m.defId} (${formatMountRef(m)} · GNNS ${m.code}) — ${gpTitle}`}
                               className="app-soft group relative flex flex-col items-center gap-1 rounded-xl p-2 text-center"
                             >
+                              {m.species !== species && (
+                                <span
+                                  className="absolute top-1 left-1 rounded bg-white/10 px-1 py-0.2 text-[9px] font-bold"
+                                  style={{ color: 'var(--text-muted)' }}
+                                >
+                                  {SPECIES_META[m.species].short}
+                                </span>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => onRemoveMount(e.id, m.id)}
@@ -551,7 +586,7 @@ export function EnclosPage({
                               >
                                 <X className="h-3 w-3" />
                               </button>
-                              <MountAvatar species={species} name={def?.name ?? m.defId} size="md" />
+                              <MountAvatar species={m.species} name={def?.name ?? m.defId} size="md" />
                               <span className="w-full truncate font-mono text-[10px] font-semibold">
                                 {formatMountRef(m)}
                               </span>
@@ -587,8 +622,8 @@ export function EnclosPage({
                     ) : (
                       <div className="flex flex-wrap gap-1.5">
                         {resolvedMounts.map((m) => {
-                          const def = byDefId.get(m.defId);
-                          const gps = resolveInstanceGps(m, byInstId, byDefId);
+                          const def = allByDefId.get(m.defId);
+                          const gps = resolveInstanceGps(m, allByInstId, allByDefId);
                           const gpTitle = gps.isEmpty
                             ? 'GP non renseignés'
                             : `${gps.isFallback ? 'GP (recette) : ' : 'GP : '}${gps.gp1?.name ?? '?'} · ${gps.gp2?.name ?? '?'}`;
@@ -598,7 +633,15 @@ export function EnclosPage({
                               title={gpTitle}
                               className="app-soft inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs"
                             >
-                              <MountAvatar species={species} name={def?.name ?? m.defId} size="xs" />
+                              <MountAvatar species={m.species} name={def?.name ?? m.defId} size="xs" />
+                              {m.species !== species && (
+                                <span
+                                  className="rounded bg-white/10 px-1 text-[9px] font-bold"
+                                  style={{ color: 'var(--text-muted)' }}
+                                >
+                                  {SPECIES_META[m.species].short}
+                                </span>
+                              )}
                               <span className="font-mono font-semibold" style={{ color: 'var(--sp-text)' }} title={`GNNS : ${m.code}`}>
                                 {formatMountRef(m)}
                               </span>
@@ -679,7 +722,13 @@ export function EnclosPage({
                     <button
                       type="button"
                       disabled={e.mountIds.length === 0}
-                      onClick={() => onValidateBatch(e.id)}
+                      onClick={() => {
+                        onValidateBatch(e.id);
+                        setBatchFeedback(
+                          `${e.label} passé en féconde · -20k pts déduits (Endurance, Maturité, Amour)`
+                        );
+                        window.setTimeout(() => setBatchFeedback(null), 4500);
+                      }}
                       className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40"
                       style={
                         isDone && (e.stage ?? 1) === 2

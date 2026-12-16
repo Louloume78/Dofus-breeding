@@ -5,9 +5,11 @@ import type {
   FuelSettings,
   InventoryGridState,
   InventorySeries,
+  OptimakinaMarketPrice,
   SharedState,
 } from '../core/carburants';
-import { legacyRequiredTierToFilter } from '../core/carburants';
+import { BREEDING_SIZES, legacyRequiredTierToFilter } from '../core/carburants';
+import type { FuelTierMix } from '../core/types';
 import type { ProfileId } from '../core/profiles';
 import {
   fetchRemoteState,
@@ -168,6 +170,35 @@ function normalizeSharedState(parsed: Partial<SharedState> | null | undefined): 
     },
   };
 
+  const optimakinaMarketPrices: Record<string, OptimakinaMarketPrice> = {};
+  if (parsed.optimakinaMarketPrices && typeof parsed.optimakinaMarketPrices === 'object') {
+    for (const [k, v] of Object.entries(parsed.optimakinaMarketPrices)) {
+      if (v && typeof v === 'object') {
+        const clean = (x: unknown): number | null =>
+          typeof x === 'number' && Number.isFinite(x) && x > 0 ? Math.round(x) : null;
+        optimakinaMarketPrices[k] = {
+          p1: clean(v.p1),
+          p10: clean(v.p10),
+        };
+      }
+    }
+  }
+
+  const optimakinaFieldTimestamps: Record<string, Partial<Record<keyof OptimakinaMarketPrice, string>>> = {};
+  if (parsed.optimakinaFieldTimestamps && typeof parsed.optimakinaFieldTimestamps === 'object') {
+    for (const [id, entry] of Object.entries(parsed.optimakinaFieldTimestamps)) {
+      if (entry && typeof entry === 'object') {
+        const cleaned: Partial<Record<keyof OptimakinaMarketPrice, string>> = {};
+        for (const f of ['p1', 'p10'] as const) {
+          if (typeof entry[f] === 'string' && entry[f]!.length > 0) {
+            cleaned[f] = entry[f];
+          }
+        }
+        optimakinaFieldTimestamps[id] = cleaned;
+      }
+    }
+  }
+
   return {
     version: 1,
     resourcePrices,
@@ -175,6 +206,8 @@ function normalizeSharedState(parsed: Partial<SharedState> | null | undefined): 
     fuelMarketPrices,
     fuelFieldTimestamps,
     effectTimestamps,
+    optimakinaMarketPrices,
+    optimakinaFieldTimestamps,
     fuelSettings,
     characterLevels,
     professions,
@@ -520,12 +553,124 @@ export function useSharedStore(
     [state.inventories, setInventoryCell]
   );
 
+  const setOptimakinaPrice = useCallback(
+    (resultId: string, field: keyof OptimakinaMarketPrice, value: number | null) => {
+      const cleaned = value !== null && Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+      const nowIso = new Date().toISOString();
+      mutate((prev) => {
+        const existing = prev.optimakinaMarketPrices?.[resultId] ?? { p1: null, p10: null };
+        const existingTs = prev.optimakinaFieldTimestamps?.[resultId] ?? {};
+        const nextTs = { ...existingTs };
+        if (cleaned !== null) {
+          nextTs[field] = nowIso;
+        } else {
+          delete nextTs[field];
+        }
+        return {
+          ...prev,
+          optimakinaMarketPrices: {
+            ...(prev.optimakinaMarketPrices ?? {}),
+            [resultId]: {
+              ...existing,
+              [field]: cleaned,
+            },
+          },
+          optimakinaFieldTimestamps: {
+            ...(prev.optimakinaFieldTimestamps ?? {}),
+            [resultId]: nextTs,
+          },
+        };
+      });
+    },
+    [mutate]
+  );
+
+  const touchOptimakinaRow = useCallback(
+    (resultId: string) => {
+      const nowIso = new Date().toISOString();
+      mutate((prev) => {
+        const existing = prev.optimakinaMarketPrices?.[resultId] ?? { p1: null, p10: null };
+        const existingTs = prev.optimakinaFieldTimestamps?.[resultId] ?? {};
+        const nextTs = { ...existingTs };
+        for (const f of ['p1', 'p10'] as const) {
+          if (existing[f] !== null && existing[f]! > 0) {
+            nextTs[f] = nowIso;
+          }
+        }
+        return {
+          ...prev,
+          optimakinaFieldTimestamps: {
+            ...(prev.optimakinaFieldTimestamps ?? {}),
+            [resultId]: nextTs,
+          },
+        };
+      });
+    },
+    [mutate]
+  );
+
+  const deductInventoryPoints = useCallback(
+    (profileId: ProfileId, tierMix: FuelTierMix, colIndices: number[], pointsPerCol: number) => {
+      if (pointsPerCol <= 0 || colIndices.length === 0) return;
+      mutate((prev) => {
+        const inv = prev.inventories[profileId];
+        const nextInv: InventoryGridState = {
+          t1: inv.t1.map((row) => [...row]),
+          t2: inv.t2.map((row) => [...row]),
+          t3: inv.t3.map((row) => [...row]),
+        };
+
+        // Preferred series order based on enclos tierMix, then remaining series
+        const preferredSeries: InventorySeries[] = [];
+        if (tierMix.tier2 > 0) preferredSeries.push('t2');
+        if (tierMix.tier3 + tierMix.tier4 > 0) preferredSeries.push('t3');
+        for (const s of ['t2', 't3', 't1'] as const) {
+          if (!preferredSeries.includes(s)) preferredSeries.push(s);
+        }
+
+        for (const colIdx of colIndices) {
+          let remaining = pointsPerCol;
+          // Build candidate cells ordered by preferred series, then smallest stock (qty * pts) first
+          for (const series of preferredSeries) {
+            if (remaining <= 0) break;
+            const grid = nextInv[series];
+            const cells = Array.from({ length: BREEDING_SIZES.length }, (_, r) => ({
+              r,
+              qty: grid[r]?.[colIdx] ?? 0,
+              pts: BREEDING_SIZES[r].pts,
+            }))
+              .filter((c) => c.qty > 0)
+              .sort((a, b) => a.qty * a.pts - b.qty * b.pts || a.pts - b.pts);
+
+            for (const cell of cells) {
+              if (remaining <= 0) break;
+              const take = Math.min(cell.qty, Math.ceil(remaining / cell.pts));
+              grid[cell.r][colIdx] = cell.qty - take;
+              remaining = Math.max(0, remaining - take * cell.pts);
+            }
+          }
+        }
+
+        return {
+          ...prev,
+          inventories: {
+            ...prev.inventories,
+            [profileId]: nextInv,
+          },
+        };
+      });
+    },
+    [mutate]
+  );
+
   return {
     state,
     syncStatus,
     setFuelMarketPrice,
     touchFuelRow,
     touchFuelEffect,
+    setOptimakinaPrice,
+    touchOptimakinaRow,
     setResourcePrice,
     touchResource,
     updateFuelSettings,
@@ -533,5 +678,6 @@ export function useSharedStore(
     setCharacterLevel,
     setInventoryCell,
     addInventoryQuantity,
+    deductInventoryPoints,
   };
 }

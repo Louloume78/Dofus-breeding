@@ -1,4 +1,5 @@
 import type { ProfileId } from './profiles';
+import type { Species } from './types';
 
 export type FuelEffect =
   | 'Maturité'
@@ -140,6 +141,27 @@ export interface InventoryGridState {
   t3: number[][]; // 5 sizes x 6 item types
 }
 
+export interface OptimakinaIngredient {
+  id: number;
+  name: string;
+  qty: number;
+}
+
+export interface OptimakinaDefinition {
+  resultId: number;
+  name: string;
+  level: number;
+  job: string;
+  species: Species;
+  gen: number;
+  ingredients: OptimakinaIngredient[];
+}
+
+export interface OptimakinaMarketPrice {
+  p1: number | null;
+  p10: number | null;
+}
+
 export interface SharedState {
   version: 1;
   resourcePrices: Record<string, number>;
@@ -147,6 +169,8 @@ export interface SharedState {
   fuelMarketPrices: Record<string, FuelMarketPrice>;
   fuelFieldTimestamps: Record<string, Partial<Record<keyof FuelMarketPrice, string>>>;
   effectTimestamps: Partial<Record<FuelEffect, string>>;
+  optimakinaMarketPrices?: Record<string, OptimakinaMarketPrice>;
+  optimakinaFieldTimestamps?: Record<string, Partial<Record<keyof OptimakinaMarketPrice, string>>>;
   fuelSettings: FuelSettings;
   characterLevels: Record<ProfileId, number>;
   professions: ProfessionEntry[];
@@ -221,6 +245,26 @@ export function computeCraftCost(
       missing.push(ing);
     } else {
       sum += p;
+    }
+  }
+  return { total: missing.length > 0 ? null : sum, missing };
+}
+
+export function computeOptimakinaCraftCost(
+  def: OptimakinaDefinition,
+  resourcePrices: Record<string, number>
+): { total: number | null; missing: string[] } {
+  if (def.ingredients.length === 0) {
+    return { total: null, missing: [] };
+  }
+  let sum = 0;
+  const missing: string[] = [];
+  for (const ing of def.ingredients) {
+    const p = resourcePrices[ing.name];
+    if (!p || p <= 0) {
+      missing.push(ing.name);
+    } else {
+      sum += p * ing.qty;
     }
   }
   return { total: missing.length > 0 ? null : sum, missing };

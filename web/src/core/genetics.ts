@@ -57,15 +57,15 @@ export const GENETICS_CONFIG = {
   LEVEL_BONUS_PER_LVL: 0.15,
   /** Hypothèse projet : toutes les montures sont niveau 1 -> 30,30 % */
   ASSUMED_LEVEL: 1,
-  /** Poids d'un parent direct dans sa lignée (observé sur capture 2 : 8:3 = (5+3):3) */
+  /** Poids d'un parent direct dans sa lignée (observé : 8:3 = (5+3):3 et 15:9:2) */
   PARENT_WEIGHT: 5,
   /** Poids d'un grand-parent dans sa lignée */
   GP_WEIGHT: 3,
-  /** Facteur d'avantage d'une monture pure vs hybride en GP (observé : ~4x) */
-  PURE_GP_FACTOR: 2,
-  HYBRID_GP_FACTOR: 0.5,
-  /** Pondération des 3 contributions hors cible (observé sur capture 2 : 32:27:27) */
-  PURE_SIDE_BOOST: 32 / 27,
+  /** Facteur d'un grand-parent pur vs hybride (observé sur DD 4022/6021 : 9:2, mais 1:1 sur VK 2012) */
+  PURE_GP_FACTOR: 1,
+  HYBRID_GP_FACTOR: 2 / 9,
+  /** Pondération entre lignées hors cible (observé 1:1 sur DD 6011×4022 et 6021×1012 ; 3:2 sur VK 1051×2012) */
+  PURE_SIDE_BOOST: 1,
   /** Poids des croisements entre lignées */
   CROSS_WEIGHT: 1,
 } as const;

@@ -8,6 +8,7 @@ import {
   Moon,
   Package,
   Pencil,
+  Sparkles,
   Sun,
 } from 'lucide-react';
 import type { AccessMode } from '../core/profiles';
@@ -16,10 +17,12 @@ import { isSupabaseConfigured } from '../core/supabase';
 import type { SyncStatus } from '../store/useBreedingStore';
 import { useSharedStore } from '../store/useSharedStore';
 import { FuelPricesPage } from './FuelPricesPage';
+import { OptimakinaPage } from './OptimakinaPage';
 import { ResourcesPage } from './ResourcesPage';
+import { MakinaResourcesPage } from './MakinaResourcesPage';
 import { ProfessionsPage } from './ProfessionsPage';
 
-type CommunTabId = 'fuel' | 'resources' | 'professions';
+type CommunTabId = 'fuel' | 'optimakina' | 'resources' | 'makina-resources' | 'professions';
 
 const COMMUN_TABS: Array<{
   id: CommunTabId;
@@ -27,7 +30,9 @@ const COMMUN_TABS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'fuel', label: 'Prix Carburants', icon: Flame },
+  { id: 'optimakina', label: 'Optimakina', icon: Sparkles },
   { id: 'resources', label: 'Ressources & Recettes', icon: Package },
+  { id: 'makina-resources', label: 'Ressources Optimakina', icon: Package },
   { id: 'professions', label: 'Niveaux & Métiers', icon: GraduationCap },
 ];
 
@@ -63,6 +68,10 @@ export function CommunWorkspace({
     label: string;
     ingredients: string[];
   } | null>(null);
+  const [makinaRecipeFilter, setMakinaRecipeFilter] = useState<{
+    label: string;
+    ingredients: string[];
+  } | null>(null);
   const readOnly = mode === 'readonly';
   const shared = useSharedStore(pin, onInvalidPin, readOnly);
   const syncMeta = SYNC_LABEL[shared.syncStatus];
@@ -70,6 +79,11 @@ export function CommunWorkspace({
   function handleInspectIngredients(ingredients: string[], recipeLabel: string) {
     setRecipeFilter({ label: recipeLabel, ingredients });
     setTab('resources');
+  }
+
+  function handleInspectMakinaIngredients(ingredients: string[], recipeLabel: string) {
+    setMakinaRecipeFilter({ label: recipeLabel, ingredients });
+    setTab('makina-resources');
   }
 
   return (
@@ -201,6 +215,15 @@ export function CommunWorkspace({
             onInspectIngredients={handleInspectIngredients}
           />
         )}
+        {tab === 'optimakina' && (
+          <OptimakinaPage
+            state={shared.state}
+            readOnly={readOnly}
+            onSetPrice={shared.setOptimakinaPrice}
+            onTouchRow={shared.touchOptimakinaRow}
+            onInspectIngredients={handleInspectMakinaIngredients}
+          />
+        )}
         {tab === 'resources' && (
           <ResourcesPage
             state={shared.state}
@@ -209,6 +232,16 @@ export function CommunWorkspace({
             onTouchResource={shared.touchResource}
             recipeFilter={recipeFilter}
             onClearRecipeFilter={() => setRecipeFilter(null)}
+          />
+        )}
+        {tab === 'makina-resources' && (
+          <MakinaResourcesPage
+            state={shared.state}
+            readOnly={readOnly}
+            onSetResourcePrice={shared.setResourcePrice}
+            onTouchResource={shared.touchResource}
+            recipeFilter={makinaRecipeFilter}
+            onClearRecipeFilter={() => setMakinaRecipeFilter(null)}
           />
         )}
         {tab === 'professions' && (

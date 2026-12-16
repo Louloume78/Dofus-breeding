@@ -269,8 +269,8 @@ export function FuelPricesPage({
                 const t1 = computeColumnTotals(inv.t1, colIdx);
                 const t2 = computeColumnTotals(inv.t2, colIdx);
                 const t3 = computeColumnTotals(inv.t3, colIdx);
-                const ok1 = t1.weighted >= T1_THRESHOLD;
-                const ok23 = t2.weighted + t3.weighted >= T2_THRESHOLD;
+                const ok1 = t1.pts >= T1_THRESHOLD;
+                const ok23 = t2.pts + t3.pts >= T2_THRESHOLD;
                 return (
                   <div
                     key={prof.id}
@@ -283,17 +283,12 @@ export function FuelPricesPage({
                     <span className="font-semibold">
                       Stock {fuelSettings.selectedEffect} — {prof.name}
                     </span>
-                    <div className="flex flex-wrap items-center gap-3 tabular-nums">
+                    <div className="flex flex-wrap items-center gap-2 tabular-nums">
                       <span className={`inline-flex items-center gap-1.5 font-medium ${ok1 ? 'text-emerald-500' : 'text-rose-400'}`}>
                         <span className={`h-2 w-2 shrink-0 rounded-full ${ok1 ? 'bg-emerald-500' : 'bg-rose-500'}`} />
                         T1 : {formatKamas(t1.pts)}
                       </span>
-                      <span style={{ color: 'var(--text-muted)' }}>
-                        T2 : {formatKamas(t2.pts)}
-                      </span>
-                      <span style={{ color: 'var(--text-muted)' }}>
-                        T3 : {formatKamas(t3.pts)}
-                      </span>
+                      <span style={{ color: 'var(--text-faint)' }}>;</span>
                       <span className={`inline-flex items-center gap-1.5 font-medium ${ok23 ? 'text-emerald-500' : 'text-rose-400'}`}>
                         <span className={`h-2 w-2 shrink-0 rounded-full ${ok23 ? 'bg-emerald-500' : 'bg-rose-500'}`} />
                         T2+T3 : {formatKamas(t2.pts + t3.pts)}

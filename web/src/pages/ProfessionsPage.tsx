@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import {
   formatKamas,
   getXpForLevel,
@@ -17,6 +18,9 @@ interface Props {
 
 const CATEGORIES: Array<'all' | ProfessionCategory> = ['all', 'Récolte', 'Artisanat', 'Forgemagie'];
 
+type SortKey = 'name' | 'type' | 'vincent' | 'louis' | 'diff' | 'max';
+type SortDir = 'asc' | 'desc';
+
 export function ProfessionsPage({
   state,
   readOnly = false,
@@ -24,12 +28,79 @@ export function ProfessionsPage({
   onSetCharacterLevel,
 }: Props) {
   const [filter, setFilter] = useState<'all' | ProfessionCategory>('all');
+  const [sortKey, setSortKey] = useState<SortKey | null>(null);
+  const [sortDir, setSortDir] = useState<SortDir>('desc');
   const breeder = state.professions.find((p) => p.name === 'Éleveur');
 
-  const rows =
-    filter === 'all'
-      ? state.professions
-      : state.professions.filter((p) => p.type === filter);
+  function toggleSort(key: SortKey) {
+    if (sortKey !== key) {
+      setSortKey(key);
+      setSortDir(key === 'name' || key === 'type' ? 'asc' : 'desc');
+    } else if (sortDir === 'desc') {
+      setSortDir('asc');
+    } else if (sortDir === 'asc' && (key === 'name' || key === 'type')) {
+      setSortDir('desc');
+    } else {
+      setSortKey(null);
+    }
+  }
+
+  const rows = useMemo(() => {
+    const base =
+      filter === 'all'
+        ? state.professions
+        : state.professions.filter((p) => p.type === filter);
+    if (!sortKey) return base;
+    const mult = sortDir === 'asc' ? 1 : -1;
+    return [...base].sort((a, b) => {
+      switch (sortKey) {
+        case 'name':
+          return mult * a.name.localeCompare(b.name, 'fr');
+        case 'type':
+          return mult * (a.type.localeCompare(b.type, 'fr') || a.name.localeCompare(b.name, 'fr'));
+        case 'vincent':
+          return mult * (a.vincent - b.vincent) || a.name.localeCompare(b.name, 'fr');
+        case 'louis':
+          return mult * (a.louis - b.louis) || a.name.localeCompare(b.name, 'fr');
+        case 'diff':
+          return (
+            mult * (Math.abs(a.vincent - a.louis) - Math.abs(b.vincent - b.louis)) ||
+            a.name.localeCompare(b.name, 'fr')
+          );
+        case 'max':
+          return (
+            mult * (Math.max(a.vincent, a.louis) - Math.max(b.vincent, b.louis)) ||
+            a.name.localeCompare(b.name, 'fr')
+          );
+      }
+    });
+  }, [filter, state.professions, sortKey, sortDir]);
+
+  const renderSortHeader = (
+    key: SortKey,
+    label: string,
+    align: 'left' | 'right',
+    paddingClass: string
+  ) => {
+    const active = sortKey === key;
+    const Icon = !active ? ArrowUpDown : sortDir === 'asc' ? ArrowUp : ArrowDown;
+    return (
+      <th className={`${paddingClass} py-2 text-${align} font-medium`}>
+        <button
+          type="button"
+          onClick={() => toggleSort(key)}
+          className={`inline-flex cursor-pointer items-center gap-1 transition hover:opacity-100 ${
+            align === 'right' ? 'flex-row-reverse' : ''
+          }`}
+          style={{ color: active ? 'var(--sp-text)' : 'inherit' }}
+          title={`Trier par ${label}`}
+        >
+          <span>{label}</span>
+          <Icon className={`h-3 w-3 ${active ? 'opacity-100' : 'opacity-40'}`} />
+        </button>
+      </th>
+    );
+  };
 
   const renderSummaryCard = (id: ProfileId, label: string, initial: string, badgeBg: string) => {
     const lvl = state.characterLevels[id];
@@ -44,7 +115,7 @@ export function ProfessionsPage({
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <div
-              className={`flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold text-slate-950 ${badgeBg}`}
+              className={`flex h-10 w-10 items-center justify-center rounded-xl text-sm font-bold ${badgeBg}`}
             >
               {initial}
             </div>
@@ -99,8 +170,8 @@ export function ProfessionsPage({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {renderSummaryCard('vincent', 'Vincent', 'V', 'bg-sky-400')}
-        {renderSummaryCard('louis', 'Louis', 'L', 'bg-amber-400')}
+        {renderSummaryCard('vincent', 'Vincent', 'V', 'bg-red-500 text-white')}
+        {renderSummaryCard('louis', 'Louis', 'L', 'bg-amber-400 text-slate-950')}
       </div>
 
       <div className="app-card overflow-hidden rounded-2xl">
@@ -145,12 +216,12 @@ export function ProfessionsPage({
               }}
             >
               <tr>
-                <th className="px-3 py-2 text-left font-medium">Métier</th>
-                <th className="px-2 py-2 text-left font-medium">Type</th>
-                <th className="px-2 py-2 text-right font-medium">Vincent</th>
-                <th className="px-2 py-2 text-right font-medium">Louis</th>
-                <th className="px-2 py-2 text-right font-medium">Diff</th>
-                <th className="px-3 py-2 text-right font-medium">Max</th>
+                {renderSortHeader('name', 'Métier', 'left', 'px-3')}
+                {renderSortHeader('type', 'Type', 'left', 'px-2')}
+                {renderSortHeader('vincent', 'Vincent', 'right', 'px-2')}
+                {renderSortHeader('louis', 'Louis', 'right', 'px-2')}
+                {renderSortHeader('diff', 'Diff', 'right', 'px-2')}
+                {renderSortHeader('max', 'Max', 'right', 'px-3')}
               </tr>
             </thead>
             <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>

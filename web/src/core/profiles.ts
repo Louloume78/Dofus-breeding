@@ -33,7 +33,7 @@ export const PROFILES: Profile[] = [
     description: 'Élevage indépendant',
     defaultBreederLevel: 1,
     seedLouis: false,
-    accentClass: 'bg-sky-500 text-slate-950',
+    accentClass: 'bg-red-500 text-white',
   },
 ];
 

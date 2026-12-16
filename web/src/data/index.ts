@@ -27,6 +27,8 @@ export const SPECIES_META: Record<
   },
 };
 
+export const ALL_CATALOG: MountDefinition[] = [...DRAGODINDES, ...VOLKORNES, ...MULDOS];
+
 export function getCatalog(species: Species): MountDefinition[] {
   if (species === 'dragodinde') return DRAGODINDES;
   if (species === 'volkorne') return VOLKORNES;

@@ -48,7 +48,7 @@ import {
   type ViewMode,
 } from './core/uiPrefs';
 import { getSpeciesRepresentativeSprite } from './core/sprites';
-import { getCatalog, SPECIES_META } from './data';
+import { ALL_CATALOG, getCatalog, SPECIES_META } from './data';
 import { useBreedingStore, type SyncStatus } from './store/useBreedingStore';
 import { useSharedStore } from './store/useSharedStore';
 import { TrombinoscopePage } from './pages/TrombinoscopePage';
@@ -821,6 +821,8 @@ function BreedingWorkspace({
             enclos={store.enclos}
             mounts={speciesMounts}
             catalog={catalog}
+            allMounts={store.mounts}
+            allCatalog={ALL_CATALOG}
             goals={store.goals}
             unlockedDefIds={store.unlockedDefIds}
             viewMode={viewMode}
@@ -832,7 +834,13 @@ function BreedingWorkspace({
             onStopTimer={store.stopEnclosTimer}
             onMarkNotified={store.markEnclosNotified}
             onAdvanceStage={store.advanceEnclosStage}
-            onValidateBatch={store.validateEnclosBatchFeconde}
+            onValidateBatch={(enclosId) => {
+              const target = store.enclos.find((en) => en.id === enclosId);
+              store.validateEnclosBatchFeconde(enclosId);
+              if (target && !readOnly) {
+                shared.deductInventoryPoints(profile.id, target.tierMix, [2, 3, 4], 20);
+              }
+            }}
           />
         )}
         {tab === 'inventory' && (

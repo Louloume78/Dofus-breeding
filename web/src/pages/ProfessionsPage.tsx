@@ -30,7 +30,6 @@ export function ProfessionsPage({
   const [filter, setFilter] = useState<'all' | ProfessionCategory>('all');
   const [sortKey, setSortKey] = useState<SortKey | null>(null);
   const [sortDir, setSortDir] = useState<SortDir>('desc');
-  const breeder = state.professions.find((p) => p.name === 'Éleveur');
 
   function toggleSort(key: SortKey) {
     if (sortKey !== key) {
@@ -108,7 +107,7 @@ export function ProfessionsPage({
     const nextXp = getXpForLevel(XP_TABLE, Math.min(200, lvl + 1));
     const maxXp200 = getXpForLevel(XP_TABLE, 200);
     const pct = maxXp200 > 0 ? Math.min(100, (xp / maxXp200) * 100) : 0;
-    const breederLvl = breeder ? breeder[id] : 1;
+    const xpNeeded = Math.max(0, nextXp - xp);
 
     return (
       <div className="app-card rounded-2xl p-4 space-y-3">
@@ -122,7 +121,7 @@ export function ProfessionsPage({
             <div>
               <div className="text-sm font-semibold">{label}</div>
               <div className="text-xs tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                Éleveur niv. {breederLvl} • {formatKamas(xp)} XP
+                {formatKamas(xp)} XP
               </div>
             </div>
           </div>
@@ -160,7 +159,7 @@ export function ProfessionsPage({
           </div>
           <div className="flex justify-between text-[11px] tabular-nums" style={{ color: 'var(--text-faint)' }}>
             <span>{pct.toFixed(1)}% vers niv. 200</span>
-            <span>{lvl < 200 ? `Suivant : ${formatKamas(nextXp)} XP` : 'Niveau max'}</span>
+            <span>{lvl < 200 ? `Suivant : +${formatKamas(xpNeeded)} XP` : 'Niveau max'}</span>
           </div>
         </div>
       </div>

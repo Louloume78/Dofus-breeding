@@ -6,7 +6,7 @@ import { formatMountRef } from '../core/codes';
 import { resolveInstanceGps } from '../core/genetics';
 import { computeRecipeUtility } from '../core/optimizer';
 import { MountAvatar } from '../components/MountAvatar';
-import { GenBadge, GpLabel, SexBadge, StatePill } from '../components/MountBadge';
+import { GenBadge, GpLabel, MountTagBadge, SexBadge, StatePill } from '../components/MountBadge';
 import { Switch } from '../components/ui/Switch';
 
 interface Props {
@@ -274,9 +274,7 @@ export function CloningPage({
                   <SexBadge sex={p.a.sex} compact />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-[10px]" style={{ color: 'var(--text-faint)' }} title={`GNNS : ${p.a.code}`}>
-                    {formatMountRef(p.a)}
-                  </span>
+                  <MountTagBadge mount={p.a} size="xs" />
                   <StatePill state={p.a.state} />
                 </div>
                 <GpLabel gp1={aGps.gp1} gp2={aGps.gp2} isFallback={aGps.isFallback} className="max-w-[200px]" />
@@ -293,9 +291,7 @@ export function CloningPage({
                   <SexBadge sex={p.b.sex} compact />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-[10px]" style={{ color: 'var(--text-faint)' }} title={`GNNS : ${p.b.code}`}>
-                    {formatMountRef(p.b)}
-                  </span>
+                  <MountTagBadge mount={p.b} size="xs" />
                   <StatePill state={p.b.state} />
                 </div>
                 <GpLabel gp1={bGps.gp1} gp2={bGps.gp2} isFallback={bGps.isFallback} className="max-w-[200px]" />
@@ -353,13 +349,11 @@ export function CloningPage({
                       <MountAvatar species={species} name={def?.name ?? inst.defId} size="xs" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
+                          <MountTagBadge mount={inst} size="xs" />
                           <span className="truncate text-[11px] font-bold">
                             {def?.name ?? inst.defId}
                           </span>
                           <SexBadge sex={inst.sex} compact />
-                          <span className="ml-auto font-mono text-[10px] opacity-75">
-                            {formatMountRef(inst)}
-                          </span>
                         </div>
                         <GpLabel
                           gp1={gps.gp1}
@@ -569,8 +563,8 @@ export function CloningPage({
                         className="border-t transition"
                         style={{ borderColor: 'var(--border)' }}
                       >
-                        <td className="px-4 py-2 font-mono font-semibold" style={{ color: 'var(--sp-text)' }} title={`GNNS : ${mount.code}`}>
-                          {formatMountRef(mount)}
+                        <td className="px-4 py-2">
+                          <MountTagBadge mount={mount} size="sm" />
                         </td>
                         <td className="px-4 py-2">{def && <GenBadge gen={def.gen} />}</td>
                         <td className="px-4 py-2">

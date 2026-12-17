@@ -30,8 +30,8 @@ const COMMUN_TABS: Array<{
   icon: React.ComponentType<{ className?: string }>;
 }> = [
   { id: 'fuel', label: 'Prix Carburants', icon: Flame },
-  { id: 'optimakina', label: 'Optimakina', icon: Sparkles },
   { id: 'resources', label: 'Ressources & Recettes', icon: Package },
+  { id: 'optimakina', label: 'Optimakina', icon: Sparkles },
   { id: 'makina-resources', label: 'Ressources Optimakina', icon: Package },
   { id: 'professions', label: 'Niveaux & Métiers', icon: GraduationCap },
 ];

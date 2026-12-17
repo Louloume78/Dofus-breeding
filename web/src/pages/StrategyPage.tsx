@@ -22,7 +22,7 @@ import type {
 import type { ViewMode } from '../core/uiPrefs';
 import { computeOptimalStrategy, type StrategyPairing } from '../core/optimizer';
 import { formatMountRef } from '../core/codes';
-import { GenBadge, GpLabel, SexBadge, StatePill } from '../components/MountBadge';
+import { GenBadge, GpLabel, MountTagBadge, SexBadge, StatePill } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
 import { Switch } from '../components/ui/Switch';
 
@@ -467,9 +467,7 @@ export function StrategyPage({
                   <SexBadge sex="M" compact />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-[10px]" style={{ color: 'var(--text-faint)' }} title={`GNNS : ${p.male.code}`}>
-                    {formatMountRef(p.male)}
-                  </span>
+                  <MountTagBadge mount={p.male} size="xs" />
                   <StatePill state={p.male.state} />
                 </div>
                 <GpLabel
@@ -491,9 +489,7 @@ export function StrategyPage({
                   <SexBadge sex="F" compact />
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-[10px]" style={{ color: 'var(--text-faint)' }} title={`GNNS : ${p.female.code}`}>
-                    {formatMountRef(p.female)}
-                  </span>
+                  <MountTagBadge mount={p.female} size="xs" />
                   <StatePill state={p.female.state} />
                 </div>
                 <GpLabel

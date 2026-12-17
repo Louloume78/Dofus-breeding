@@ -31,7 +31,7 @@ import {
 import { resolveInstanceGps } from '../core/genetics';
 import { formatMountRef, normalizeText } from '../core/codes';
 import { SPECIES_META } from '../data';
-import { GenBadge, GpLabel, SexBadge } from '../components/MountBadge';
+import { GenBadge, GpLabel, MountTagBadge, SexBadge } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
 
 interface Props {
@@ -587,9 +587,7 @@ export function EnclosPage({
                                 <X className="h-3 w-3" />
                               </button>
                               <MountAvatar species={m.species} name={def?.name ?? m.defId} size="md" />
-                              <span className="w-full truncate font-mono text-[10px] font-semibold">
-                                {formatMountRef(m)}
-                              </span>
+                              <MountTagBadge mount={m} size="xs" />
                               <GpLabel gp1={gps.gp1} gp2={gps.gp2} isFallback={gps.isFallback} className="w-full text-[9px]" />
                             </div>
                           );
@@ -642,9 +640,7 @@ export function EnclosPage({
                                   {SPECIES_META[m.species].short}
                                 </span>
                               )}
-                              <span className="font-mono font-semibold" style={{ color: 'var(--sp-text)' }} title={`GNNS : ${m.code}`}>
-                                {formatMountRef(m)}
-                              </span>
+                              <MountTagBadge mount={m} size="xs" />
                               {def && <GenBadge gen={def.gen} />}
                               <span>{def?.name ?? m.defId}</span>
                               {!gps.isEmpty && (

@@ -5,6 +5,7 @@ import {
   Download,
   EyeOff,
   Lock,
+  Pencil,
   Plus,
   Search,
   Send,
@@ -14,8 +15,8 @@ import {
 } from 'lucide-react';
 import type { Enclos, FertilityState, MountDefinition, MountInstance, Sex, Species } from '../core/types';
 import type { ViewMode } from '../core/uiPrefs';
-import { decodeCode, formatMountRef, formatMountTag, nextState, normalizeText, stateLabel } from '../core/codes';
-import { GenBadge, SexBadge, StatePill } from '../components/MountBadge';
+import { buildCode, decodeCode, formatMountTag, nextState, normalizeText, stateLabel } from '../core/codes';
+import { GenBadge, MountTagBadge, SexBadge, StatePill } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
 import { CatalogPickerModal } from '../components/MountPickerModal';
 import { Switch } from '../components/ui/Switch';
@@ -84,13 +85,38 @@ export function TrombinoscopePage({
   const [p2DefId, setP2DefId] = useState('');
   const [note, setNote] = useState('');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
-  const [pickerTarget, setPickerTarget] = useState<null | 'variety' | 'p1' | 'p2'>(null);
+  const [pickerTarget, setPickerTarget] = useState<
+    null | 'variety' | 'p1' | 'p2' | 'edit-variety' | 'edit-p1' | 'edit-p2'
+  >(null);
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Single mount edit modal
+  const [editingMountId, setEditingMountId] = useState<string | null>(null);
+  const [editDraft, setEditDraft] = useState<{
+    tagNumber: string;
+    defId: string;
+    sex: Sex;
+    state: FertilityState;
+    note: string;
+    p1DefId: string;
+    p2DefId: string;
+  } | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
 
   // Heavy edit mode (fast view)
   const [heavyEdit, setHeavyEdit] = useState(false);
   const [heavyDrafts, setHeavyDrafts] = useState<
-    Record<string, { sex: Sex; state: FertilityState; p1DefId: string; p2DefId: string }>
+    Record<
+      string,
+      {
+        tagNumber: string;
+        defId: string;
+        sex: Sex;
+        state: FertilityState;
+        p1DefId: string;
+        p2DefId: string;
+      }
+    >
   >({});
   const [heavySummary, setHeavySummary] = useState<
     Array<{
@@ -825,9 +851,7 @@ export function TrombinoscopePage({
                       <div className="truncate text-sm font-bold">{def?.name ?? m.defId}</div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                         {def && <GenBadge gen={def.gen} />}
-                        <span className="font-mono text-xs" style={{ color: 'var(--text-faint)' }} title={`GNNS : ${m.code}`}>
-                          {formatMountRef(m)}
-                        </span>
+                        <MountTagBadge mount={m} size="xs" />
                       </div>
                     </div>
                   </div>
@@ -867,6 +891,27 @@ export function TrombinoscopePage({
                       title={inEnclos ? 'En enclos — état verrouillé' : `Passer à ${stateLabel(nextState(m.state))}`}
                       onClick={inEnclos ? undefined : () => onUpdateState(m.id, nextState(m.state))}
                     />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingMountId(m.id);
+                        setEditDraft({
+                          tagNumber: m.tagNumber ? String(m.tagNumber) : '',
+                          defId: m.defId,
+                          sex: m.sex,
+                          state: m.state,
+                          note: m.note ?? '',
+                          p1DefId: m.p1DefId ?? '',
+                          p2DefId: m.p2DefId ?? '',
+                        });
+                        setEditError(null);
+                      }}
+                      title="Renommer / modifier le type"
+                      className="cursor-pointer rounded-md p-1 transition hover:bg-amber-500/15 hover:text-amber-400"
+                      style={{ color: 'var(--text-faint)' }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
                     <button
                       type="button"
                       onClick={() => onDeleteMount(m.id)}
@@ -919,11 +964,23 @@ export function TrombinoscopePage({
                       for (const m of mounts) {
                         const draft = heavyDrafts[m.id];
                         if (!draft) continue;
-                        const def = byDefId.get(m.defId);
+                        const nextDefId = draft.defId || m.defId;
+                        const def = byDefId.get(nextDefId);
                         const newCode = def
-                          ? `${def.genCode}${def.num}${draft.sex === 'M' ? '1' : '2'}`
+                          ? buildCode(def, draft.sex)
                           : m.code;
+                        const parsedTag = draft.tagNumber.trim() === ''
+                          ? undefined
+                          : Math.max(1, Math.floor(Number(draft.tagNumber)));
+                        const validTag = parsedTag !== undefined && Number.isFinite(parsedTag) ? parsedTag : m.tagNumber;
                         const changes: string[] = [];
+                        if (validTag !== m.tagNumber) {
+                          changes.push(`N°: ${m.tagNumber ?? '—'} → ${validTag ?? '—'}`);
+                        }
+                        if (nextDefId !== m.defId) {
+                          const oldName = byDefId.get(m.defId)?.name ?? m.defId;
+                          changes.push(`Type: ${oldName} → ${def?.name ?? nextDefId}`);
+                        }
                         if (draft.sex !== m.sex) {
                           changes.push(`Sexe: ${m.sex} → ${draft.sex}`);
                         }
@@ -940,6 +997,8 @@ export function TrombinoscopePage({
                         if (changes.length > 0) {
                           const isWildNext = !draft.p1DefId && !draft.p2DefId;
                           onUpdateMount(m.id, {
+                            tagNumber: validTag,
+                            defId: nextDefId,
                             sex: draft.sex,
                             state: draft.state,
                             code: newCode,
@@ -949,7 +1008,7 @@ export function TrombinoscopePage({
                           });
                           summary.push({
                             id: m.id,
-                            variety: def?.name ?? m.defId,
+                            variety: def?.name ?? nextDefId,
                             oldCode: m.code,
                             newCode,
                             changes,
@@ -1048,10 +1107,12 @@ export function TrombinoscopePage({
               </thead>
               <tbody>
                 {filtered.map((m) => {
-                  const def = byDefId.get(m.defId);
+                  const draft = heavyDrafts[m.id];
+                  const def = byDefId.get(heavyEdit && draft ? draft.defId : m.defId);
                   const enclosId = enclosByMountId.get(m.id);
                   const inEnclos = enclosId !== undefined;
-                  const draft = heavyDrafts[m.id];
+                  const effTag = draft?.tagNumber ?? (m.tagNumber ? String(m.tagNumber) : '');
+                  const effDefId = draft?.defId ?? m.defId;
                   const effSex = draft?.sex ?? m.sex;
                   const effState = draft?.state ?? m.state;
                   const effP1 = draft !== undefined ? draft.p1DefId : (m.p1DefId ?? '');
@@ -1061,10 +1122,19 @@ export function TrombinoscopePage({
                   const checked = selectedIds.includes(m.id);
                   const isModified = Boolean(draft);
                   const updateRowDraft = (
-                    patch: Partial<{ sex: Sex; state: FertilityState; p1DefId: string; p2DefId: string }>
+                    patch: Partial<{
+                      tagNumber: string;
+                      defId: string;
+                      sex: Sex;
+                      state: FertilityState;
+                      p1DefId: string;
+                      p2DefId: string;
+                    }>
                   ) => {
                     setHeavyDrafts((prev) => {
                       const cur = prev[m.id] ?? {
+                        tagNumber: m.tagNumber ? String(m.tagNumber) : '',
+                        defId: m.defId,
                         sex: m.sex,
                         state: m.state,
                         p1DefId: m.p1DefId ?? '',
@@ -1096,24 +1166,58 @@ export function TrombinoscopePage({
                           className="h-4 w-4 cursor-pointer rounded"
                         />
                       </td>
-                      <td className="px-3 py-2 font-mono font-semibold" style={{ color: 'var(--sp-text)' }} title={`GNNS : ${m.code}`}>
-                        {formatMountRef(m)}
+                      <td className="px-3 py-2">
+                        {heavyEdit ? (
+                          <input
+                            type="number"
+                            min={1}
+                            value={effTag}
+                            onChange={(e) => updateRowDraft({ tagNumber: e.target.value })}
+                            className="w-16 rounded border px-1.5 py-0.5 font-mono text-xs"
+                            style={{
+                              backgroundColor: 'var(--surface-2)',
+                              borderColor: 'var(--border)',
+                              color: 'var(--text)',
+                            }}
+                          />
+                        ) : (
+                          <MountTagBadge mount={m} size="sm" />
+                        )}
                       </td>
                       <td className="px-3 py-2">{def && <GenBadge gen={def.gen} />}</td>
                       <td className="px-3 py-2">
-                        <div className="flex items-center gap-2 font-medium">
-                          <MountAvatar species={species} name={def?.name ?? m.defId} size="xs" />
-                          <span>{def?.name ?? m.defId}</span>
-                          {inEnclos && (
-                            <span
-                              className="inline-flex items-center gap-1 rounded border border-sky-500/30 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-400"
-                              title={`Actuellement dans l'Enclos ${enclosId}`}
-                            >
-                              <Lock className="h-2.5 w-2.5" />
-                              Enclos {enclosId}
-                            </span>
-                          )}
-                        </div>
+                        {heavyEdit ? (
+                          <select
+                            value={effDefId}
+                            onChange={(e) => updateRowDraft({ defId: e.target.value })}
+                            className="max-w-[170px] rounded border px-1.5 py-0.5 text-xs"
+                            style={{
+                              backgroundColor: 'var(--surface-2)',
+                              borderColor: 'var(--border)',
+                              color: 'var(--text)',
+                            }}
+                          >
+                            {catalog.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name} (G{c.gen})
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <div className="flex items-center gap-2 font-medium">
+                            <MountAvatar species={species} name={def?.name ?? m.defId} size="xs" />
+                            <span>{def?.name ?? m.defId}</span>
+                            {inEnclos && (
+                              <span
+                                className="inline-flex items-center gap-1 rounded border border-sky-500/30 bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-medium text-sky-400"
+                                title={`Actuellement dans l'Enclos ${enclosId}`}
+                              >
+                                <Lock className="h-2.5 w-2.5" />
+                                Enclos {enclosId}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td className="px-3 py-2">
                         {heavyEdit ? (
@@ -1207,15 +1311,38 @@ export function TrombinoscopePage({
                         {m.note ?? ''}
                       </td>
                       <td className="px-3 py-2 text-right">
-                        <button
-                          type="button"
-                          onClick={() => onDeleteMount(m.id)}
-                          title="Supprimer"
-                          className="cursor-pointer rounded p-1 transition hover:bg-rose-500/15 hover:text-rose-400"
-                          style={{ color: 'var(--text-faint)' }}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingMountId(m.id);
+                              setEditDraft({
+                                tagNumber: m.tagNumber ? String(m.tagNumber) : '',
+                                defId: m.defId,
+                                sex: m.sex,
+                                state: m.state,
+                                note: m.note ?? '',
+                                p1DefId: m.p1DefId ?? '',
+                                p2DefId: m.p2DefId ?? '',
+                              });
+                              setEditError(null);
+                            }}
+                            title="Renommer / modifier le type"
+                            className="cursor-pointer rounded p-1 transition hover:bg-amber-500/15 hover:text-amber-400"
+                            style={{ color: 'var(--text-faint)' }}
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onDeleteMount(m.id)}
+                            title="Supprimer"
+                            className="cursor-pointer rounded p-1 transition hover:bg-rose-500/15 hover:text-rose-400"
+                            style={{ color: 'var(--text-faint)' }}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -1446,26 +1573,245 @@ export function TrombinoscopePage({
         </div>
       )}
 
+      {/* Edit Mount Modal */}
+      {editingMountId && editDraft && (() => {
+        const target = mounts.find((x) => x.id === editingMountId);
+        if (!target) return null;
+        const editDef = byDefId.get(editDraft.defId);
+        const editP1Def = editDraft.p1DefId ? byDefId.get(editDraft.p1DefId) : undefined;
+        const editP2Def = editDraft.p2DefId ? byDefId.get(editDraft.p2DefId) : undefined;
+        const inEnclos = enclosByMountId.has(target.id);
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            onClick={() => {
+              setEditingMountId(null);
+              setEditDraft(null);
+            }}
+          >
+            <form
+              onClick={(e) => e.stopPropagation()}
+              onSubmit={(e) => {
+                e.preventDefault();
+                const rawTag = editDraft.tagNumber.trim();
+                let nextTag: number | undefined = undefined;
+                if (rawTag !== '') {
+                  const parsed = Math.floor(Number(rawTag));
+                  if (!Number.isFinite(parsed) || parsed < 1) {
+                    setEditError('Le numéro doit être un entier positif.');
+                    return;
+                  }
+                  const duplicate = mounts.find(
+                    (other) => other.id !== target.id && other.tagNumber === parsed
+                  );
+                  if (duplicate) {
+                    setEditError(`Le numéro #${parsed} est déjà utilisé par une autre monture.`);
+                    return;
+                  }
+                  nextTag = parsed;
+                }
+                const nextCode = editDef ? buildCode(editDef, editDraft.sex) : target.code;
+                const isWildNext = !editDraft.p1DefId && !editDraft.p2DefId;
+                onUpdateMount(target.id, {
+                  tagNumber: nextTag,
+                  defId: editDraft.defId,
+                  sex: editDraft.sex,
+                  state: inEnclos ? target.state : editDraft.state,
+                  code: nextCode,
+                  note: editDraft.note.trim() || undefined,
+                  isWild: isWildNext,
+                  p1DefId: editDraft.p1DefId || undefined,
+                  p2DefId: editDraft.p2DefId || undefined,
+                });
+                setEditingMountId(null);
+                setEditDraft(null);
+              }}
+              className="app-card w-full max-w-md space-y-4 rounded-2xl p-5 shadow-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Pencil className="h-4 w-4" style={{ color: 'var(--sp-text)' }} />
+                  <h3 className="text-sm font-bold">Modifier la monture</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingMountId(null);
+                    setEditDraft(null);
+                  }}
+                  className="cursor-pointer rounded-lg p-1 opacity-70 hover:opacity-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {editError && (
+                <div className="rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+                  {editError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                    Numéro (nom)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={editDraft.tagNumber}
+                    onChange={(e) => {
+                      setEditError(null);
+                      setEditDraft({ ...editDraft, tagNumber: e.target.value });
+                    }}
+                    placeholder="Ex: 12"
+                    className="app-input w-full rounded-lg px-3 py-2 font-mono text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                    Sexe
+                  </label>
+                  <select
+                    value={editDraft.sex}
+                    onChange={(e) => setEditDraft({ ...editDraft, sex: e.target.value as Sex })}
+                    className="app-input w-full rounded-lg px-3 py-2 text-xs"
+                  >
+                    <option value="M">Mâle</option>
+                    <option value="F">Femelle</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                  Type / Variété
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setPickerTarget('edit-variety')}
+                  className="app-input flex w-full cursor-pointer items-center justify-between rounded-lg px-3 py-2 text-left text-xs"
+                >
+                  <span className="flex items-center gap-2 font-medium">
+                    <MountAvatar species={species} name={editDef?.name ?? editDraft.defId} size="xs" />
+                    <span>{editDef?.name ?? editDraft.defId}</span>
+                    {editDef && <GenBadge gen={editDef.gen} />}
+                  </span>
+                  <span style={{ color: 'var(--text-faint)' }}>Changer</span>
+                </button>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                  État de fertilité
+                </label>
+                <select
+                  disabled={inEnclos}
+                  value={editDraft.state}
+                  onChange={(e) => setEditDraft({ ...editDraft, state: e.target.value as FertilityState })}
+                  className="app-input w-full rounded-lg px-3 py-2 text-xs disabled:opacity-60"
+                >
+                  <option value="fertile">Fertile</option>
+                  <option value="feconde">Féconde</option>
+                  <option value="sterile">Stérile</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                  Parents (optionnel — vide = Sauvage)
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPickerTarget('edit-p1')}
+                    className="app-input flex cursor-pointer items-center gap-1.5 truncate rounded-lg px-2.5 py-2 text-left text-xs"
+                  >
+                    <span className="truncate">{editP1Def ? editP1Def.name : 'P1 : Sauvage'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPickerTarget('edit-p2')}
+                    className="app-input flex cursor-pointer items-center gap-1.5 truncate rounded-lg px-2.5 py-2 text-left text-xs"
+                  >
+                    <span className="truncate">{editP2Def ? editP2Def.name : 'P2 : Sauvage'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                  Note
+                </label>
+                <input
+                  type="text"
+                  value={editDraft.note}
+                  onChange={(e) => setEditDraft({ ...editDraft, note: e.target.value })}
+                  placeholder="Ex: Reproductrice, Caméléone…"
+                  className="app-input w-full rounded-lg px-3 py-2 text-xs"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingMountId(null);
+                    setEditDraft(null);
+                  }}
+                  className="app-chip cursor-pointer rounded-lg px-3.5 py-2 text-xs font-medium"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  className="app-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-4 py-2 text-xs"
+                >
+                  Enregistrer
+                </button>
+              </div>
+            </form>
+          </div>
+        );
+      })()}
+
       {/* Visual Catalog Picker Modal */}
       <CatalogPickerModal
         open={pickerTarget !== null}
         title={
-          pickerTarget === 'variety'
+          pickerTarget === 'variety' || pickerTarget === 'edit-variety'
             ? 'Choisir une variété'
-            : pickerTarget === 'p1'
+            : pickerTarget === 'p1' || pickerTarget === 'edit-p1'
               ? 'Choisir le Parent 1'
               : 'Choisir le Parent 2'
         }
         species={species}
         catalog={catalog}
         selectedDefId={
-          pickerTarget === 'variety' ? pickedDefId : pickerTarget === 'p1' ? p1DefId : p2DefId
+          pickerTarget === 'variety'
+            ? pickedDefId
+            : pickerTarget === 'p1'
+              ? p1DefId
+              : pickerTarget === 'p2'
+                ? p2DefId
+                : pickerTarget === 'edit-variety'
+                  ? (editDraft?.defId ?? '')
+                  : pickerTarget === 'edit-p1'
+                    ? (editDraft?.p1DefId ?? '')
+                    : (editDraft?.p2DefId ?? '')
         }
-        allowEmpty={pickerTarget !== 'variety'}
+        allowEmpty={pickerTarget !== 'variety' && pickerTarget !== 'edit-variety'}
         onSelect={(defId) => {
           if (pickerTarget === 'variety') setPickedDefId(defId);
           else if (pickerTarget === 'p1') setP1DefId(defId);
           else if (pickerTarget === 'p2') setP2DefId(defId);
+          else if (pickerTarget === 'edit-variety' && editDraft) {
+            setEditDraft({ ...editDraft, defId });
+          } else if (pickerTarget === 'edit-p1' && editDraft) {
+            setEditDraft({ ...editDraft, p1DefId: defId });
+          } else if (pickerTarget === 'edit-p2' && editDraft) {
+            setEditDraft({ ...editDraft, p2DefId: defId });
+          }
         }}
         onClose={() => setPickerTarget(null)}
       />

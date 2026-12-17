@@ -1,5 +1,5 @@
-import type { FertilityState, MountDefinition, Sex } from '../core/types';
-import { stateLabel } from '../core/codes';
+import type { FertilityState, MountDefinition, MountInstance, Sex } from '../core/types';
+import { formatMountTag, stateLabel } from '../core/codes';
 
 export function StatePill({
   state,
@@ -60,6 +60,36 @@ export function SexBadge({ sex, compact = false }: { sex: Sex; compact?: boolean
       }
     >
       {sex === 'M' ? (compact ? 'M' : 'M · Mâle') : compact ? 'F' : 'F · Femelle'}
+    </span>
+  );
+}
+
+export function MountTagBadge({
+  mount,
+  size = 'sm',
+}: {
+  mount: Pick<MountInstance, 'tagNumber' | 'code'>;
+  size?: 'xs' | 'sm' | 'md';
+}) {
+  const tag = formatMountTag(mount);
+  const hasTag = typeof mount.tagNumber === 'number' && mount.tagNumber > 0;
+  const sizeCls =
+    size === 'xs'
+      ? 'px-1.5 py-0.5 text-[11px]'
+      : size === 'md'
+        ? 'px-2 py-0.5 text-sm'
+        : 'px-1.5 py-0.5 text-xs';
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center rounded-md border font-mono font-bold tabular-nums ${sizeCls}`}
+      style={{
+        backgroundColor: 'var(--sp-soft)',
+        borderColor: 'var(--sp-border)',
+        color: 'var(--sp-text)',
+      }}
+      title={`N° ${tag} · GNNS : ${mount.code}`}
+    >
+      {hasTag ? `#${tag}` : tag}
     </span>
   );
 }

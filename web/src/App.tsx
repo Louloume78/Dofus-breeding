@@ -48,6 +48,7 @@ import {
   type ViewMode,
 } from './core/uiPrefs';
 import { getSpeciesRepresentativeSprite } from './core/sprites';
+import { unlockedEnclosCount } from './core/enclos';
 import { ALL_CATALOG, getCatalog, SPECIES_META } from './data';
 import { useBreedingStore, type SyncStatus } from './store/useBreedingStore';
 import { useSharedStore } from './store/useSharedStore';
@@ -67,15 +68,15 @@ import { CommunWorkspace } from './pages/CommunWorkspace';
 
 type TabId = 'trombi' | 'enclos' | 'inventory' | 'sim' | 'goals' | 'strategy' | 'balance' | 'cloning' | 'succes' | 'history' | 'stats' | 'catalog';
 
-const TAB_IDS: readonly TabId[] = ['trombi', 'enclos', 'inventory', 'strategy', 'balance', 'cloning', 'goals', 'succes', 'sim', 'history', 'stats', 'catalog'];
+const TAB_IDS: readonly TabId[] = ['trombi', 'enclos', 'inventory', 'strategy', 'cloning', 'balance', 'goals', 'succes', 'sim', 'history', 'stats', 'catalog'];
 
 const TABS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'trombi', label: 'Trombinoscope', icon: ListChecks },
   { id: 'enclos', label: 'Enclos', icon: Timer },
   { id: 'inventory', label: 'Inventaire', icon: Package },
-  { id: 'strategy', label: 'Stratégie', icon: Compass },
-  { id: 'balance', label: 'Balance sexes', icon: Scale },
+  { id: 'strategy', label: 'Accouplement', icon: Compass },
   { id: 'cloning', label: 'Clonage', icon: Dna },
+  { id: 'balance', label: 'Balance sexes', icon: Scale },
   { id: 'goals', label: 'Objectifs', icon: Target },
   { id: 'succes', label: 'Succès', icon: Award },
   { id: 'sim', label: 'Simulateur', icon: FlaskConical },
@@ -488,6 +489,31 @@ function BreedingWorkspace({
   const readOnly = mode === 'readonly';
   const store = useBreedingStore(profile.id, readOnly, pin, onInvalidPin);
   const shared = useSharedStore(pin, onInvalidPin, readOnly);
+
+  const sharedEleveurLevel = shared.state.professions.find((p) => p.name === 'Éleveur')?.[profile.id];
+  const syncedBreederLevel =
+    shared.syncStatus !== 'loading' && typeof sharedEleveurLevel === 'number'
+      ? sharedEleveurLevel
+      : store.breederLevel;
+  const syncedUnlockedEnclos = unlockedEnclosCount(syncedBreederLevel);
+
+  useEffect(() => {
+    if (
+      !readOnly &&
+      shared.syncStatus !== 'loading' &&
+      store.syncStatus !== 'loading' &&
+      typeof sharedEleveurLevel === 'number' &&
+      sharedEleveurLevel !== store.breederLevel
+    ) {
+      store.setBreederLevel(sharedEleveurLevel);
+    }
+  }, [readOnly, shared.syncStatus, store.syncStatus, sharedEleveurLevel, store.breederLevel, store.setBreederLevel]);
+
+  function handleSetBreederLevel(lvl: number) {
+    store.setBreederLevel(lvl);
+    shared.setProfessionLevel('Éleveur', profile.id, lvl);
+  }
+
   const syncInfo = SYNC_LABEL[store.syncStatus];
   const catalog = useMemo(() => getCatalog(species), [species]);
   const speciesMounts = useMemo(
@@ -533,7 +559,7 @@ function BreedingWorkspace({
               <div>
                 <div className="text-sm font-bold leading-tight">Élevage Dofus</div>
                 <div className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
-                  Niv. {store.breederLevel} · {store.unlockedEnclos} enclos
+                  Niv. {syncedBreederLevel} · {syncedUnlockedEnclos} enclos
                 </div>
               </div>
             </div>
@@ -801,7 +827,7 @@ function BreedingWorkspace({
             catalog={catalog}
             mounts={speciesMounts}
             enclos={store.enclos}
-            unlockedEnclos={store.unlockedEnclos}
+            unlockedEnclos={syncedUnlockedEnclos}
             viewMode={viewMode}
             onAddMountsBatch={store.addMountsBatch}
             onUpdateState={store.updateMountState}
@@ -816,8 +842,8 @@ function BreedingWorkspace({
         {tab === 'enclos' && (
           <EnclosPage
             species={species}
-            breederLevel={store.breederLevel}
-            unlockedEnclos={store.unlockedEnclos}
+            breederLevel={syncedBreederLevel}
+            unlockedEnclos={syncedUnlockedEnclos}
             enclos={store.enclos}
             mounts={speciesMounts}
             catalog={catalog}
@@ -826,7 +852,7 @@ function BreedingWorkspace({
             goals={store.goals}
             unlockedDefIds={store.unlockedDefIds}
             viewMode={viewMode}
-            onSetBreederLevel={store.setBreederLevel}
+            onSetBreederLevel={handleSetBreederLevel}
             onAssignMounts={store.assignMountsToEnclos}
             onRemoveMount={store.removeMountFromEnclos}
             onUpdateTierMix={store.updateEnclosTierMix}
@@ -883,7 +909,7 @@ function BreedingWorkspace({
             mounts={speciesMounts}
             goals={store.goals}
             unlockedDefIds={store.unlockedDefIds}
-            unlockedEnclos={store.unlockedEnclos}
+            unlockedEnclos={syncedUnlockedEnclos}
             readOnly={readOnly}
             onClone={store.cloneMounts}
           />

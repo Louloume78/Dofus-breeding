@@ -195,7 +195,7 @@ export function OptimakinaPage({
                         <span className="font-medium">{def.name}</span>
                       </div>
                       <div
-                        className="mt-0.5 truncate text-[10px]"
+                        className="mt-0.5 max-w-xs truncate text-[10px]"
                         style={{ color: 'var(--text-faint)' }}
                         title={ingSummary}
                       >

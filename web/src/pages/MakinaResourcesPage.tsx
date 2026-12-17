@@ -9,7 +9,30 @@ import {
   type SharedState,
 } from '../core/carburants';
 import { normalizeText } from '../core/codes';
+import type { Species } from '../core/types';
 import { MAKINA_RESOURCE_DEFINITIONS, OPTIMAKINA_DEFINITIONS } from '../data/shared';
+
+const SPECIES_FILTERS: Array<{ id: 'all' | Species; label: string }> = [
+  { id: 'all', label: 'Toutes' },
+  { id: 'dragodinde', label: 'DD' },
+  { id: 'muldo', label: 'ML' },
+  { id: 'volkorne', label: 'VK' },
+];
+
+const RESOURCE_SPECIES_MAP: Map<string, Set<Species>> = (() => {
+  const map = new Map<string, Set<Species>>();
+  for (const def of OPTIMAKINA_DEFINITIONS) {
+    for (const ing of def.ingredients) {
+      let set = map.get(ing.name);
+      if (!set) {
+        set = new Set<Species>();
+        map.set(ing.name, set);
+      }
+      set.add(def.species);
+    }
+  }
+  return map;
+})();
 
 interface Props {
   state: SharedState;
@@ -29,6 +52,7 @@ export function MakinaResourcesPage({
   onClearRecipeFilter,
 }: Props) {
   const [view, setView] = useState<'base' | 'recipes'>('base');
+  const [speciesFilter, setSpeciesFilter] = useState<'all' | Species>('all');
   const [search, setSearch] = useState('');
   const [onlyMissing, setOnlyMissing] = useState(false);
 
@@ -40,16 +64,20 @@ export function MakinaResourcesPage({
 
   const filteredResources = useMemo(() => {
     return MAKINA_RESOURCE_DEFINITIONS.filter((r) => {
+      if (speciesFilter !== 'all' && !RESOURCE_SPECIES_MAP.get(r.name)?.has(speciesFilter)) {
+        return false;
+      }
       if (recipeIngredientSet && !recipeIngredientSet.has(r.name)) return false;
       const price = state.resourcePrices[r.name] ?? 0;
       if (onlyMissing && price > 0) return false;
       if (query && !normalizeText(r.name).includes(query)) return false;
       return true;
     });
-  }, [onlyMissing, query, state.resourcePrices, recipeIngredientSet]);
+  }, [speciesFilter, onlyMissing, query, state.resourcePrices, recipeIngredientSet]);
 
   const filteredRecipes = useMemo(() => {
     return OPTIMAKINA_DEFINITIONS.filter((def) => {
+      if (speciesFilter !== 'all' && def.species !== speciesFilter) return false;
       const cost = computeOptimakinaCraftCost(def, state.resourcePrices);
       if (onlyMissing && cost.total !== null) return false;
       if (
@@ -60,7 +88,7 @@ export function MakinaResourcesPage({
       }
       return true;
     });
-  }, [onlyMissing, query, state.resourcePrices]);
+  }, [speciesFilter, onlyMissing, query, state.resourcePrices]);
 
   return (
     <div className="space-y-4">
@@ -122,6 +150,26 @@ export function MakinaResourcesPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1 rounded-lg border p-0.5" style={{ borderColor: 'var(--border)' }}>
+            {SPECIES_FILTERS.map((f) => {
+              const active = speciesFilter === f.id;
+              return (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setSpeciesFilter(f.id)}
+                  className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium transition"
+                  style={{
+                    backgroundColor: active ? 'var(--sp-soft)' : 'transparent',
+                    color: active ? 'var(--sp-text)' : 'var(--text-muted)',
+                  }}
+                >
+                  {f.label}
+                </button>
+              );
+            })}
+          </div>
+
           <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs">
             <input
               type="checkbox"

@@ -2,6 +2,7 @@
 node_modules/
 dist/
 dist-ssr/
+ressources/
 
 # Env / secrets
 .env
@@ -13,15 +14,4 @@ dist-ssr/
 *.log
 .DS_Store
 Thumbs.db
-Croisements Dragodinges.txt
-Croisements Muldos.txt
-Croisements Volkornes.txt
 .gitignore
-Dofus - Elevage.xlsx
-Discord_Wdw2MOsrJZ.png
-Screenshot_20261213_230753_Chrome.jpg
-Discord_zkmc0XTwiJ.png
-GUIDE_UTILISATION.md
-GUIDE_UTILISATION.pdf
-image.png
-image2.png

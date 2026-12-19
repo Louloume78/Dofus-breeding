@@ -1,10 +1,16 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Dna, ShieldAlert, Sparkles } from 'lucide-react';
-import type { Goal, MountDefinition, MountInstance, Species } from '../core/types';
+import type {
+  Goal,
+  MountDefinition,
+  MountInstance,
+  MountSalePrice,
+  Species,
+} from '../core/types';
 import { ENCLOS_CAPACITY } from '../core/enclos';
 import { formatMountRef } from '../core/codes';
 import { resolveInstanceGps } from '../core/genetics';
-import { computeRecipeUtility } from '../core/optimizer';
+import { computeRecipeUtility, isDeadEndForSale } from '../core/optimizer';
 import { MountAvatar } from '../components/MountAvatar';
 import { GenBadge, GpLabel, MountTagBadge, SexBadge, StatePill } from '../components/MountBadge';
 import { Switch } from '../components/ui/Switch';
@@ -16,6 +22,7 @@ interface Props {
   goals: Goal[];
   unlockedDefIds: string[];
   unlockedEnclos: number;
+  mountSalePrices?: Record<string, MountSalePrice>;
   readOnly?: boolean;
   onClone: (mountAId: string, mountBId: string, chosenId: string) => MountInstance | null;
 }
@@ -38,6 +45,7 @@ export function CloningPage({
   goals,
   unlockedDefIds,
   unlockedEnclos,
+  mountSalePrices = {},
   readOnly = false,
   onClone,
 }: Props) {
@@ -76,9 +84,23 @@ export function CloningPage({
   const shouldDerogate = fertileCount < totalEnclosSlots;
   const showDerogation = shouldDerogate || forceShowDerogation;
 
+  // Les stériles culs-de-sac non marquées « Invendable » sont réservées à la vente et exclues du clonage.
+  const reservedForSaleIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const m of mounts) {
+      if (m.state === 'sterile' && isDeadEndForSale(m.defId, utility.deadEndDefIds, mountSalePrices)) {
+        set.add(m.id);
+      }
+    }
+    return set;
+  }, [mounts, utility.deadEndDefIds, mountSalePrices]);
+
   const candidates = useMemo(
-    () => mounts.filter((m) => m.state === 'sterile' || includeNonSterile),
-    [mounts, includeNonSterile]
+    () =>
+      mounts.filter(
+        (m) => !reservedForSaleIds.has(m.id) && (m.state === 'sterile' || includeNonSterile)
+      ),
+    [mounts, reservedForSaleIds, includeNonSterile]
   );
 
   const byGen = useMemo(() => {
@@ -182,9 +204,12 @@ export function CloningPage({
         const isUseful = utility.strictUsefulDefIds.has(m.defId);
         const inSafe = safeIds.has(m.id);
         const inDerog = derogIds.has(m.id);
-        let verdict: 'safe' | 'derog' | 'wait' | 'extract' = 'extract';
+        let verdict: 'sell' | 'safe' | 'derog' | 'wait' | 'extract' = 'extract';
         let label = 'Surplus / extractible';
-        if (inSafe) {
+        if (reservedForSaleIds.has(m.id)) {
+          verdict = 'sell';
+          label = 'À vendre (cul-de-sac)';
+        } else if (inSafe) {
           verdict = 'safe';
           label = isGoal ? 'À cloner (100 % objectif)' : 'À cloner (100 % identique)';
         } else if (isGoal || gen >= 5 || isUseful) {
@@ -204,11 +229,11 @@ export function CloningPage({
         return { mount: m, def, gen, verdict, label };
       })
       .sort((x, y) => {
-        const rank = { safe: 0, derog: 1, wait: 2, extract: 3 };
+        const rank = { sell: 0, safe: 1, derog: 2, wait: 3, extract: 4 };
         if (rank[x.verdict] !== rank[y.verdict]) return rank[x.verdict] - rank[y.verdict];
         return y.gen - x.gen;
       });
-  }, [mounts, safePairs, derogationPairs, byDefId, utility, showDerogation]);
+  }, [mounts, safePairs, derogationPairs, byDefId, utility, showDerogation, reservedForSaleIds]);
 
   const gensAvailable = useMemo(
     () => Array.from(byGen.keys()).sort((a, b) => b - a),
@@ -405,6 +430,24 @@ export function CloningPage({
         </div>
       </div>
 
+      {reservedForSaleIds.size > 0 && (
+        <div
+          className="flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs"
+          style={{
+            backgroundColor: 'rgba(245, 158, 11, 0.12)',
+            borderColor: 'rgba(245, 158, 11, 0.35)',
+            color: '#f59e0b',
+          }}
+        >
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
+          <div>
+            <strong>{reservedForSaleIds.size} stérile{reservedForSaleIds.size > 1 ? 's' : ''} cul-de-sac</strong>{' '}
+            réservée{reservedForSaleIds.size > 1 ? 's' : ''} à la vente (exclue{reservedForSaleIds.size > 1 ? 's' : ''} du clonage).
+            Marque une variété « Invendable » dans l&apos;onglet Vente si tu veux la réintégrer au clonage.
+          </div>
+        </div>
+      )}
+
       {shouldDerogate && (
         <div
           className="flex items-start gap-2.5 rounded-xl border px-4 py-3 text-xs"
@@ -581,25 +624,30 @@ export function CloningPage({
                           <span
                             className="rounded-full px-2 py-0.5 font-medium"
                             style={
-                              verdict === 'safe'
+                              verdict === 'sell'
                                 ? {
-                                    backgroundColor: 'var(--state-feconde-bg)',
-                                    color: 'var(--state-feconde-fg)',
+                                    backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                                    color: '#f59e0b',
                                   }
-                                : verdict === 'derog'
+                                : verdict === 'safe'
                                   ? {
-                                      backgroundColor: 'var(--sp-soft)',
-                                      color: 'var(--sp-text)',
+                                      backgroundColor: 'var(--state-feconde-bg)',
+                                      color: 'var(--state-feconde-fg)',
                                     }
-                                  : verdict === 'wait'
+                                  : verdict === 'derog'
                                     ? {
-                                        backgroundColor: 'var(--state-fertile-bg)',
-                                        color: 'var(--state-fertile-fg)',
+                                        backgroundColor: 'var(--sp-soft)',
+                                        color: 'var(--sp-text)',
                                       }
-                                    : {
-                                        backgroundColor: 'var(--surface-2)',
-                                        color: 'var(--text-faint)',
-                                      }
+                                    : verdict === 'wait'
+                                      ? {
+                                          backgroundColor: 'var(--state-fertile-bg)',
+                                          color: 'var(--state-fertile-fg)',
+                                        }
+                                      : {
+                                          backgroundColor: 'var(--surface-2)',
+                                          color: 'var(--text-faint)',
+                                        }
                             }
                           >
                             {label}

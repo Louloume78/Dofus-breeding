@@ -13,7 +13,15 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import type { Enclos, FuelTierMix, Goal, MountDefinition, MountInstance, Species } from '../core/types';
+import type {
+  Enclos,
+  FuelTierMix,
+  Goal,
+  MountDefinition,
+  MountInstance,
+  MountSalePrice,
+  Species,
+} from '../core/types';
 import type { ViewMode } from '../core/uiPrefs';
 import {
   BASE_GAUGE_POINTS,
@@ -45,6 +53,7 @@ interface Props {
   allCatalog?: MountDefinition[];
   goals: Goal[];
   unlockedDefIds: string[];
+  mountSalePrices?: Record<string, MountSalePrice>;
   viewMode: ViewMode;
   onSetBreederLevel: (lvl: number) => void;
   onAssignMounts: (enclosId: number, mountIds: string[]) => void;
@@ -97,6 +106,7 @@ export function EnclosPage({
   allCatalog,
   goals,
   unlockedDefIds,
+  mountSalePrices = {},
   viewMode,
   onSetBreederLevel,
   onAssignMounts,
@@ -145,14 +155,23 @@ export function EnclosPage({
   );
 
   const rankedFertiles = useMemo(
-    () => rankFertilesForEnclos(availableFertiles, mounts, catalog, speciesGoals, unlockedDefIds),
-    [availableFertiles, mounts, catalog, speciesGoals, unlockedDefIds]
+    () =>
+      rankFertilesForEnclos(
+        availableFertiles,
+        mounts,
+        catalog,
+        speciesGoals,
+        unlockedDefIds,
+        mountSalePrices
+      ),
+    [availableFertiles, mounts, catalog, speciesGoals, unlockedDefIds, mountSalePrices]
   );
 
   const categoryCounts = useMemo(() => {
     const counts: Record<EnclosPriorityCategory, number> = {
       goal: 0,
       gen_up: 0,
+      dead_end_sale: 0,
       balance: 0,
       filler: 0,
     };
@@ -303,6 +322,7 @@ export function EnclosPage({
           Priorités :{' '}
           <strong style={{ color: 'var(--sp-text)' }}>{categoryCounts.goal} obj.</strong> ·{' '}
           <strong style={{ color: 'var(--state-feconde-fg)' }}>{categoryCounts.gen_up} gén.+</strong> ·{' '}
+          <strong style={{ color: '#f59e0b' }}>{categoryCounts.dead_end_sale} vente</strong> ·{' '}
           <strong style={{ color: 'var(--state-fertile-fg)' }}>{categoryCounts.balance} éq.</strong> ·{' '}
           <span style={{ color: 'var(--text-faint)' }}>{categoryCounts.filler} rempl.</span>
         </span>
@@ -832,12 +852,17 @@ export function EnclosPage({
                               backgroundColor: 'var(--state-feconde-bg)',
                               color: 'var(--state-feconde-fg)',
                             }
-                          : r.category === 'balance'
+                          : r.category === 'dead_end_sale'
                             ? {
-                                backgroundColor: 'var(--state-fertile-bg)',
-                                color: 'var(--state-fertile-fg)',
+                                backgroundColor: 'rgba(245, 158, 11, 0.16)',
+                                color: '#f59e0b',
                               }
-                            : { backgroundColor: 'var(--surface-2)', color: 'var(--text-faint)' };
+                            : r.category === 'balance'
+                              ? {
+                                  backgroundColor: 'var(--state-fertile-bg)',
+                                  color: 'var(--state-fertile-fg)',
+                                }
+                              : { backgroundColor: 'var(--surface-2)', color: 'var(--text-faint)' };
                     return (
                       <button
                         key={m.id}

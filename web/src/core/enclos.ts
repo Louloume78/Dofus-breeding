@@ -1,13 +1,13 @@
-import { computeRecipeUtility } from './optimizer';
+import { computeRecipeUtility, isDeadEndForSale } from './optimizer';
 import { analyzeSexBalance } from './sexBalance';
-import type { FuelTierMix, Goal, MountDefinition, MountInstance } from './types';
+import type { FuelTierMix, Goal, MountDefinition, MountInstance, MountSalePrice } from './types';
 
-export type EnclosPriorityCategory = 'goal' | 'gen_up' | 'balance' | 'filler';
+export type EnclosPriorityCategory = 'goal' | 'gen_up' | 'dead_end_sale' | 'balance' | 'filler';
 
 export interface RankedFertileMount {
   mount: MountInstance;
   category: EnclosPriorityCategory;
-  rank: number; // 0 = goal, 1 = gen_up, 2 = balance, 3 = filler
+  rank: number; // 0 = goal, 1 = gen_up, 2 = dead_end_sale, 3 = balance, 4 = filler
   badge: string;
   reason: string;
   gen: number;
@@ -17,15 +17,17 @@ export interface RankedFertileMount {
  * Classe les montures fertiles disponibles pour la mise en enclos selon :
  * 1. Objectifs (directs ou intermédiaires)
  * 2. Montée de génération (utile à un succès non obtenu + partenaire compatible)
- * 3. Équilibre des sexes (comble un manque sur les recettes directes)
- * 4. Remplissage (le reste, uniquement pour combler les places vides)
+ * 3. Culs-de-sac à vendre (non invendables) pour les passer en féconde puis accoupler
+ * 4. Équilibre des sexes (comble un manque sur les recettes directes)
+ * 5. Remplissage (le reste, dont les culs-de-sac invendables)
  */
 export function rankFertilesForEnclos(
   availableFertiles: MountInstance[],
   allSpeciesMounts: MountInstance[],
   catalog: MountDefinition[],
   goals: Goal[],
-  unlockedDefIds: string[] = []
+  unlockedDefIds: string[] = [],
+  mountSalePrices: Record<string, MountSalePrice> = {}
 ): RankedFertileMount[] {
   const byDefId = new Map(catalog.map((d) => [d.id, d]));
   const utility = computeRecipeUtility(catalog, goals, allSpeciesMounts, unlockedDefIds);
@@ -129,11 +131,22 @@ export function rankFertilesForEnclos(
       };
     }
 
+    if (isDeadEndForSale(mount.defId, utility.deadEndDefIds, mountSalePrices)) {
+      return {
+        mount,
+        category: 'dead_end_sale',
+        rank: 2,
+        badge: 'À vendre',
+        reason: 'Cul-de-sac à passer en féconde puis accoupler pour obtenir une stérile à vendre',
+        gen,
+      };
+    }
+
     if (isBalanceNeeded) {
       return {
         mount,
         category: 'balance',
-        rank: 2,
+        rank: 3,
         badge: 'Équilibre',
         reason: 'Rééquilibre les sexes (déficitaire ou utile en partenaire)',
         gen,
@@ -143,7 +156,7 @@ export function rankFertilesForEnclos(
     return {
       mount,
       category: 'filler',
-      rank: 3,
+      rank: 4,
       badge: 'Remplissage',
       reason: 'Uniquement pour combler les places vides dans l’enclos',
       gen,

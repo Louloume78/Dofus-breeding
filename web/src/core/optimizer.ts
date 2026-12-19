@@ -4,12 +4,33 @@ import type {
   Goal,
   MountDefinition,
   MountInstance,
+  MountSalePrice,
+  MountSellability,
 } from './types';
+
+export function sellabilityRank(sellability?: MountSellability): number {
+  if (sellability === 'sellable') return 0;
+  if (sellability === undefined) return 1;
+  if (sellability === 'slow') return 2;
+  return 3; // 'unsellable'
+}
+
+/**
+ * Une monture est un « cul-de-sac à vendre » si elle n'est parent d'aucune recette
+ * (définition statique) ET qu'elle n'est pas marquée « Invendable ».
+ */
+export function isDeadEndForSale(
+  defId: string,
+  deadEndDefIds: Set<string>,
+  mountSalePrices: Record<string, MountSalePrice> = {}
+): boolean {
+  return deadEndDefIds.has(defId) && mountSalePrices[defId]?.sellability !== 'unsellable';
+}
 
 export interface StrategyPairing {
   male: MountInstance;
   female: MountInstance;
-  priorityGroup: 'goal' | 'gen_up' | 'other';
+  priorityGroup: 'goal' | 'gen_up' | 'sale_breed' | 'other';
   goalId?: string;
   targetDefId: string;
   targetName: string;
@@ -17,7 +38,13 @@ export interface StrategyPairing {
   maxParentGen: number;
   targetProbability: number; // % chance to obtain the target mount (or gen-up total)
   stepType: 'direct' | 'intermediate' | 'gen_up' | 'other';
-  utilityReason?: 'goal' | 'intermediate' | 'new_succes' | 'fallback_parent' | 'dead_end';
+  utilityReason?:
+    | 'goal'
+    | 'intermediate'
+    | 'new_succes'
+    | 'fallback_parent'
+    | 'dead_end_sale'
+    | 'dead_end';
   simulation: BreedingResult;
 }
 
@@ -239,7 +266,8 @@ export function computeOptimalStrategy(
   includeNoGenUp = false,
   allowHigherGenForLower = false,
   unlockedDefIds: string[] = [],
-  includeDeadEnds = false
+  includeDeadEnds = false,
+  mountSalePrices: Record<string, MountSalePrice> = {}
 ): StrategyPairing[] {
   const byDefId = new Map(catalog.map((d) => [d.id, d]));
   const byInstId = new Map(stock.map((m) => [m.id, m]));
@@ -470,6 +498,80 @@ export function computeOptimalStrategy(
     usedIds.add(c.male.id);
     usedIds.add(c.female.id);
     pairings.push(c);
+  }
+
+  // === PRIORITÉ 3 : Reproduction vente (culs-de-sac fécondes non invendables) ===
+  // Apparie en priorité deux culs-de-sac entre elles (les 2 parents deviennent stériles à vendre),
+  // puis sinon une cul-de-sac avec une autre monture féconde restante, peu importe le bébé.
+  const saleBreedCandidates: Array<{
+    pairing: StrategyPairing;
+    bothDeadEndSale: boolean;
+    rankSum: number;
+    priceSum: number;
+  }> = [];
+
+  for (const male of males) {
+    if (usedIds.has(male.id)) continue;
+    const maleSale = isDeadEndForSale(male.defId, utility.deadEndDefIds, mountSalePrices);
+    for (const female of females) {
+      if (usedIds.has(female.id)) continue;
+      const femaleSale = isDeadEndForSale(female.defId, utility.deadEndDefIds, mountSalePrices);
+      if (!maleSale && !femaleSale) continue;
+
+      const sim = simulateBreeding(
+        buildBreedInputFromInstance(male, byInstId),
+        buildBreedInputFromInstance(female, byInstId),
+        catalog
+      );
+      if (!sim || sim.outcomes.length === 0) continue;
+
+      const maxParentGen = Math.max(
+        byDefId.get(male.defId)?.gen ?? 0,
+        byDefId.get(female.defId)?.gen ?? 0
+      );
+      const topOutcome = sim.outcomes.find((o) => o.isTarget) ?? sim.outcomes[0];
+      const maleEntry = mountSalePrices[male.defId];
+      const femaleEntry = mountSalePrices[female.defId];
+      const rankSum =
+        (maleSale ? sellabilityRank(maleEntry?.sellability) : 4) +
+        (femaleSale ? sellabilityRank(femaleEntry?.sellability) : 4);
+      const priceSum =
+        (maleSale ? (maleEntry?.priceLvl200 ?? 0) : 0) +
+        (femaleSale ? (femaleEntry?.priceLvl200 ?? 0) : 0);
+
+      saleBreedCandidates.push({
+        pairing: {
+          male,
+          female,
+          priorityGroup: 'sale_breed',
+          targetDefId: topOutcome.defId,
+          targetName: topOutcome.name,
+          targetGen: topOutcome.gen,
+          maxParentGen,
+          targetProbability: topOutcome.probability,
+          stepType: 'other',
+          utilityReason: 'dead_end_sale',
+          simulation: sim,
+        },
+        bothDeadEndSale: maleSale && femaleSale,
+        rankSum,
+        priceSum,
+      });
+    }
+  }
+
+  saleBreedCandidates.sort((a, b) => {
+    if (a.bothDeadEndSale !== b.bothDeadEndSale) return a.bothDeadEndSale ? -1 : 1;
+    if (a.rankSum !== b.rankSum) return a.rankSum - b.rankSum;
+    if (b.priceSum !== a.priceSum) return b.priceSum - a.priceSum;
+    return b.pairing.maxParentGen - a.pairing.maxParentGen;
+  });
+
+  for (const c of saleBreedCandidates) {
+    if (usedIds.has(c.pairing.male.id) || usedIds.has(c.pairing.female.id)) continue;
+    usedIds.add(c.pairing.male.id);
+    usedIds.add(c.pairing.female.id);
+    pairings.push(c.pairing);
   }
 
   if (includeNoGenUp || includeDeadEnds) {

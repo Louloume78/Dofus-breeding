@@ -865,6 +865,7 @@ function BreedingWorkspace({
             allCatalog={ALL_CATALOG}
             goals={store.goals}
             unlockedDefIds={store.unlockedDefIds}
+            mountSalePrices={shared.state.mountSalePrices ?? {}}
             viewMode={viewMode}
             onSetBreederLevel={handleSetBreederLevel}
             onAssignMounts={store.assignMountsToEnclos}
@@ -899,6 +900,7 @@ function BreedingWorkspace({
             mounts={speciesMounts}
             goals={store.goals}
             unlockedDefIds={store.unlockedDefIds}
+            mountSalePrices={shared.state.mountSalePrices ?? {}}
             viewMode={viewMode}
             focusTarget={strategyFocus}
             onClearFocus={() => setStrategyFocus(null)}
@@ -924,6 +926,7 @@ function BreedingWorkspace({
             goals={store.goals}
             unlockedDefIds={store.unlockedDefIds}
             unlockedEnclos={syncedUnlockedEnclos}
+            mountSalePrices={shared.state.mountSalePrices ?? {}}
             readOnly={readOnly}
             onClone={store.cloneMounts}
           />
@@ -961,6 +964,9 @@ function BreedingWorkspace({
             readOnly={readOnly}
             onSetMountSalePrice={(defId, price) =>
               shared.setMountSalePrice(defId, price, profile.id)
+            }
+            onSetMountSellability={(defId, sellability) =>
+              shared.setMountSaleSellability(defId, sellability, profile.id)
             }
             onAddToSalePipeline={store.addToSalePipeline}
             onUpdateSaleItem={store.updateSalePipelineItem}

@@ -9,7 +9,7 @@ import type {
   SharedState,
 } from '../core/carburants';
 import { BREEDING_SIZES, legacyRequiredTierToFilter } from '../core/carburants';
-import type { FuelTierMix, MountSalePrice } from '../core/types';
+import type { FuelTierMix, MountSalePrice, MountSellability } from '../core/types';
 import type { ProfileId } from '../core/profiles';
 import {
   fetchRemoteState,
@@ -207,8 +207,13 @@ function normalizeSharedState(parsed: Partial<SharedState> | null | undefined): 
           typeof v.priceLvl200 === 'number' && Number.isFinite(v.priceLvl200) && v.priceLvl200 > 0
             ? Math.round(v.priceLvl200)
             : null;
+        const cleanSellability: MountSellability | undefined =
+          v.sellability === 'sellable' || v.sellability === 'slow' || v.sellability === 'unsellable'
+            ? v.sellability
+            : undefined;
         mountSalePrices[k] = {
           priceLvl200: cleanPrice,
+          sellability: cleanSellability,
           updatedAt: typeof v.updatedAt === 'string' ? v.updatedAt : undefined,
           updatedBy: v.updatedBy === 'louis' || v.updatedBy === 'vincent' ? v.updatedBy : undefined,
         };
@@ -688,17 +693,43 @@ export function useSharedStore(
           ? Math.round(priceLvl200)
           : null;
       const now = new Date().toISOString();
-      mutate((prev) => ({
-        ...prev,
-        mountSalePrices: {
-          ...(prev.mountSalePrices ?? {}),
-          [defId]: {
-            priceLvl200: cleaned,
-            updatedAt: now,
-            updatedBy,
+      mutate((prev) => {
+        const current = prev.mountSalePrices?.[defId];
+        return {
+          ...prev,
+          mountSalePrices: {
+            ...(prev.mountSalePrices ?? {}),
+            [defId]: {
+              priceLvl200: cleaned,
+              sellability: current?.sellability,
+              updatedAt: now,
+              updatedBy,
+            },
           },
-        },
-      }));
+        };
+      });
+    },
+    [mutate]
+  );
+
+  const setMountSaleSellability = useCallback(
+    (defId: string, sellability: MountSellability | null, updatedBy?: ProfileId) => {
+      const now = new Date().toISOString();
+      mutate((prev) => {
+        const current = prev.mountSalePrices?.[defId];
+        return {
+          ...prev,
+          mountSalePrices: {
+            ...(prev.mountSalePrices ?? {}),
+            [defId]: {
+              priceLvl200: current?.priceLvl200 ?? null,
+              sellability: sellability ?? undefined,
+              updatedAt: now,
+              updatedBy,
+            },
+          },
+        };
+      });
     },
     [mutate]
   );
@@ -712,6 +743,7 @@ export function useSharedStore(
     setOptimakinaPrice,
     touchOptimakinaRow,
     setMountSalePrice,
+    setMountSaleSellability,
     setResourcePrice,
     touchResource,
     updateFuelSettings,

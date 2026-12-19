@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  Coins,
   Compass,
   HeartHandshake,
   Info,
@@ -16,11 +17,12 @@ import type {
   Goal,
   MountDefinition,
   MountInstance,
+  MountSalePrice,
   Sex,
   Species,
 } from '../core/types';
 import type { ViewMode } from '../core/uiPrefs';
-import { computeOptimalStrategy, type StrategyPairing } from '../core/optimizer';
+import { computeOptimalStrategy, computeRecipeUtility, isDeadEndForSale, type StrategyPairing } from '../core/optimizer';
 import { formatMountRef, getNextTagNumbers } from '../core/codes';
 import { GenBadge, GpLabel, MountTagBadge, SexBadge, StatePill } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
@@ -33,6 +35,7 @@ interface Props {
   mounts: MountInstance[];
   goals: Goal[];
   unlockedDefIds: string[];
+  mountSalePrices?: Record<string, MountSalePrice>;
   viewMode: ViewMode;
   focusTarget?: { defId: string; goalId?: string; isIntermediate?: boolean } | null;
   onClearFocus?: () => void;
@@ -53,6 +56,7 @@ export function StrategyPage({
   mounts,
   goals,
   unlockedDefIds,
+  mountSalePrices = {},
   viewMode,
   focusTarget,
   onClearFocus,
@@ -92,6 +96,11 @@ export function StrategyPage({
     [goals, species]
   );
 
+  const utility = useMemo(
+    () => computeRecipeUtility(catalog, speciesGoals, mounts, unlockedDefIds),
+    [catalog, speciesGoals, mounts, unlockedDefIds]
+  );
+
   const pairings = useMemo(
     () =>
       computeOptimalStrategy(
@@ -102,7 +111,8 @@ export function StrategyPage({
         includeNoGenUp,
         allowHigherGenForLower,
         unlockedDefIds,
-        includeDeadEnds
+        includeDeadEnds,
+        mountSalePrices
       ),
     [
       speciesGoals,
@@ -113,11 +123,13 @@ export function StrategyPage({
       allowHigherGenForLower,
       unlockedDefIds,
       includeDeadEnds,
+      mountSalePrices,
     ]
   );
 
   const goalPairs = pairings.filter((p) => p.priorityGroup === 'goal');
   const genUpPairs = pairings.filter((p) => p.priorityGroup === 'gen_up');
+  const saleBreedPairs = pairings.filter((p) => p.priorityGroup === 'sale_breed');
   const otherPairs = pairings.filter((p) => p.priorityGroup === 'other');
 
   const focusedDef = focusTarget ? byDefId.get(focusTarget.defId) : undefined;
@@ -166,6 +178,13 @@ export function StrategyPage({
     }
     if (p.utilityReason === 'fallback_parent') {
       return { text: `Dernier recours (parent déjà obtenu) : ${p.targetName}${genInfo}`, tone: 'warn' };
+    }
+    if (p.utilityReason === 'dead_end_sale') {
+      const mSale = isDeadEndForSale(p.male.defId, utility.deadEndDefIds, mountSalePrices);
+      const fSale = isDeadEndForSale(p.female.defId, utility.deadEndDefIds, mountSalePrices);
+      return mSale && fSale
+        ? { text: 'Reproduction vente : 2 culs-de-sac → stériles à vendre', tone: 'warn' }
+        : { text: 'Reproduction vente : cul-de-sac → stérile à vendre', tone: 'warn' };
     }
     if (p.utilityReason === 'dead_end') {
       return { text: `Déjà obtenu / cul-de-sac : ${p.targetName}${genInfo}`, tone: 'muted' };
@@ -763,6 +782,12 @@ export function StrategyPage({
             <TrendingUp className="h-4 w-4" style={{ color: 'var(--sp)' }} />,
             genUpPairs,
             'gen_up'
+          )}
+          {renderGroup(
+            'Priorité 3 · Reproduction vente (culs-de-sac fécondes)',
+            <Coins className="h-4 w-4" style={{ color: '#f59e0b' }} />,
+            saleBreedPairs,
+            'sale_breed'
           )}
           {renderGroup(
             'Autres couples possibles (même génération)',

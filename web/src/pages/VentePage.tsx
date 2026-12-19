@@ -15,11 +15,12 @@ import type {
   MountDefinition,
   MountInstance,
   MountSalePrice,
+  MountSellability,
   SalePipelineItem,
   SaleStatus,
   Species,
 } from '../core/types';
-import { computeRecipeUtility } from '../core/optimizer';
+import { computeRecipeUtility, sellabilityRank } from '../core/optimizer';
 import { formatMountTag, normalizeText } from '../core/codes';
 import { GenBadge, MountTagBadge, SexBadge, StatePill } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
@@ -34,6 +35,7 @@ interface Props {
   mountSalePrices: Record<string, MountSalePrice>;
   readOnly: boolean;
   onSetMountSalePrice: (defId: string, priceLvl200: number | null) => void;
+  onSetMountSellability: (defId: string, sellability: MountSellability | null) => void;
   onAddToSalePipeline: (
     payload: Omit<SalePipelineItem, 'id' | 'createdAt' | 'updatedAt' | 'status'> & {
       status?: SaleStatus;
@@ -63,6 +65,46 @@ const STATUS_COLUMNS: Array<{ id: SaleStatus; label: string; next?: SaleStatus; 
   { id: 'sold', label: 'Vendues' },
 ];
 
+const SELLABILITY_OPTIONS: ReadonlyArray<{
+  value: MountSellability;
+  label: string;
+  activeBg: string;
+  activeFg: string;
+}> = [
+  {
+    value: 'sellable',
+    label: 'Vendable',
+    activeBg: 'rgba(16, 185, 129, 0.18)',
+    activeFg: '#10b981',
+  },
+  {
+    value: 'slow',
+    label: 'Difficile',
+    activeBg: 'rgba(245, 158, 11, 0.18)',
+    activeFg: '#f59e0b',
+  },
+  {
+    value: 'unsellable',
+    label: 'Invendable',
+    activeBg: 'rgba(244, 63, 94, 0.18)',
+    activeFg: '#f43f5e',
+  },
+];
+
+function SellabilityBadge({ value }: { value?: MountSellability }) {
+  if (!value) return null;
+  const opt = SELLABILITY_OPTIONS.find((o) => o.value === value);
+  if (!opt) return null;
+  return (
+    <span
+      className="rounded px-1.5 py-0.5 text-[10px] font-semibold"
+      style={{ backgroundColor: opt.activeBg, color: opt.activeFg }}
+    >
+      {opt.label}
+    </span>
+  );
+}
+
 function formatKamas(value: number | null | undefined): string {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return '—';
   return `${Math.round(value).toLocaleString('fr-FR')} k`;
@@ -88,6 +130,7 @@ export function VentePage({
   mountSalePrices,
   readOnly,
   onSetMountSalePrice,
+  onSetMountSellability,
   onAddToSalePipeline,
   onUpdateSaleItem,
   onConfirmSaleItem,
@@ -95,10 +138,15 @@ export function VentePage({
   onAddGoal,
 }: Props) {
   const [subTab, setSubTab] = useState<SubTab>('pipeline');
-  const [candFilter, setCandFilter] = useState<'all' | 'sterile' | 'priced'>('all');
+  const [candFilter, setCandFilter] = useState<
+    'saleable' | 'sterile' | 'confirmed_sellable' | 'unsellable' | 'all'
+  >('saleable');
   const [priceSearch, setPriceSearch] = useState('');
   const [priceGen, setPriceGen] = useState<string>('all');
   const [priceOnlyDeadEnds, setPriceOnlyDeadEnds] = useState(false);
+  const [priceSellFilter, setPriceSellFilter] = useState<
+    'all' | MountSellability | 'unset'
+  >('all');
   const [priceSort, setPriceSort] = useState<'price-desc' | 'gen-asc' | 'name'>('price-desc');
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [goalDraft, setGoalDraft] = useState<{ defId: string; qty: number } | null>(null);
@@ -145,39 +193,51 @@ export function VentePage({
     return { toPrepare, toXp, listed, soldRevenue };
   }, [speciesPipeline]);
 
-  // Candidate mounts (dead-ends, fallback parents, or sterile) not already in active pipeline
-  const candidates = useMemo(() => {
+  // Vrais culs-de-sac du stock (définition statique : aucune recette enfant), hors pipeline actif.
+  const allDeadEndCandidates = useMemo(() => {
     return mounts
-      .filter((m) => !activeMountIdsInPipeline.has(m.id))
+      .filter((m) => !activeMountIdsInPipeline.has(m.id) && utility.deadEndDefIds.has(m.defId))
       .map((m) => {
         const def = byDefId.get(m.defId);
-        const isDeadEnd = utility.deadEndDefIds.has(m.defId);
-        const isFallback = utility.fallbackParentDefIds.has(m.defId);
-        const isSterile = m.state === 'sterile';
-        const price = mountSalePrices[m.defId]?.priceLvl200 ?? null;
+        const entry = mountSalePrices[m.defId];
         return {
           mount: m,
           def,
-          isDeadEnd,
-          isFallback,
-          isSterile,
-          price,
+          isSterile: m.state === 'sterile',
+          price: entry?.priceLvl200 ?? null,
+          sellability: entry?.sellability,
         };
-      })
-      .filter((c) => c.isDeadEnd || c.isFallback || c.isSterile)
+      });
+  }, [mounts, activeMountIdsInPipeline, byDefId, utility.deadEndDefIds, mountSalePrices]);
+
+  const saleableCandidatesCount = useMemo(
+    () => allDeadEndCandidates.filter((c) => c.sellability !== 'unsellable').length,
+    [allDeadEndCandidates]
+  );
+
+  const candidates = useMemo(() => {
+    return allDeadEndCandidates
       .filter((c) => {
-        if (candFilter === 'sterile' && !c.isSterile) return false;
-        if (candFilter === 'priced' && !c.price) return false;
+        if (candFilter === 'saleable') return c.sellability !== 'unsellable';
+        if (candFilter === 'sterile') return c.isSterile && c.sellability !== 'unsellable';
+        if (candFilter === 'confirmed_sellable') return c.sellability === 'sellable';
+        if (candFilter === 'unsellable') return c.sellability === 'unsellable';
         return true;
       })
       .sort((a, b) => {
+        if (a.isSterile !== b.isSterile) return a.isSterile ? -1 : 1;
+        const ra = sellabilityRank(a.sellability);
+        const rb = sellabilityRank(b.sellability);
+        if (ra !== rb) return ra - rb;
         const pa = a.price ?? -1;
         const pb = b.price ?? -1;
         if (pb !== pa) return pb - pa;
-        if (a.isSterile !== b.isSterile) return a.isSterile ? -1 : 1;
-        return (a.mount.tagNumber ?? Number.MAX_SAFE_INTEGER) - (b.mount.tagNumber ?? Number.MAX_SAFE_INTEGER);
+        return (
+          (a.mount.tagNumber ?? Number.MAX_SAFE_INTEGER) -
+          (b.mount.tagNumber ?? Number.MAX_SAFE_INTEGER)
+        );
       });
-  }, [mounts, activeMountIdsInPipeline, byDefId, utility, mountSalePrices, candFilter]);
+  }, [allDeadEndCandidates, candFilter]);
 
   const gens = useMemo(
     () => Array.from(new Set(catalog.map((d) => d.gen))).sort((a, b) => a - b),
@@ -189,6 +249,10 @@ export function VentePage({
     const list = catalog.filter((d) => {
       if (priceGen !== 'all' && String(d.gen) !== priceGen) return false;
       if (priceOnlyDeadEnds && !utility.deadEndDefIds.has(d.id)) return false;
+      if (priceSellFilter !== 'all') {
+        const s = mountSalePrices[d.id]?.sellability;
+        if (priceSellFilter === 'unset' ? s !== undefined : s !== priceSellFilter) return false;
+      }
       if (q) {
         const hay = normalizeText(`${d.name} ${d.genCode}${d.num}`);
         if (!hay.includes(q)) return false;
@@ -207,7 +271,16 @@ export function VentePage({
       }
       return a.name.localeCompare(b.name, 'fr');
     });
-  }, [catalog, priceSearch, priceGen, priceOnlyDeadEnds, utility, priceSort, mountSalePrices]);
+  }, [
+    catalog,
+    priceSearch,
+    priceGen,
+    priceOnlyDeadEnds,
+    priceSellFilter,
+    utility,
+    priceSort,
+    mountSalePrices,
+  ]);
 
   function notify(msg: string) {
     setFeedback(msg);
@@ -332,7 +405,7 @@ export function VentePage({
         {(
           [
             ['pipeline', `Pipeline (${speciesPipeline.filter((i) => i.status !== 'sold').length})`],
-            ['candidates', `Culs-de-sac du stock (${candidates.length})`],
+            ['candidates', `Culs-de-sac du stock (${saleableCandidatesCount})`],
             ['prices', 'Prix HDV niv. 200'],
           ] as const
         ).map(([id, label]) => (
@@ -504,9 +577,11 @@ export function VentePage({
             </span>
             {(
               [
-                ['all', 'Toutes candidates'],
-                ['sterile', 'Stériles uniquement'],
-                ['priced', 'Prix renseigné'],
+                ['saleable', 'Toutes à vendre'],
+                ['sterile', 'Stériles prêtes'],
+                ['confirmed_sellable', 'Marquées Vendables'],
+                ['unsellable', 'Invendables'],
+                ['all', 'Toutes'],
               ] as const
             ).map(([val, lbl]) => (
               <button
@@ -524,11 +599,11 @@ export function VentePage({
 
           {candidates.length === 0 ? (
             <div className="app-soft rounded-2xl p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
-              Aucune monture cul-de-sac / stérile disponible à ajouter au pipeline.
+              Aucune monture cul-de-sac disponible avec ce filtre.
             </div>
           ) : (
             <div className="space-y-2">
-              {candidates.map(({ mount, def, isDeadEnd, isFallback, price }) => (
+              {candidates.map(({ mount, def, isSterile, price, sellability }) => (
                 <div
                   key={mount.id}
                   className="app-card flex flex-wrap items-center justify-between gap-3 rounded-xl p-3"
@@ -544,15 +619,33 @@ export function VentePage({
                         <StatePill state={mount.state} />
                       </div>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-                        {isDeadEnd && (
-                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-500">
-                            Cul-de-sac
-                          </span>
-                        )}
-                        {!isDeadEnd && isFallback && (
-                          <span className="rounded bg-slate-500/15 px-1.5 py-0.5 font-medium text-slate-400">
-                            Dernier recours
-                          </span>
+                        <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-500">
+                          Cul-de-sac
+                        </span>
+                        <SellabilityBadge value={sellability} />
+                        {sellability !== 'unsellable' && (
+                          isSterile ? (
+                            <span
+                              className="rounded px-1.5 py-0.5 font-semibold"
+                              style={{ backgroundColor: 'rgba(16, 185, 129, 0.14)', color: '#10b981' }}
+                            >
+                              Prête à vendre
+                            </span>
+                          ) : mount.state === 'feconde' ? (
+                            <span
+                              className="rounded px-1.5 py-0.5 font-medium"
+                              style={{ backgroundColor: 'var(--sp-soft)', color: 'var(--sp-text)' }}
+                            >
+                              À accoupler (Stratégie)
+                            </span>
+                          ) : (
+                            <span
+                              className="rounded px-1.5 py-0.5 font-medium"
+                              style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
+                            >
+                              À mettre en enclos
+                            </span>
+                          )
                         )}
                         <span style={{ color: 'var(--text-faint)' }}>
                           Prix niv. 200 : <strong className="font-mono">{formatKamas(price)}</strong>
@@ -619,6 +712,18 @@ export function VentePage({
               <option value="name">Tri : Nom</option>
             </select>
 
+            <select
+              value={priceSellFilter}
+              onChange={(e) => setPriceSellFilter(e.target.value as typeof priceSellFilter)}
+              className="app-input rounded-lg px-2.5 py-1.5 text-xs"
+            >
+              <option value="all">Vendabilité : Toutes</option>
+              <option value="sellable">Vendables</option>
+              <option value="slow">Difficiles</option>
+              <option value="unsellable">Invendables</option>
+              <option value="unset">Non renseignées</option>
+            </select>
+
             <button
               type="button"
               onClick={() => setPriceOnlyDeadEnds((v) => !v)}
@@ -637,6 +742,7 @@ export function VentePage({
                   <th className="px-3 py-2.5 font-semibold">Variété</th>
                   <th className="px-3 py-2.5 font-semibold">Gén.</th>
                   <th className="px-3 py-2.5 font-semibold">Utilité</th>
+                  <th className="px-3 py-2.5 font-semibold">Se vend ?</th>
                   <th className="px-3 py-2.5 text-right font-semibold">Prix niv. 200 (brut)</th>
                   <th className="px-3 py-2.5 text-right font-semibold">Maj</th>
                   <th className="px-3 py-2.5 text-right font-semibold">Objectif vente</th>
@@ -672,6 +778,46 @@ export function VentePage({
                           <span className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
                             Active
                           </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2">
+                        {readOnly ? (
+                          <SellabilityBadge value={entry?.sellability} />
+                        ) : (
+                          <div className="inline-flex items-center gap-1">
+                            {SELLABILITY_OPTIONS.map((opt) => {
+                              const active = entry?.sellability === opt.value;
+                              return (
+                                <button
+                                  key={opt.value}
+                                  type="button"
+                                  title={
+                                    active
+                                      ? 'Cliquer pour effacer le statut'
+                                      : `Marquer comme ${opt.label}`
+                                  }
+                                  onClick={() =>
+                                    onSetMountSellability(d.id, active ? null : opt.value)
+                                  }
+                                  className="cursor-pointer rounded-md border px-2 py-0.5 text-[10px] font-semibold transition"
+                                  style={
+                                    active
+                                      ? {
+                                          backgroundColor: opt.activeBg,
+                                          borderColor: opt.activeFg,
+                                          color: opt.activeFg,
+                                        }
+                                      : {
+                                          borderColor: 'var(--border)',
+                                          color: 'var(--text-faint)',
+                                        }
+                                  }
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
                         )}
                       </td>
                       <td className="px-3 py-2 text-right">

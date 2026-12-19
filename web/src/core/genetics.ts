@@ -228,7 +228,7 @@ export function simulateBreeding(
       if (!child) continue;
       const f1 = n1.get(c1) ?? 0;
       const f2 = n2.get(c2) ?? 0;
-      addScore(child.id, f1 * f2 * GENETICS_CONFIG.CROSS_WEIGHT * 2.5, 'cross');
+      addScore(child.id, f1 * f2 * GENETICS_CONFIG.CROSS_WEIGHT, 'cross');
     }
   }
 

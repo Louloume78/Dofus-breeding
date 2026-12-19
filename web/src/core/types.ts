@@ -48,8 +48,11 @@ export interface Goal {
 
 export type SaleStatus = 'to_prepare' | 'to_xp' | 'listed' | 'sold';
 
+export type MountSellability = 'sellable' | 'slow' | 'unsellable';
+
 export interface MountSalePrice {
   priceLvl200: number | null;
+  sellability?: MountSellability;
   updatedAt?: string;
   updatedBy?: 'louis' | 'vincent';
 }

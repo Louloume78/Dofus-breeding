@@ -1,5 +1,5 @@
 import type { ProfileId } from './profiles';
-import type { Species } from './types';
+import type { MountSalePrice, Species } from './types';
 
 export type FuelEffect =
   | 'Maturité'
@@ -171,6 +171,7 @@ export interface SharedState {
   effectTimestamps: Partial<Record<FuelEffect, string>>;
   optimakinaMarketPrices?: Record<string, OptimakinaMarketPrice>;
   optimakinaFieldTimestamps?: Record<string, Partial<Record<keyof OptimakinaMarketPrice, string>>>;
+  mountSalePrices?: Record<string, MountSalePrice>;
   fuelSettings: FuelSettings;
   characterLevels: Record<ProfileId, number>;
   professions: ProfessionEntry[];

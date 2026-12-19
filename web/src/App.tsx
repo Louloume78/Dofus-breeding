@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeftRight,
   Award,
@@ -9,6 +9,7 @@ import {
   FlaskConical,
   History,
   BarChart3,
+  Coins,
   LayoutGrid,
   List,
   ListChecks,
@@ -20,6 +21,7 @@ import {
   Sun,
   Target,
   Timer,
+  X,
 } from 'lucide-react';
 import type { Species } from './core/types';
 import {
@@ -64,11 +66,12 @@ import { HistoryPage } from './pages/HistoryPage';
 import { StatsPage } from './pages/StatsPage';
 import { CatalogPage } from './pages/CatalogPage';
 import { InventoryPage } from './pages/InventoryPage';
+import { VentePage } from './pages/VentePage';
 import { CommunWorkspace } from './pages/CommunWorkspace';
 
-type TabId = 'trombi' | 'enclos' | 'inventory' | 'sim' | 'goals' | 'strategy' | 'balance' | 'cloning' | 'succes' | 'history' | 'stats' | 'catalog';
+type TabId = 'trombi' | 'enclos' | 'inventory' | 'sim' | 'goals' | 'vente' | 'strategy' | 'balance' | 'cloning' | 'succes' | 'history' | 'stats' | 'catalog';
 
-const TAB_IDS: readonly TabId[] = ['trombi', 'enclos', 'inventory', 'strategy', 'cloning', 'balance', 'goals', 'succes', 'sim', 'history', 'stats', 'catalog'];
+const TAB_IDS: readonly TabId[] = ['trombi', 'enclos', 'inventory', 'strategy', 'cloning', 'balance', 'goals', 'vente', 'succes', 'sim', 'history', 'stats', 'catalog'];
 
 const TABS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'trombi', label: 'Trombinoscope', icon: ListChecks },
@@ -78,6 +81,7 @@ const TABS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ classN
   { id: 'cloning', label: 'Clonage', icon: Dna },
   { id: 'balance', label: 'Balance sexes', icon: Scale },
   { id: 'goals', label: 'Objectifs', icon: Target },
+  { id: 'vente', label: 'Vente', icon: Coins },
   { id: 'succes', label: 'Succès', icon: Award },
   { id: 'sim', label: 'Simulateur', icon: FlaskConical },
   { id: 'history', label: 'Historique', icon: History },
@@ -243,9 +247,6 @@ export default function App() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="font-semibold">{p.name}</div>
-                    <div className="truncate text-xs" style={{ color: 'var(--text-muted)' }}>
-                      {p.description}
-                    </div>
                   </div>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2">
@@ -467,6 +468,19 @@ function BreedingWorkspace({
     goalId?: string;
     isIntermediate?: boolean;
   } | null>(null);
+  const [achievementToasts, setAchievementToasts] = useState<
+    Array<{ id: string; species: Species; name: string; gen: number }>
+  >([]);
+
+  const handleAchievementUnlocked = useCallback((sp: Species, defId: string) => {
+    const def = getCatalog(sp).find((d) => d.id === defId);
+    if (!def) return;
+    const toastId = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    setAchievementToasts((prev) => [...prev, { id: toastId, species: sp, name: def.name, gen: def.gen }]);
+    window.setTimeout(() => {
+      setAchievementToasts((prev) => prev.filter((t) => t.id !== toastId));
+    }, 4500);
+  }, []);
 
   function confirmLeaveHeavyEdit() {
     if (!heavyEditActive) return true;
@@ -487,7 +501,7 @@ function BreedingWorkspace({
   }, [profile.id, tab]);
 
   const readOnly = mode === 'readonly';
-  const store = useBreedingStore(profile.id, readOnly, pin, onInvalidPin);
+  const store = useBreedingStore(profile.id, readOnly, pin, onInvalidPin, handleAchievementUnlocked);
   const shared = useSharedStore(pin, onInvalidPin, readOnly);
 
   const sharedEleveurLevel = shared.state.professions.find((p) => p.name === 'Éleveur')?.[profile.id];
@@ -935,6 +949,26 @@ function BreedingWorkspace({
             onOpenInStrategy={handleOpenGoalInStrategy}
           />
         )}
+        {tab === 'vente' && (
+          <VentePage
+            species={species}
+            catalog={catalog}
+            mounts={speciesMounts}
+            goals={store.goals}
+            unlockedDefIds={store.unlockedDefIds}
+            salePipeline={store.salePipeline}
+            mountSalePrices={shared.state.mountSalePrices ?? {}}
+            readOnly={readOnly}
+            onSetMountSalePrice={(defId, price) =>
+              shared.setMountSalePrice(defId, price, profile.id)
+            }
+            onAddToSalePipeline={store.addToSalePipeline}
+            onUpdateSaleItem={store.updateSalePipelineItem}
+            onConfirmSaleItem={store.confirmSaleItem}
+            onRemoveSaleItem={store.removeFromSalePipeline}
+            onAddGoal={store.addGoal}
+          />
+        )}
         {tab === 'sim' && (
           <SimulatorPage
             species={species}
@@ -969,6 +1003,42 @@ function BreedingWorkspace({
           <CatalogPage species={species} catalog={catalog} mounts={speciesMounts} viewMode={viewMode} />
         )}
       </main>
+
+      {achievementToasts.length > 0 && (
+        <div
+          aria-live="polite"
+          className="pointer-events-none fixed top-4 right-4 z-50 flex flex-col gap-2"
+        >
+          {achievementToasts.map((t) => (
+            <div
+              key={t.id}
+              className="pointer-events-auto flex items-center gap-3 rounded-xl border border-emerald-500/40 bg-slate-900/95 px-4 py-3 text-slate-100 shadow-xl backdrop-blur-md"
+            >
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400">
+                <Award className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400">
+                  Succès débloqué !
+                </div>
+                <div className="truncate text-sm font-bold">
+                  {t.name} <span className="font-mono text-xs text-slate-400">G{t.gen}</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                aria-label="Fermer la notification"
+                onClick={() =>
+                  setAchievementToasts((prev) => prev.filter((item) => item.id !== t.id))
+                }
+                className="ml-1 cursor-pointer rounded-md p-1 text-slate-400 transition hover:bg-slate-800 hover:text-slate-100"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

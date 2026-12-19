@@ -16,6 +16,27 @@ export function allocateNextTagNumber(
   return n;
 }
 
+export function getNextTagNumbers(
+  mounts: Array<Pick<MountInstance, 'species' | 'tagNumber'>>,
+  species: Species,
+  count = 3,
+  extraUsed?: Set<number>
+): number[] {
+  const used = new Set<number>(extraUsed);
+  for (const m of mounts) {
+    if (m.species === species && typeof m.tagNumber === 'number' && m.tagNumber > 0) {
+      used.add(m.tagNumber);
+    }
+  }
+  const result: number[] = [];
+  let n = 1;
+  while (result.length < count) {
+    if (!used.has(n)) result.push(n);
+    n += 1;
+  }
+  return result;
+}
+
 export function formatMountTag(mount: Pick<MountInstance, 'tagNumber'>): string {
   return typeof mount.tagNumber === 'number' && mount.tagNumber > 0
     ? String(mount.tagNumber)

@@ -15,10 +15,11 @@ import {
 } from 'lucide-react';
 import type { Enclos, FertilityState, MountDefinition, MountInstance, Sex, Species } from '../core/types';
 import type { ViewMode } from '../core/uiPrefs';
-import { buildCode, decodeCode, formatMountTag, nextState, normalizeText, stateLabel } from '../core/codes';
+import { buildCode, decodeCode, formatMountTag, getNextTagNumbers, nextState, normalizeText, stateLabel } from '../core/codes';
 import { GenBadge, MountTagBadge, SexBadge, StatePill } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
 import { CatalogPickerModal } from '../components/MountPickerModal';
+import { NextTagNumbersBanner } from '../components/NextTagNumbersBanner';
 import { Switch } from '../components/ui/Switch';
 
 interface Props {
@@ -129,6 +130,23 @@ export function TrombinoscopePage({
   >([]);
 
   const decoded = useMemo(() => decodeCode(codeInput, catalog), [codeInput, catalog]);
+
+  const showNextTagBanner =
+    heavyEdit || addModalOpen || Boolean(editingMountId) || viewMode === 'fast';
+
+  const nextTagNumbers = useMemo(() => {
+    const extraUsed = new Set<number>();
+    if (heavyEdit) {
+      for (const draft of Object.values(heavyDrafts)) {
+        const parsed = Number(draft.tagNumber.trim());
+        if (Number.isInteger(parsed) && parsed > 0) extraUsed.add(parsed);
+      }
+    } else if (editingMountId && editDraft) {
+      const parsed = Number(editDraft.tagNumber.trim());
+      if (Number.isInteger(parsed) && parsed > 0) extraUsed.add(parsed);
+    }
+    return getNextTagNumbers(mounts, species, 3, extraUsed);
+  }, [mounts, species, heavyEdit, heavyDrafts, editingMountId, editDraft]);
 
   const stats = useMemo(() => {
     const males = mounts.filter((m) => m.sex === 'M').length;
@@ -1815,6 +1833,8 @@ export function TrombinoscopePage({
         }}
         onClose={() => setPickerTarget(null)}
       />
+
+      {showNextTagBanner && <NextTagNumbersBanner numbers={nextTagNumbers} />}
     </div>
   );
 }

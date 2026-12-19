@@ -43,6 +43,30 @@ export interface Goal {
   targetDefId: string;
   targetCount: number;
   priority: 'high' | 'normal';
+  purpose?: 'elevage' | 'vente';
+}
+
+export type SaleStatus = 'to_prepare' | 'to_xp' | 'listed' | 'sold';
+
+export interface MountSalePrice {
+  priceLvl200: number | null;
+  updatedAt?: string;
+  updatedBy?: 'louis' | 'vincent';
+}
+
+export interface SalePipelineItem {
+  id: string;
+  mountId?: string;
+  species: Species;
+  defId: string;
+  tagNumber?: number;
+  sex: Sex;
+  status: SaleStatus;
+  askPrice?: number;
+  soldPrice?: number;
+  createdAt: string;
+  updatedAt: string;
+  soldAt?: string;
 }
 
 export interface BreedingEvent {

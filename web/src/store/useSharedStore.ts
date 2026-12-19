@@ -9,7 +9,7 @@ import type {
   SharedState,
 } from '../core/carburants';
 import { BREEDING_SIZES, legacyRequiredTierToFilter } from '../core/carburants';
-import type { FuelTierMix } from '../core/types';
+import type { FuelTierMix, MountSalePrice } from '../core/types';
 import type { ProfileId } from '../core/profiles';
 import {
   fetchRemoteState,
@@ -199,6 +199,23 @@ function normalizeSharedState(parsed: Partial<SharedState> | null | undefined): 
     }
   }
 
+  const mountSalePrices: Record<string, MountSalePrice> = {};
+  if (parsed.mountSalePrices && typeof parsed.mountSalePrices === 'object') {
+    for (const [k, v] of Object.entries(parsed.mountSalePrices)) {
+      if (v && typeof v === 'object') {
+        const cleanPrice =
+          typeof v.priceLvl200 === 'number' && Number.isFinite(v.priceLvl200) && v.priceLvl200 > 0
+            ? Math.round(v.priceLvl200)
+            : null;
+        mountSalePrices[k] = {
+          priceLvl200: cleanPrice,
+          updatedAt: typeof v.updatedAt === 'string' ? v.updatedAt : undefined,
+          updatedBy: v.updatedBy === 'louis' || v.updatedBy === 'vincent' ? v.updatedBy : undefined,
+        };
+      }
+    }
+  }
+
   return {
     version: 1,
     resourcePrices,
@@ -208,6 +225,7 @@ function normalizeSharedState(parsed: Partial<SharedState> | null | undefined): 
     effectTimestamps,
     optimakinaMarketPrices,
     optimakinaFieldTimestamps,
+    mountSalePrices,
     fuelSettings,
     characterLevels,
     professions,
@@ -663,6 +681,28 @@ export function useSharedStore(
     [mutate]
   );
 
+  const setMountSalePrice = useCallback(
+    (defId: string, priceLvl200: number | null, updatedBy?: ProfileId) => {
+      const cleaned =
+        priceLvl200 !== null && Number.isFinite(priceLvl200) && priceLvl200 > 0
+          ? Math.round(priceLvl200)
+          : null;
+      const now = new Date().toISOString();
+      mutate((prev) => ({
+        ...prev,
+        mountSalePrices: {
+          ...(prev.mountSalePrices ?? {}),
+          [defId]: {
+            priceLvl200: cleaned,
+            updatedAt: now,
+            updatedBy,
+          },
+        },
+      }));
+    },
+    [mutate]
+  );
+
   return {
     state,
     syncStatus,
@@ -671,6 +711,7 @@ export function useSharedStore(
     touchFuelEffect,
     setOptimakinaPrice,
     touchOptimakinaRow,
+    setMountSalePrice,
     setResourcePrice,
     touchResource,
     updateFuelSettings,

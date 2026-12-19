@@ -21,9 +21,10 @@ import type {
 } from '../core/types';
 import type { ViewMode } from '../core/uiPrefs';
 import { computeOptimalStrategy, type StrategyPairing } from '../core/optimizer';
-import { formatMountRef } from '../core/codes';
+import { formatMountRef, getNextTagNumbers } from '../core/codes';
 import { GenBadge, GpLabel, MountTagBadge, SexBadge, StatePill } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
+import { NextTagNumbersBanner } from '../components/NextTagNumbersBanner';
 import { Switch } from '../components/ui/Switch';
 
 interface Props {
@@ -43,7 +44,7 @@ interface Props {
     babyDefId: string,
     babySex: Sex
   ) => { event: BreedingEvent; baby: MountInstance } | null;
-  onAddExtraBaby: (eventId: string, babyDefId: string, babySex: Sex) => void;
+  onAddExtraBaby: (eventId: string, babyDefId: string, babySex: Sex) => MountInstance | null;
 }
 
 export function StrategyPage({
@@ -221,19 +222,25 @@ export function StrategyPage({
     setValidatedPairs((prev) => prev.map((v) => (v.key === key ? { ...v, ...patch } : v)));
   }
 
+  const nextTagNumbers = useMemo(
+    () => getNextTagNumbers(mounts, species, 3),
+    [mounts, species]
+  );
+
   function handleAddExtraBabyRow(key: string) {
     const v = validatedPairs.find((item) => item.key === key);
     if (!v) return;
-    onAddExtraBaby(v.eventId, v.extraDefId, v.extraSex);
+    const baby = onAddExtraBaby(v.eventId, v.extraDefId, v.extraSex);
     const def = byDefId.get(v.extraDefId);
-    const code = def ? `${def.genCode}${def.num}${v.extraSex === 'M' ? '1' : '2'}` : v.extraDefId;
+    const fallbackCode = def ? `${def.genCode}${def.num}${v.extraSex === 'M' ? '1' : '2'}` : v.extraDefId;
+    const displayRef = baby ? formatMountRef(baby) : fallbackCode;
     setValidatedPairs((prev) =>
       prev.map((item) =>
         item.key === key
           ? {
               ...item,
               extraOpen: false,
-              babies: [...item.babies, { code, defId: v.extraDefId, sex: v.extraSex }],
+              babies: [...item.babies, { code: displayRef, defId: v.extraDefId, sex: v.extraSex }],
             }
           : item
       )
@@ -765,6 +772,8 @@ export function StrategyPage({
           )}
         </div>
       )}
+
+      <NextTagNumbersBanner numbers={nextTagNumbers} />
     </div>
   );
 }

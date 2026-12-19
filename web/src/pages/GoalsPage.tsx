@@ -275,6 +275,11 @@ export function GoalsPage({
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-bold">{tree.def.name}</h3>
                         <GenBadge gen={tree.def.gen} />
+                        {goal.purpose === 'vente' && (
+                          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-500">
+                            Vente
+                          </span>
+                        )}
                         <span
                           className="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase"
                           style={

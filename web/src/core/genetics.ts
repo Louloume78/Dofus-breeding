@@ -129,6 +129,17 @@ function resolveGPs(
   return { gps: [null, null], usedFallback: false };
 }
 
+/**
+ * Poids intrinsèque d'une variété dans sa lignée (observé sur 3 captures Dragodinde :
+ * Amande/Pourpre/Ivoire/Turquoise = 1, Dorée (`dd:002`) et hybrides = 2/9).
+ */
+function getMountWeightFactor(def: MountDefinition): number {
+  if (!def.isPure || def.id === 'dd:002') {
+    return GENETICS_CONFIG.HYBRID_GP_FACTOR;
+  }
+  return GENETICS_CONFIG.PURE_GP_FACTOR;
+}
+
 function buildLineageWeights(
   parent: MountDefinition,
   gps: [MountDefinition | null, MountDefinition | null]
@@ -136,12 +147,11 @@ function buildLineageWeights(
   const w = new Map<string, number>();
   const add = (id: string, val: number) => w.set(id, (w.get(id) ?? 0) + val);
 
-  add(parent.id, GENETICS_CONFIG.PARENT_WEIGHT);
+  add(parent.id, GENETICS_CONFIG.PARENT_WEIGHT * getMountWeightFactor(parent));
 
   const validGps = gps.filter((g): g is MountDefinition => g !== null);
   for (const gp of validGps) {
-    const typeFactor = gp.isPure ? GENETICS_CONFIG.PURE_GP_FACTOR : GENETICS_CONFIG.HYBRID_GP_FACTOR;
-    add(gp.id, GENETICS_CONFIG.GP_WEIGHT * typeFactor);
+    add(gp.id, GENETICS_CONFIG.GP_WEIGHT * getMountWeightFactor(gp));
   }
   return w;
 }

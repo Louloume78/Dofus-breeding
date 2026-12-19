@@ -7,6 +7,8 @@ import type {
   FuelTierMix,
   Goal,
   MountInstance,
+  SalePipelineItem,
+  SaleStatus,
   Sex,
   Species,
 } from '../core/types';
@@ -45,6 +47,7 @@ interface PersistedState {
   breederLevel: number;
   enclos: Enclos[];
   unlockedDefIds?: string[];
+  salePipeline?: SalePipelineItem[];
 }
 
 function makeDefaultEnclos(): Enclos[] {
@@ -70,6 +73,7 @@ function normalizeState(
   const unlockedDefIds = Array.isArray(parsed.unlockedDefIds)
     ? parsed.unlockedDefIds.filter((id): id is string => typeof id === 'string')
     : [];
+  const salePipeline = Array.isArray(parsed.salePipeline) ? parsed.salePipeline : [];
   const history = Array.isArray(parsed.history) ? parsed.history : [];
   const mounts = Array.isArray(parsed.mounts) ? parsed.mounts : [];
   const rawStats = Array.isArray(parsed.breedingStats) ? parsed.breedingStats : [];
@@ -82,6 +86,7 @@ function normalizeState(
     breederLevel,
     enclos,
     unlockedDefIds,
+    salePipeline,
   };
 }
 
@@ -121,11 +126,14 @@ export function useBreedingStore(
   profileId: ProfileId = 'louis',
   readOnly = false,
   pin: string | null = null,
-  onInvalidPin?: () => void
+  onInvalidPin?: () => void,
+  onAchievementUnlocked?: (species: Species, defId: string) => void
 ) {
   const [state, setState] = useState<PersistedState>(() => loadInitial(profileId));
   const stateRef = useRef(state);
   stateRef.current = state;
+  const onAchievementUnlockedRef = useRef(onAchievementUnlocked);
+  onAchievementUnlockedRef.current = onAchievementUnlocked;
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(
     isSupabaseConfigured ? 'loading' : 'local'
   );
@@ -402,23 +410,36 @@ export function useBreedingStore(
         createdAt: event.createdAt,
       });
 
-      commit((prev) => ({
-        ...prev,
-        mounts: [
-          baby,
-          ...prev.mounts.map((m) =>
-            m.id === p1.id || m.id === p2.id ? { ...m, state: 'sterile' as const } : m
-          ),
-        ],
-        enclos: prev.enclos.map((e) => ({
-          ...e,
-          mountIds: e.mountIds.filter((mid) => mid !== p1.id && mid !== p2.id),
-        })),
-        history: [event, ...prev.history],
-        breedingStats: statEntry
-          ? [statEntry, ...(prev.breedingStats ?? [])]
-          : prev.breedingStats,
-      }));
+      const wasUnlocked = (stateRef.current.unlockedDefIds ?? []).includes(babyDef.id);
+
+      commit((prev) => {
+        const prevUnlocked = prev.unlockedDefIds ?? [];
+        const nextUnlocked = prevUnlocked.includes(babyDef.id)
+          ? prevUnlocked
+          : [...prevUnlocked, babyDef.id];
+        return {
+          ...prev,
+          mounts: [
+            baby,
+            ...prev.mounts.map((m) =>
+              m.id === p1.id || m.id === p2.id ? { ...m, state: 'sterile' as const } : m
+            ),
+          ],
+          enclos: prev.enclos.map((e) => ({
+            ...e,
+            mountIds: e.mountIds.filter((mid) => mid !== p1.id && mid !== p2.id),
+          })),
+          history: [event, ...prev.history],
+          breedingStats: statEntry
+            ? [statEntry, ...(prev.breedingStats ?? [])]
+            : prev.breedingStats,
+          unlockedDefIds: nextUnlocked,
+        };
+      });
+
+      if (!wasUnlocked) {
+        onAchievementUnlockedRef.current?.(species, babyDef.id);
+      }
 
       return { event, baby };
     },
@@ -434,6 +455,7 @@ export function useBreedingStore(
       const curDef = curCatalog.find((d) => d.id === babyDefId);
       if (!curDef) return null;
       const previewTag = allocateNextTagNumber(stateRef.current.mounts, curEv.species);
+      const wasUnlocked = (stateRef.current.unlockedDefIds ?? []).includes(curDef.id);
       let created: MountInstance | null = null;
       commit((prev) => {
         const ev = prev.history.find((h) => h.id === eventId);
@@ -482,6 +504,10 @@ export function useBreedingStore(
                 createdAt: ev.createdAt,
               })
             : null;
+        const prevUnlocked = prev.unlockedDefIds ?? [];
+        const nextUnlocked = prevUnlocked.includes(babyDef.id)
+          ? prevUnlocked
+          : [...prevUnlocked, babyDef.id];
 
         return {
           ...prev,
@@ -495,8 +521,12 @@ export function useBreedingStore(
                 ...(prev.breedingStats ?? []).filter((s) => s.eventId !== eventId),
               ]
             : prev.breedingStats,
+          unlockedDefIds: nextUnlocked,
         };
       });
+      if (!wasUnlocked) {
+        onAchievementUnlockedRef.current?.(curEv.species, curDef.id);
+      }
       return created ?? {
         id: 'pending',
         species: curEv.species,
@@ -705,17 +735,117 @@ export function useBreedingStore(
   );
 
   const addGoal = useCallback(
-    (species: Species, targetDefId: string, targetCount: number, priority: 'high' | 'normal') => {
+    (
+      species: Species,
+      targetDefId: string,
+      targetCount: number,
+      priority: 'high' | 'normal',
+      purpose: 'elevage' | 'vente' = 'elevage'
+    ) => {
       const goal: Goal = {
         id: uid('g'),
         species,
         targetDefId,
         targetCount: Math.max(1, targetCount),
         priority,
+        purpose,
       };
       commit((prev) => ({ ...prev, goals: [...prev.goals, goal] }));
     },
     [commit]
+  );
+
+  const addToSalePipeline = useCallback(
+    (
+      payload: Omit<SalePipelineItem, 'id' | 'createdAt' | 'updatedAt' | 'status'> & {
+        status?: SaleStatus;
+      }
+    ) => {
+      if (readOnly) return;
+      const now = new Date().toISOString();
+      const item: SalePipelineItem = {
+        ...payload,
+        id: uid('sale'),
+        status: payload.status ?? 'to_prepare',
+        createdAt: now,
+        updatedAt: now,
+      };
+      commit((prev) => {
+        const existing = prev.salePipeline ?? [];
+        if (item.mountId && existing.some((s) => s.mountId === item.mountId && s.status !== 'sold')) {
+          return prev;
+        }
+        return { ...prev, salePipeline: [item, ...existing] };
+      });
+    },
+    [commit, readOnly]
+  );
+
+  const updateSalePipelineItem = useCallback(
+    (
+      id: string,
+      patch: Partial<Pick<SalePipelineItem, 'status' | 'askPrice' | 'soldPrice'>>
+    ) => {
+      if (readOnly) return;
+      const now = new Date().toISOString();
+      commit((prev) => ({
+        ...prev,
+        salePipeline: (prev.salePipeline ?? []).map((item) =>
+          item.id === id ? { ...item, ...patch, updatedAt: now } : item
+        ),
+      }));
+    },
+    [commit, readOnly]
+  );
+
+  const confirmSaleItem = useCallback(
+    (id: string, soldPrice: number | undefined) => {
+      if (readOnly) return;
+      const now = new Date().toISOString();
+      commit((prev) => {
+        const target = (prev.salePipeline ?? []).find((s) => s.id === id);
+        if (!target) return prev;
+        const removeMountId = target.mountId;
+        return {
+          ...prev,
+          salePipeline: (prev.salePipeline ?? []).map((item) =>
+            item.id === id
+              ? {
+                  ...item,
+                  status: 'sold' as const,
+                  soldPrice:
+                    typeof soldPrice === 'number' && Number.isFinite(soldPrice) && soldPrice > 0
+                      ? Math.round(soldPrice)
+                      : item.askPrice,
+                  soldAt: now,
+                  updatedAt: now,
+                }
+              : item
+          ),
+          mounts: removeMountId
+            ? prev.mounts.filter((m) => m.id !== removeMountId)
+            : prev.mounts,
+          enclos: removeMountId
+            ? prev.enclos.map((e) => ({
+                ...e,
+                mountIds: e.mountIds.filter((mid) => mid !== removeMountId),
+              }))
+            : prev.enclos,
+        };
+      });
+    },
+    [commit, readOnly]
+  );
+
+  const removeFromSalePipeline = useCallback(
+    (id: string) => {
+      if (readOnly) return;
+      commit((prev) => ({
+        ...prev,
+        salePipeline: (prev.salePipeline ?? []).filter((item) => item.id !== id),
+      }));
+    },
+    [commit, readOnly]
   );
 
   const updateGoal = useCallback(
@@ -806,6 +936,7 @@ export function useBreedingStore(
     unlockedEnclos: unlockedEnclosCount(state.breederLevel),
     enclos: state.enclos,
     unlockedDefIds: state.unlockedDefIds ?? [],
+    salePipeline: state.salePipeline ?? [],
     readOnly,
     syncStatus,
     addMount,
@@ -829,6 +960,10 @@ export function useBreedingStore(
     addGoal,
     updateGoal,
     deleteGoal,
+    addToSalePipeline,
+    updateSalePipelineItem,
+    confirmSaleItem,
+    removeFromSalePipeline,
     toggleUnlockedDefId,
     setUnlockedDefIdsBatch,
     importSeedLouis,

@@ -1,0 +1,864 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  Coins,
+  Plus,
+  Search,
+  Target,
+  Trash2,
+  X,
+} from 'lucide-react';
+import type {
+  Goal,
+  MountDefinition,
+  MountInstance,
+  MountSalePrice,
+  SalePipelineItem,
+  SaleStatus,
+  Species,
+} from '../core/types';
+import { computeRecipeUtility } from '../core/optimizer';
+import { formatMountTag, normalizeText } from '../core/codes';
+import { GenBadge, MountTagBadge, SexBadge, StatePill } from '../components/MountBadge';
+import { MountAvatar } from '../components/MountAvatar';
+
+interface Props {
+  species: Species;
+  catalog: MountDefinition[];
+  mounts: MountInstance[];
+  goals: Goal[];
+  unlockedDefIds: string[];
+  salePipeline: SalePipelineItem[];
+  mountSalePrices: Record<string, MountSalePrice>;
+  readOnly: boolean;
+  onSetMountSalePrice: (defId: string, priceLvl200: number | null) => void;
+  onAddToSalePipeline: (
+    payload: Omit<SalePipelineItem, 'id' | 'createdAt' | 'updatedAt' | 'status'> & {
+      status?: SaleStatus;
+    }
+  ) => void;
+  onUpdateSaleItem: (
+    id: string,
+    patch: Partial<Pick<SalePipelineItem, 'status' | 'askPrice' | 'soldPrice'>>
+  ) => void;
+  onConfirmSaleItem: (id: string, soldPrice: number | undefined) => void;
+  onRemoveSaleItem: (id: string) => void;
+  onAddGoal: (
+    species: Species,
+    targetDefId: string,
+    targetCount: number,
+    priority: 'high' | 'normal',
+    purpose?: 'elevage' | 'vente'
+  ) => void;
+}
+
+type SubTab = 'pipeline' | 'candidates' | 'prices';
+
+const STATUS_COLUMNS: Array<{ id: SaleStatus; label: string; next?: SaleStatus; prev?: SaleStatus }> = [
+  { id: 'to_prepare', label: 'À préparer', next: 'to_xp' },
+  { id: 'to_xp', label: 'À XP (→ 200)', prev: 'to_prepare', next: 'listed' },
+  { id: 'listed', label: 'En vente', prev: 'to_xp' },
+  { id: 'sold', label: 'Vendues' },
+];
+
+function formatKamas(value: number | null | undefined): string {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return '—';
+  return `${Math.round(value).toLocaleString('fr-FR')} k`;
+}
+
+function formatDateShort(iso?: string): string {
+  if (!iso) return '—';
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+  } catch {
+    return '—';
+  }
+}
+
+export function VentePage({
+  species,
+  catalog,
+  mounts,
+  goals,
+  unlockedDefIds,
+  salePipeline,
+  mountSalePrices,
+  readOnly,
+  onSetMountSalePrice,
+  onAddToSalePipeline,
+  onUpdateSaleItem,
+  onConfirmSaleItem,
+  onRemoveSaleItem,
+  onAddGoal,
+}: Props) {
+  const [subTab, setSubTab] = useState<SubTab>('pipeline');
+  const [candFilter, setCandFilter] = useState<'all' | 'sterile' | 'priced'>('all');
+  const [priceSearch, setPriceSearch] = useState('');
+  const [priceGen, setPriceGen] = useState<string>('all');
+  const [priceOnlyDeadEnds, setPriceOnlyDeadEnds] = useState(false);
+  const [priceSort, setPriceSort] = useState<'price-desc' | 'gen-asc' | 'name'>('price-desc');
+  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const [goalDraft, setGoalDraft] = useState<{ defId: string; qty: number } | null>(null);
+  const [confirmSoldItem, setConfirmSoldItem] = useState<{
+    item: SalePipelineItem;
+    priceInput: string;
+  } | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  const byDefId = useMemo(() => new Map(catalog.map((d) => [d.id, d])), [catalog]);
+  const speciesGoals = useMemo(
+    () => goals.filter((g) => g.species === species),
+    [goals, species]
+  );
+
+  const utility = useMemo(
+    () => computeRecipeUtility(catalog, speciesGoals, mounts, unlockedDefIds),
+    [catalog, speciesGoals, mounts, unlockedDefIds]
+  );
+
+  const speciesPipeline = useMemo(
+    () => salePipeline.filter((item) => item.species === species),
+    [salePipeline, species]
+  );
+
+  const activeMountIdsInPipeline = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of salePipeline) {
+      if (item.mountId && item.status !== 'sold') set.add(item.mountId);
+    }
+    return set;
+  }, [salePipeline]);
+
+  const mountById = useMemo(() => new Map(mounts.map((m) => [m.id, m])), [mounts]);
+
+  // KPIs
+  const kpis = useMemo(() => {
+    const toPrepare = speciesPipeline.filter((i) => i.status === 'to_prepare').length;
+    const toXp = speciesPipeline.filter((i) => i.status === 'to_xp').length;
+    const listed = speciesPipeline.filter((i) => i.status === 'listed').length;
+    const soldRevenue = speciesPipeline
+      .filter((i) => i.status === 'sold')
+      .reduce((sum, i) => sum + (i.soldPrice ?? i.askPrice ?? 0), 0);
+    return { toPrepare, toXp, listed, soldRevenue };
+  }, [speciesPipeline]);
+
+  // Candidate mounts (dead-ends, fallback parents, or sterile) not already in active pipeline
+  const candidates = useMemo(() => {
+    return mounts
+      .filter((m) => !activeMountIdsInPipeline.has(m.id))
+      .map((m) => {
+        const def = byDefId.get(m.defId);
+        const isDeadEnd = utility.deadEndDefIds.has(m.defId);
+        const isFallback = utility.fallbackParentDefIds.has(m.defId);
+        const isSterile = m.state === 'sterile';
+        const price = mountSalePrices[m.defId]?.priceLvl200 ?? null;
+        return {
+          mount: m,
+          def,
+          isDeadEnd,
+          isFallback,
+          isSterile,
+          price,
+        };
+      })
+      .filter((c) => c.isDeadEnd || c.isFallback || c.isSterile)
+      .filter((c) => {
+        if (candFilter === 'sterile' && !c.isSterile) return false;
+        if (candFilter === 'priced' && !c.price) return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const pa = a.price ?? -1;
+        const pb = b.price ?? -1;
+        if (pb !== pa) return pb - pa;
+        if (a.isSterile !== b.isSterile) return a.isSterile ? -1 : 1;
+        return (a.mount.tagNumber ?? Number.MAX_SAFE_INTEGER) - (b.mount.tagNumber ?? Number.MAX_SAFE_INTEGER);
+      });
+  }, [mounts, activeMountIdsInPipeline, byDefId, utility, mountSalePrices, candFilter]);
+
+  const gens = useMemo(
+    () => Array.from(new Set(catalog.map((d) => d.gen))).sort((a, b) => a - b),
+    [catalog]
+  );
+
+  const filteredPricesCatalog = useMemo(() => {
+    const q = normalizeText(priceSearch);
+    const list = catalog.filter((d) => {
+      if (priceGen !== 'all' && String(d.gen) !== priceGen) return false;
+      if (priceOnlyDeadEnds && !utility.deadEndDefIds.has(d.id)) return false;
+      if (q) {
+        const hay = normalizeText(`${d.name} ${d.genCode}${d.num}`);
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+    return [...list].sort((a, b) => {
+      if (priceSort === 'price-desc') {
+        const pa = mountSalePrices[a.id]?.priceLvl200 ?? -1;
+        const pb = mountSalePrices[b.id]?.priceLvl200 ?? -1;
+        if (pb !== pa) return pb - pa;
+        return a.gen - b.gen || a.name.localeCompare(b.name, 'fr');
+      }
+      if (priceSort === 'gen-asc') {
+        return a.gen - b.gen || a.name.localeCompare(b.name, 'fr');
+      }
+      return a.name.localeCompare(b.name, 'fr');
+    });
+  }, [catalog, priceSearch, priceGen, priceOnlyDeadEnds, utility, priceSort, mountSalePrices]);
+
+  function notify(msg: string) {
+    setFeedback(msg);
+    window.setTimeout(() => setFeedback((cur) => (cur === msg ? null : cur)), 3200);
+  }
+
+  function commitPriceDraft(defId: string) {
+    if (readOnly) return;
+    const raw = priceDrafts[defId];
+    if (raw === undefined) return;
+    const cleaned = raw.replace(/\s+/g, '').replace(',', '.');
+    const num = Number(cleaned);
+    if (!cleaned) {
+      onSetMountSalePrice(defId, null);
+    } else if (Number.isFinite(num) && num > 0) {
+      onSetMountSalePrice(defId, Math.round(num));
+    }
+    setPriceDrafts((prev) => {
+      const next = { ...prev };
+      delete next[defId];
+      return next;
+    });
+  }
+
+  function handleAddCandidateToPipeline(m: MountInstance) {
+    const def = byDefId.get(m.defId);
+    const estPrice = mountSalePrices[m.defId]?.priceLvl200 ?? undefined;
+    onAddToSalePipeline({
+      mountId: m.id,
+      species,
+      defId: m.defId,
+      tagNumber: m.tagNumber,
+      sex: m.sex,
+      askPrice: estPrice,
+      status: 'to_prepare',
+    });
+    notify(`#${formatMountTag(m)} (${def?.name ?? m.defId}) ajoutée au pipeline.`);
+  }
+
+  function handleCreateSaleGoal() {
+    if (!goalDraft) return;
+    const qty = Math.max(1, Math.min(50, Math.floor(goalDraft.qty || 1)));
+    const def = byDefId.get(goalDraft.defId);
+    onAddGoal(species, goalDraft.defId, qty, 'normal', 'vente');
+    notify(`Objectif de vente créé : ${qty}× ${def?.name ?? goalDraft.defId}.`);
+    setGoalDraft(null);
+  }
+
+  function handleConfirmSold() {
+    if (!confirmSoldItem) return;
+    const cleaned = confirmSoldItem.priceInput.replace(/\s+/g, '').replace(',', '.');
+    const num = Number(cleaned);
+    const finalPrice = Number.isFinite(num) && num > 0 ? Math.round(num) : undefined;
+    onConfirmSaleItem(confirmSoldItem.item.id, finalPrice);
+    const def = byDefId.get(confirmSoldItem.item.defId);
+    notify(
+      `Vente confirmée : ${def?.name ?? confirmSoldItem.item.defId} (${formatKamas(finalPrice ?? confirmSoldItem.item.askPrice)}).`
+    );
+    setConfirmSoldItem(null);
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="app-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+        <div className="flex items-center gap-3">
+          <div
+            className="flex h-10 w-10 items-center justify-center rounded-xl"
+            style={{ backgroundColor: 'var(--sp-soft)', color: 'var(--sp-text)' }}
+          >
+            <Coins className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold">Vente (Niv. 200)</h2>
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              Prix niv. 200 partagés (brut) · pipeline personnel · détection des culs-de-sac du stock.
+            </p>
+          </div>
+        </div>
+        {feedback && (
+          <span
+            className="rounded-lg px-3 py-1.5 text-xs font-semibold"
+            style={{ backgroundColor: 'rgba(16, 185, 129, 0.16)', color: '#10b981' }}
+          >
+            {feedback}
+          </span>
+        )}
+      </div>
+
+      {/* KPIs */}
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        <div className="app-card rounded-xl p-3">
+          <div className="text-[11px] font-medium" style={{ color: 'var(--text-faint)' }}>
+            À préparer
+          </div>
+          <div className="mt-1 font-mono text-xl font-bold">{kpis.toPrepare}</div>
+        </div>
+        <div className="app-card rounded-xl p-3">
+          <div className="text-[11px] font-medium" style={{ color: 'var(--text-faint)' }}>
+            À XP (→ 200)
+          </div>
+          <div className="mt-1 font-mono text-xl font-bold">{kpis.toXp}</div>
+        </div>
+        <div className="app-card rounded-xl p-3">
+          <div className="text-[11px] font-medium" style={{ color: 'var(--text-faint)' }}>
+            En vente
+          </div>
+          <div className="mt-1 font-mono text-xl font-bold">{kpis.listed}</div>
+        </div>
+        <div className="app-card rounded-xl p-3">
+          <div className="text-[11px] font-medium" style={{ color: 'var(--text-faint)' }}>
+            Total vendu (brut)
+          </div>
+          <div className="mt-1 font-mono text-xl font-bold text-emerald-500">
+            {kpis.soldRevenue > 0 ? formatKamas(kpis.soldRevenue) : '0 k'}
+          </div>
+        </div>
+      </div>
+
+      {/* Sub-tabs */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {(
+          [
+            ['pipeline', `Pipeline (${speciesPipeline.filter((i) => i.status !== 'sold').length})`],
+            ['candidates', `Culs-de-sac du stock (${candidates.length})`],
+            ['prices', 'Prix HDV niv. 200'],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setSubTab(id)}
+            className={`app-chip cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold ${
+              subTab === id ? 'app-chip-active' : ''
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* PIPELINE VIEW */}
+      {subTab === 'pipeline' && (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
+          {STATUS_COLUMNS.map((col) => {
+            const colItems = speciesPipeline.filter((i) => i.status === col.id);
+            return (
+              <section key={col.id} className="app-card flex flex-col gap-2.5 rounded-2xl p-3">
+                <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: 'var(--border)' }}>
+                  <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--sp-text)' }}>
+                    {col.label}
+                  </h3>
+                  <span
+                    className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
+                    style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
+                  >
+                    {colItems.length}
+                  </span>
+                </div>
+
+                {colItems.length === 0 ? (
+                  <p className="py-6 text-center text-xs" style={{ color: 'var(--text-faint)' }}>
+                    Aucune monture
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {colItems.map((item) => {
+                      const def = byDefId.get(item.defId);
+                      const liveMount = item.mountId ? mountById.get(item.mountId) : undefined;
+                      const estPrice =
+                        item.askPrice ?? mountSalePrices[item.defId]?.priceLvl200 ?? null;
+                      return (
+                        <div key={item.id} className="app-soft space-y-2 rounded-xl p-2.5">
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <MountAvatar species={species} name={def?.name ?? item.defId} size="sm" />
+                              <div className="min-w-0">
+                                <div className="truncate text-xs font-bold">
+                                  {def?.name ?? item.defId}
+                                </div>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                                  {item.tagNumber ? (
+                                    <MountTagBadge
+                                      mount={{
+                                        tagNumber: item.tagNumber,
+                                        code: liveMount?.code ?? (def ? `${def.genCode}${def.num}${item.sex === 'M' ? '1' : '2'}` : ''),
+                                      }}
+                                    />
+                                  ) : null}
+                                  <SexBadge sex={item.sex} />
+                                  {def && <GenBadge gen={def.gen} />}
+                                  {liveMount && <StatePill state={liveMount.state} />}
+                                </div>
+                              </div>
+                            </div>
+                            {!readOnly && (
+                              <button
+                                type="button"
+                                onClick={() => onRemoveSaleItem(item.id)}
+                                title="Retirer du pipeline"
+                                className="cursor-pointer rounded p-1 opacity-60 transition hover:bg-rose-500/15 hover:text-rose-400 hover:opacity-100"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="flex items-center justify-between text-xs">
+                            <span style={{ color: 'var(--text-faint)' }}>
+                              {col.id === 'sold' ? 'Vendue le ' + formatDateShort(item.soldAt) : 'Prix brut'}
+                            </span>
+                            {col.id === 'listed' && !readOnly ? (
+                              <input
+                                type="number"
+                                min={0}
+                                step={1000}
+                                defaultValue={estPrice ?? ''}
+                                placeholder="kamas"
+                                onBlur={(e) => {
+                                  const val = Number(e.target.value);
+                                  onUpdateSaleItem(item.id, {
+                                    askPrice: Number.isFinite(val) && val > 0 ? Math.round(val) : undefined,
+                                  });
+                                }}
+                                className="app-input w-28 rounded-md px-2 py-0.5 text-right font-mono text-xs"
+                              />
+                            ) : (
+                              <span className="font-mono font-bold">
+                                {col.id === 'sold'
+                                  ? formatKamas(item.soldPrice ?? item.askPrice)
+                                  : formatKamas(estPrice)}
+                              </span>
+                            )}
+                          </div>
+
+                          {!readOnly && col.id !== 'sold' && (
+                            <div className="flex items-center justify-between gap-1.5 pt-1">
+                              {col.prev ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onUpdateSaleItem(item.id, { status: col.prev })}
+                                  className="app-chip inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px]"
+                                  title="Étape précédente"
+                                >
+                                  <ArrowLeft className="h-3 w-3" />
+                                </button>
+                              ) : (
+                                <span />
+                              )}
+
+                              {col.next ? (
+                                <button
+                                  type="button"
+                                  onClick={() => onUpdateSaleItem(item.id, { status: col.next })}
+                                  className="app-btn-primary inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-semibold"
+                                >
+                                  {col.next === 'to_xp' ? 'À XP' : 'En vente'}
+                                  <ArrowRight className="h-3 w-3" />
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setConfirmSoldItem({
+                                      item,
+                                      priceInput: String(estPrice ?? ''),
+                                    })
+                                  }
+                                  className="inline-flex cursor-pointer items-center gap-1 rounded-md bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-emerald-500"
+                                >
+                                  <CheckCircle2 className="h-3 w-3" />
+                                  Vendue
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      {/* CANDIDATES VIEW */}
+      {subTab === 'candidates' && (
+        <div className="space-y-3">
+          <div className="app-card flex flex-wrap items-center gap-2 rounded-2xl p-3">
+            <span className="text-xs font-medium" style={{ color: 'var(--text-faint)' }}>
+              Filtres :
+            </span>
+            {(
+              [
+                ['all', 'Toutes candidates'],
+                ['sterile', 'Stériles uniquement'],
+                ['priced', 'Prix renseigné'],
+              ] as const
+            ).map(([val, lbl]) => (
+              <button
+                key={val}
+                type="button"
+                onClick={() => setCandFilter(val)}
+                className={`app-chip cursor-pointer rounded-md px-2.5 py-1 text-xs ${
+                  candFilter === val ? 'app-chip-active' : ''
+                }`}
+              >
+                {lbl}
+              </button>
+            ))}
+          </div>
+
+          {candidates.length === 0 ? (
+            <div className="app-soft rounded-2xl p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
+              Aucune monture cul-de-sac / stérile disponible à ajouter au pipeline.
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {candidates.map(({ mount, def, isDeadEnd, isFallback, price }) => (
+                <div
+                  key={mount.id}
+                  className="app-card flex flex-wrap items-center justify-between gap-3 rounded-xl p-3"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <MountAvatar species={species} name={def?.name ?? mount.defId} size="md" />
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <MountTagBadge mount={mount} />
+                        <span className="font-bold text-sm">{def?.name ?? mount.defId}</span>
+                        <SexBadge sex={mount.sex} />
+                        {def && <GenBadge gen={def.gen} />}
+                        <StatePill state={mount.state} />
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
+                        {isDeadEnd && (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 font-semibold text-amber-500">
+                            Cul-de-sac
+                          </span>
+                        )}
+                        {!isDeadEnd && isFallback && (
+                          <span className="rounded bg-slate-500/15 px-1.5 py-0.5 font-medium text-slate-400">
+                            Dernier recours
+                          </span>
+                        )}
+                        <span style={{ color: 'var(--text-faint)' }}>
+                          Prix niv. 200 : <strong className="font-mono">{formatKamas(price)}</strong>
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {!readOnly && (
+                    <button
+                      type="button"
+                      onClick={() => handleAddCandidateToPipeline(mount)}
+                      className="app-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Ajouter au pipeline
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* PRICES VIEW */}
+      {subTab === 'prices' && (
+        <div className="space-y-3">
+          <div className="app-card flex flex-wrap items-center gap-2 rounded-2xl p-3">
+            <div className="relative min-w-[190px] flex-1">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2"
+                style={{ color: 'var(--text-faint)' }}
+              />
+              <input
+                type="text"
+                value={priceSearch}
+                onChange={(e) => setPriceSearch(e.target.value)}
+                placeholder="Rechercher variété ou GNN…"
+                className="app-input w-full rounded-lg py-1.5 pr-3 pl-8 text-xs"
+              />
+            </div>
+
+            <select
+              value={priceGen}
+              onChange={(e) => setPriceGen(e.target.value)}
+              className="app-input rounded-lg px-2.5 py-1.5 text-xs"
+            >
+              <option value="all">Toutes générations</option>
+              {gens.map((g) => (
+                <option key={g} value={String(g)}>
+                  Génération {g}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={priceSort}
+              onChange={(e) => setPriceSort(e.target.value as typeof priceSort)}
+              className="app-input rounded-lg px-2.5 py-1.5 text-xs"
+            >
+              <option value="price-desc">Tri : Prix décroissant</option>
+              <option value="gen-asc">Tri : Génération</option>
+              <option value="name">Tri : Nom</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setPriceOnlyDeadEnds((v) => !v)}
+              className={`app-chip cursor-pointer rounded-md px-2.5 py-1.5 text-xs ${
+                priceOnlyDeadEnds ? 'app-chip-active' : ''
+              }`}
+            >
+              Culs-de-sac uniquement
+            </button>
+          </div>
+
+          <div className="app-card overflow-x-auto rounded-2xl">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b" style={{ borderColor: 'var(--border)', color: 'var(--text-faint)' }}>
+                  <th className="px-3 py-2.5 font-semibold">Variété</th>
+                  <th className="px-3 py-2.5 font-semibold">Gén.</th>
+                  <th className="px-3 py-2.5 font-semibold">Utilité</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Prix niv. 200 (brut)</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Maj</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Objectif vente</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredPricesCatalog.map((d) => {
+                  const entry = mountSalePrices[d.id];
+                  const isDeadEnd = utility.deadEndDefIds.has(d.id);
+                  const draftVal =
+                    priceDrafts[d.id] !== undefined
+                      ? priceDrafts[d.id]
+                      : entry?.priceLvl200
+                        ? String(entry.priceLvl200)
+                        : '';
+                  return (
+                    <tr key={d.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--border)' }}>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <MountAvatar species={species} name={d.name} size="xs" />
+                          <span className="font-semibold">{d.name}</span>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <GenBadge gen={d.gen} />
+                      </td>
+                      <td className="px-3 py-2">
+                        {isDeadEnd ? (
+                          <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-500">
+                            Cul-de-sac
+                          </span>
+                        ) : (
+                          <span className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
+                            Active
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        {readOnly ? (
+                          <span className="font-mono font-semibold">{formatKamas(entry?.priceLvl200)}</span>
+                        ) : (
+                          <div className="inline-flex items-center gap-1">
+                            <input
+                              type="number"
+                              min={0}
+                              step={1000}
+                              value={draftVal}
+                              placeholder="—"
+                              onChange={(e) =>
+                                setPriceDrafts((prev) => ({ ...prev, [d.id]: e.target.value }))
+                              }
+                              onBlur={() => commitPriceDraft(d.id)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.currentTarget.blur();
+                                }
+                              }}
+                              className="app-input w-28 rounded-md px-2 py-1 text-right font-mono text-xs"
+                            />
+                            <span style={{ color: 'var(--text-faint)' }}>k</span>
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono text-[11px]" style={{ color: 'var(--text-faint)' }}>
+                        {formatDateShort(entry?.updatedAt)}
+                      </td>
+                      <td className="px-3 py-2 text-right">
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            onClick={() => setGoalDraft({ defId: d.id, qty: 1 })}
+                            className="app-chip inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[11px] font-semibold"
+                          >
+                            <Target className="h-3 w-3" />
+                            + Obj
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Goal creation modal */}
+      {goalDraft && (() => {
+        const def = byDefId.get(goalDraft.defId);
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setGoalDraft(null);
+            }}
+          >
+            <div className="app-card w-full max-w-sm space-y-4 rounded-2xl p-5 shadow-xl">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold">Créer un objectif de vente</h3>
+                <button
+                  type="button"
+                  onClick={() => setGoalDraft(null)}
+                  className="cursor-pointer rounded p-1 opacity-70 hover:opacity-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <MountAvatar species={species} name={def?.name ?? goalDraft.defId} size="md" />
+                <div>
+                  <div className="text-sm font-bold">{def?.name ?? goalDraft.defId}</div>
+                  {def && <GenBadge gen={def.gen} />}
+                </div>
+              </div>
+              <label className="block space-y-1">
+                <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  Quantité souhaitée pour la vente
+                </span>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={goalDraft.qty}
+                  onChange={(e) =>
+                    setGoalDraft({ ...goalDraft, qty: Number(e.target.value) || 1 })
+                  }
+                  className="app-input w-full rounded-lg px-3 py-2 text-sm font-mono"
+                />
+              </label>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGoalDraft(null)}
+                  className="app-chip cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCreateSaleGoal}
+                  className="app-btn-primary cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold"
+                >
+                  Créer l'objectif Vente
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Confirm sold modal */}
+      {confirmSoldItem && (() => {
+        const def = byDefId.get(confirmSoldItem.item.defId);
+        const hasLinkedMount = Boolean(confirmSoldItem.item.mountId && mountById.has(confirmSoldItem.item.mountId));
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setConfirmSoldItem(null);
+            }}
+          >
+            <div className="app-card w-full max-w-sm space-y-4 rounded-2xl p-5 shadow-xl">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold">Confirmer la vente</h3>
+                <button
+                  type="button"
+                  onClick={() => setConfirmSoldItem(null)}
+                  className="cursor-pointer rounded p-1 opacity-70 hover:opacity-100"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                Confirmer la vente de{' '}
+                <strong>
+                  {confirmSoldItem.item.tagNumber ? `#${confirmSoldItem.item.tagNumber} ` : ''}
+                  {def?.name ?? confirmSoldItem.item.defId}
+                </strong>{' '}
+                ?
+                {hasLinkedMount && (
+                  <span className="mt-1.5 block font-semibold text-amber-500">
+                    La monture sera définitivement retirée de ton Trombinoscope.
+                  </span>
+                )}
+              </p>
+              <label className="block space-y-1">
+                <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                  Prix de vente réel (brut, kamas)
+                </span>
+                <input
+                  type="number"
+                  min={0}
+                  step={1000}
+                  value={confirmSoldItem.priceInput}
+                  onChange={(e) =>
+                    setConfirmSoldItem({ ...confirmSoldItem, priceInput: e.target.value })
+                  }
+                  placeholder="ex: 350000"
+                  className="app-input w-full rounded-lg px-3 py-2 font-mono text-sm"
+                />
+              </label>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmSoldItem(null)}
+                  className="app-chip cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConfirmSold}
+                  className="cursor-pointer rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                >
+                  Confirmer la vente
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+    </div>
+  );
+}

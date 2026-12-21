@@ -452,6 +452,10 @@ export function VentePage({
                       const liveMount = item.mountId ? mountById.get(item.mountId) : undefined;
                       const estPrice =
                         item.askPrice ?? mountSalePrices[item.defId]?.priceLvl200 ?? null;
+                      const sellability = mountSalePrices[item.defId]?.sellability;
+                      const sellOpt = sellability
+                        ? SELLABILITY_OPTIONS.find((o) => o.value === sellability)
+                        : undefined;
                       return (
                         <div key={item.id} className="app-soft space-y-2 rounded-xl p-2.5">
                           <div className="flex items-start justify-between gap-2">
@@ -470,7 +474,7 @@ export function VentePage({
                                       }}
                                     />
                                   ) : null}
-                                  <SexBadge sex={item.sex} />
+                                  <SexBadge sex={item.sex} compact />
                                   {def && <GenBadge gen={def.gen} />}
                                   {liveMount && <StatePill state={liveMount.state} />}
                                 </div>
@@ -499,16 +503,29 @@ export function VentePage({
                                 step={1000}
                                 defaultValue={estPrice ?? ''}
                                 placeholder="kamas"
+                                title={sellOpt ? `Vendabilité : ${sellOpt.label}` : undefined}
                                 onBlur={(e) => {
                                   const val = Number(e.target.value);
                                   onUpdateSaleItem(item.id, {
                                     askPrice: Number.isFinite(val) && val > 0 ? Math.round(val) : undefined,
                                   });
                                 }}
-                                className="app-input w-28 rounded-md px-2 py-0.5 text-right font-mono text-xs"
+                                className="app-input w-28 rounded-md px-2 py-0.5 text-right font-mono text-xs font-bold"
+                                style={
+                                  sellOpt
+                                    ? {
+                                        color: sellOpt.activeFg,
+                                        borderColor: sellOpt.activeFg,
+                                      }
+                                    : undefined
+                                }
                               />
                             ) : (
-                              <span className="font-mono font-bold">
+                              <span
+                                className="font-mono font-bold"
+                                style={sellOpt ? { color: sellOpt.activeFg } : undefined}
+                                title={sellOpt ? `Vendabilité : ${sellOpt.label}` : undefined}
+                              >
                                 {col.id === 'sold'
                                   ? formatKamas(item.soldPrice ?? item.askPrice)
                                   : formatKamas(estPrice)}

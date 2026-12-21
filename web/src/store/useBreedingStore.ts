@@ -25,15 +25,16 @@ import { getCatalog } from '../data';
 import seedLouis from '../data/seed-louis.json';
 import { getProfileById, type ProfileId } from '../core/profiles';
 import {
-  fetchRemoteState,
+  fetchRemoteStateWithVersion,
   isInvalidPinError,
   isSupabaseConfigured,
-  pushRemoteState,
+  pushRemoteStateCas,
 } from '../core/supabase';
+import { mergeSalePipeline } from '../core/merge';
 
 const LEGACY_STORAGE_KEY = 'dofus-elevage-v1';
 
-export type SyncStatus = 'local' | 'loading' | 'synced' | 'saving' | 'error';
+export type SyncStatus = 'local' | 'loading' | 'synced' | 'saving' | 'error' | 'conflict';
 
 function storageKeyFor(profileId: ProfileId): string {
   return `${LEGACY_STORAGE_KEY}:${profileId}`;
@@ -137,17 +138,168 @@ export function useBreedingStore(
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(
     isSupabaseConfigured ? 'loading' : 'local'
   );
+  const [conflictUpdatedAt, setConflictUpdatedAt] = useState<string | null>(null);
   const remoteReadyRef = useRef(false);
+  const remoteUpdatedAtRef = useRef<string | null>(null);
+  const baseSyncedRef = useRef<PersistedState | null>(null);
+  const dirtyRef = useRef(false);
   const skipNextPushRef = useRef(false);
+  const inFlightPushRef = useRef(false);
+  const debounceTimerRef = useRef<number | null>(null);
   const onInvalidPinRef = useRef(onInvalidPin);
   onInvalidPinRef.current = onInvalidPin;
 
   const commit = useCallback(
     (updater: PersistedState | ((prev: PersistedState) => PersistedState)) => {
       if (readOnly) return;
+      dirtyRef.current = true;
       setState(updater);
     },
     [readOnly]
+  );
+
+  const applyRemoteSnapshot = useCallback(
+    (normalized: PersistedState, updatedAt: string | null) => {
+      baseSyncedRef.current = normalized;
+      remoteUpdatedAtRef.current = updatedAt;
+      dirtyRef.current = false;
+      skipNextPushRef.current = true;
+      setConflictUpdatedAt(null);
+      setState(normalized);
+      try {
+        if (!readOnly) {
+          localStorage.setItem(storageKeyFor(profileId), JSON.stringify(normalized));
+        }
+      } catch {
+        // ignore quota errors
+      }
+    },
+    [profileId, readOnly]
+  );
+
+  const pullRemote = useCallback(
+    async (forceReplace = false) => {
+      if (!isSupabaseConfigured || !pin) return;
+      if (!forceReplace && dirtyRef.current) return;
+      const defaultLevel = getProfileById(profileId)?.defaultBreederLevel ?? 145;
+      try {
+        const env = await fetchRemoteStateWithVersion<Partial<PersistedState>>(profileId, pin);
+        if (!forceReplace && dirtyRef.current) return;
+        if (env) {
+          const isNewer = forceReplace || env.updatedAt !== remoteUpdatedAtRef.current;
+          if (isNewer) {
+            applyRemoteSnapshot(normalizeState(env.data, defaultLevel), env.updatedAt);
+          }
+          remoteReadyRef.current = true;
+          setConflictUpdatedAt(null);
+          setSyncStatus('synced');
+        } else {
+          remoteUpdatedAtRef.current = null;
+          baseSyncedRef.current = null;
+          remoteReadyRef.current = true;
+          setSyncStatus('synced');
+        }
+      } catch (err) {
+        remoteReadyRef.current = false;
+        if (isInvalidPinError(err)) {
+          onInvalidPinRef.current?.();
+          return;
+        }
+        setSyncStatus('error');
+      }
+    },
+    [pin, profileId, applyRemoteSnapshot]
+  );
+
+  const flushPush = useCallback(
+    async (allowRetry = true) => {
+      if (readOnly || !isSupabaseConfigured || !pin || !remoteReadyRef.current) return;
+      if (inFlightPushRef.current) return;
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+      if (!dirtyRef.current) return;
+
+      const current = stateRef.current;
+      const currentSerialized = JSON.stringify(current);
+      const defaultLevel = getProfileById(profileId)?.defaultBreederLevel ?? 145;
+
+      inFlightPushRef.current = true;
+      setSyncStatus('saving');
+      try {
+        const res = await pushRemoteStateCas(
+          profileId,
+          pin,
+          current,
+          remoteUpdatedAtRef.current
+        );
+        if (res.ok) {
+          remoteUpdatedAtRef.current = res.updatedAt;
+          baseSyncedRef.current = current;
+          dirtyRef.current = JSON.stringify(stateRef.current) !== currentSerialized;
+          setConflictUpdatedAt(null);
+          setSyncStatus(dirtyRef.current ? 'saving' : 'synced');
+          return;
+        }
+
+        // Conflit CAS : ne jamais écraser la DB aveuglément
+        if (!res.data || !res.updatedAt || !allowRetry) {
+          remoteUpdatedAtRef.current = res.updatedAt;
+          setConflictUpdatedAt(res.updatedAt);
+          setSyncStatus('conflict');
+          return;
+        }
+
+        const remoteNormalized = normalizeState(res.data, defaultLevel);
+        const base = baseSyncedRef.current;
+        if (base) {
+          // Si seul `salePipeline` (horodaté) a été modifié localement, on fusionne par updatedAt
+          const stripPipeline = (s: PersistedState) => {
+            const { salePipeline: _sp, ...rest } = s;
+            return JSON.stringify(rest);
+          };
+          if (stripPipeline(current) === stripPipeline(base)) {
+            const mergedPipeline = mergeSalePipeline(
+              current.salePipeline ?? [],
+              remoteNormalized.salePipeline ?? []
+            );
+            const merged: PersistedState = {
+              ...remoteNormalized,
+              salePipeline: mergedPipeline,
+            };
+            const retryRes = await pushRemoteStateCas(
+              profileId,
+              pin,
+              merged,
+              res.updatedAt
+            );
+            if (retryRes.ok) {
+              applyRemoteSnapshot(merged, retryRes.updatedAt);
+              setSyncStatus('synced');
+              return;
+            }
+            remoteUpdatedAtRef.current = retryRes.updatedAt;
+            setConflictUpdatedAt(retryRes.updatedAt);
+            setSyncStatus('conflict');
+            return;
+          }
+        }
+
+        remoteUpdatedAtRef.current = res.updatedAt;
+        setConflictUpdatedAt(res.updatedAt);
+        setSyncStatus('conflict');
+      } catch (err) {
+        if (isInvalidPinError(err)) {
+          onInvalidPinRef.current?.();
+          return;
+        }
+        setSyncStatus('error');
+      } finally {
+        inFlightPushRef.current = false;
+      }
+    },
+    [pin, profileId, readOnly, applyRemoteSnapshot]
   );
 
   // Initial fetch from Supabase when configured
@@ -158,43 +310,10 @@ export function useBreedingStore(
       return;
     }
 
-    let cancelled = false;
-    const defaultLevel = getProfileById(profileId)?.defaultBreederLevel ?? 145;
     setSyncStatus('loading');
     remoteReadyRef.current = false;
-
-    fetchRemoteState<Partial<PersistedState>>(profileId, pin)
-      .then((remote) => {
-        if (cancelled) return;
-        if (remote) {
-          skipNextPushRef.current = true;
-          const normalized = normalizeState(remote, defaultLevel);
-          setState(normalized);
-          try {
-            if (!readOnly) {
-              localStorage.setItem(storageKeyFor(profileId), JSON.stringify(normalized));
-            }
-          } catch {
-            // ignore quota errors
-          }
-        }
-        remoteReadyRef.current = true;
-        setSyncStatus('synced');
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        remoteReadyRef.current = false;
-        if (isInvalidPinError(err)) {
-          onInvalidPinRef.current?.();
-          return;
-        }
-        setSyncStatus('error');
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [pin, profileId, readOnly]);
+    void pullRemote(true);
+  }, [pin, profileId, readOnly, pullRemote]);
 
   // Persist locally (edit mode only) and push debounced updates to Supabase
   useEffect(() => {
@@ -211,22 +330,75 @@ export function useBreedingStore(
       skipNextPushRef.current = false;
       return;
     }
+    if (syncStatus === 'conflict' || !dirtyRef.current) return;
 
     setSyncStatus('saving');
-    const timer = window.setTimeout(() => {
-      pushRemoteState(profileId, pin, state)
-        .then(() => setSyncStatus('synced'))
-        .catch((err) => {
-          if (isInvalidPinError(err)) {
-            onInvalidPinRef.current?.();
-            return;
-          }
-          setSyncStatus('error');
-        });
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+    }
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      void flushPush(true);
     }, 500);
 
-    return () => window.clearTimeout(timer);
-  }, [pin, profileId, readOnly, state]);
+    return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+    };
+  }, [pin, profileId, readOnly, state, syncStatus, flushPush]);
+
+  // Re-sync automatique au réveil d'un onglet / retour réseau + flush avant mise en veille
+  useEffect(() => {
+    if (!isSupabaseConfigured || !pin) return;
+
+    const handleWake = () => {
+      if (!remoteReadyRef.current) {
+        void pullRemote(true);
+        return;
+      }
+      if (dirtyRef.current && !readOnly && syncStatus !== 'conflict') {
+        void flushPush(true);
+      } else if (!dirtyRef.current) {
+        void pullRemote(false);
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        handleWake();
+      } else if (dirtyRef.current && !readOnly && syncStatus !== 'conflict') {
+        void flushPush(true);
+      }
+    };
+
+    const handlePageHide = () => {
+      if (dirtyRef.current && !readOnly && syncStatus !== 'conflict') {
+        void flushPush(true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleWake);
+    window.addEventListener('online', handleWake);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleWake);
+      window.removeEventListener('online', handleWake);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [pin, readOnly, syncStatus, pullRemote, flushPush]);
+
+  const refreshFromRemote = useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    setSyncStatus('loading');
+    void pullRemote(true);
+  }, [pullRemote]);
 
   const addMount = useCallback(
     (payload: Omit<MountInstance, 'id' | 'createdAt'>) => {
@@ -939,6 +1111,8 @@ export function useBreedingStore(
     salePipeline: state.salePipeline ?? [],
     readOnly,
     syncStatus,
+    conflictUpdatedAt,
+    refreshFromRemote,
     addMount,
     addMountsBatch,
     updateMountState,

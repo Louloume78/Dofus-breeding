@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import {
   ArrowUpDown,
   CheckSquare,
+  Coins,
   Download,
   EyeOff,
   Lock,
@@ -13,7 +14,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { Enclos, FertilityState, MountDefinition, MountInstance, Sex, Species } from '../core/types';
+import type { Enclos, FertilityState, MountDefinition, MountInstance, SalePipelineItem, Sex, Species } from '../core/types';
 import type { ViewMode } from '../core/uiPrefs';
 import { buildCode, decodeCode, formatMountTag, getNextTagNumbers, nextState, normalizeText, stateLabel } from '../core/codes';
 import { GenBadge, MountTagBadge, SexBadge, StatePill } from '../components/MountBadge';
@@ -28,6 +29,7 @@ interface Props {
   mounts: MountInstance[];
   enclos: Enclos[];
   unlockedEnclos: number;
+  salePipeline?: SalePipelineItem[];
   viewMode: ViewMode;
   onAddMountsBatch: (payloads: Array<Omit<MountInstance, 'id' | 'createdAt'>>) => void;
   onUpdateState: (id: string, next: FertilityState) => void;
@@ -48,6 +50,7 @@ export function TrombinoscopePage({
   mounts,
   enclos,
   unlockedEnclos,
+  salePipeline = [],
   viewMode,
   onAddMountsBatch,
   onUpdateState,
@@ -164,6 +167,14 @@ export function TrombinoscopePage({
     }
     return map;
   }, [enclos]);
+
+  const inXpPipelineIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of salePipeline) {
+      if (item.mountId && item.status === 'to_xp') set.add(item.mountId);
+    }
+    return set;
+  }, [salePipeline]);
 
   const filtered = useMemo(() => {
     const q = normalizeText(search);
@@ -849,11 +860,18 @@ export function TrombinoscopePage({
             const checked = selectedIds.includes(m.id);
             const enclosId = enclosByMountId.get(m.id);
             const inEnclos = enclosId !== undefined;
+            const inXpPipeline = inXpPipelineIds.has(m.id);
             return (
               <div
                 key={m.id}
                 className={`app-mount-card flex flex-col gap-3 rounded-2xl p-3.5 ${
-                  checked ? 'app-mount-card-selected' : inEnclos ? 'ring-1 ring-sky-500/35 bg-sky-500/5' : ''
+                  checked
+                    ? 'app-mount-card-selected'
+                    : inEnclos
+                      ? 'ring-1 ring-sky-500/35 bg-sky-500/5'
+                      : inXpPipeline
+                        ? 'ring-1 ring-amber-500/35 bg-amber-500/5'
+                        : ''
                 }`}
               >
                 <div className="flex items-start justify-between gap-2.5">
@@ -902,6 +920,15 @@ export function TrombinoscopePage({
                       >
                         <Lock className="h-2.5 w-2.5" />
                         Enclos {enclosId}
+                      </span>
+                    )}
+                    {inXpPipeline && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-400"
+                        title="Dans le pipeline de vente (À XP → 200)"
+                      >
+                        <Coins className="h-2.5 w-2.5" />
+                        À XP
                       </span>
                     )}
                     <StatePill
@@ -1129,6 +1156,7 @@ export function TrombinoscopePage({
                   const def = byDefId.get(heavyEdit && draft ? draft.defId : m.defId);
                   const enclosId = enclosByMountId.get(m.id);
                   const inEnclos = enclosId !== undefined;
+                  const inXpPipeline = inXpPipelineIds.has(m.id);
                   const effTag = draft?.tagNumber ?? (m.tagNumber ? String(m.tagNumber) : '');
                   const effDefId = draft?.defId ?? m.defId;
                   const effSex = draft?.sex ?? m.sex;
@@ -1173,7 +1201,9 @@ export function TrombinoscopePage({
                             ? 'var(--sp-soft)'
                             : inEnclos
                               ? 'rgba(14, 165, 233, 0.06)'
-                              : undefined,
+                              : inXpPipeline
+                                ? 'rgba(245, 158, 11, 0.06)'
+                                : undefined,
                       }}
                     >
                       <td className="px-3 py-2">
@@ -1232,6 +1262,15 @@ export function TrombinoscopePage({
                               >
                                 <Lock className="h-2.5 w-2.5" />
                                 Enclos {enclosId}
+                              </span>
+                            )}
+                            {inXpPipeline && (
+                              <span
+                                className="inline-flex items-center gap-1 rounded border border-amber-500/30 bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-400"
+                                title="Dans le pipeline de vente (À XP → 200)"
+                              >
+                                <Coins className="h-2.5 w-2.5" />
+                                À XP
                               </span>
                             )}
                           </div>

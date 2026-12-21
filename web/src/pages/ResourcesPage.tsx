@@ -32,6 +32,9 @@ export function ResourcesPage({
   const [search, setSearch] = useState('');
   const [effectFilter, setEffectFilter] = useState<string>('all');
   const [onlyMissing, setOnlyMissing] = useState(false);
+  const [sortBy, setSortBy] = useState<
+    'effect-alpha' | 'alpha' | 'lvl-asc' | 'lvl-desc' | 'price-desc' | 'oldest'
+  >('effect-alpha');
 
   const query = normalizeText(search);
   const recipeIngredientSet = useMemo(
@@ -40,7 +43,7 @@ export function ResourcesPage({
   );
 
   const filteredResources = useMemo(() => {
-    return RESOURCE_DEFINITIONS.filter((r) => {
+    const list = RESOURCE_DEFINITIONS.filter((r) => {
       if (recipeIngredientSet && !recipeIngredientSet.has(r.name)) return false;
       if (!recipeIngredientSet && effectFilter !== 'all' && r.effect !== effectFilter) return false;
       const price = state.resourcePrices[r.name] ?? 0;
@@ -48,7 +51,35 @@ export function ResourcesPage({
       if (query && !normalizeText(r.name).includes(query)) return false;
       return true;
     });
-  }, [effectFilter, onlyMissing, query, state.resourcePrices, recipeIngredientSet]);
+    return [...list].sort((a, b) => {
+      switch (sortBy) {
+        case 'effect-alpha':
+          return a.effect.localeCompare(b.effect, 'fr') || a.name.localeCompare(b.name, 'fr');
+        case 'alpha':
+          return a.name.localeCompare(b.name, 'fr');
+        case 'lvl-asc':
+          return a.craftLvl - b.craftLvl || a.name.localeCompare(b.name, 'fr');
+        case 'lvl-desc':
+          return b.craftLvl - a.craftLvl || a.name.localeCompare(b.name, 'fr');
+        case 'price-desc':
+          return (
+            (state.resourcePrices[b.name] ?? 0) - (state.resourcePrices[a.name] ?? 0) ||
+            a.name.localeCompare(b.name, 'fr')
+          );
+        case 'oldest': {
+          const ta = state.resourceTimestamps[a.name]
+            ? new Date(state.resourceTimestamps[a.name]).getTime()
+            : 0;
+          const tb = state.resourceTimestamps[b.name]
+            ? new Date(state.resourceTimestamps[b.name]).getTime()
+            : 0;
+          return ta - tb || a.name.localeCompare(b.name, 'fr');
+        }
+        default:
+          return 0;
+      }
+    });
+  }, [effectFilter, onlyMissing, query, state.resourcePrices, state.resourceTimestamps, recipeIngredientSet, sortBy]);
 
   const filteredRecipes = useMemo(() => {
     return FUEL_DEFINITIONS.filter((f) => {
@@ -142,6 +173,27 @@ export function ResourcesPage({
               </option>
             ))}
           </select>
+
+          {view === 'base' && (
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+              className="rounded-lg border px-2.5 py-1.5 text-xs focus:outline-none"
+              style={{
+                backgroundColor: 'var(--surface-2)',
+                borderColor: 'var(--border)',
+                color: 'var(--text)',
+              }}
+              aria-label="Trier les ressources"
+            >
+              <option value="effect-alpha">Tri : Famille puis A→Z</option>
+              <option value="alpha">Tri : A→Z</option>
+              <option value="lvl-asc">Tri : Niv craft ↑</option>
+              <option value="lvl-desc">Tri : Niv craft ↓</option>
+              <option value="price-desc">Tri : Prix ↓</option>
+              <option value="oldest">Tri : Plus anciens</option>
+            </select>
+          )}
 
           <label
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs"

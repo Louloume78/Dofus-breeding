@@ -31,6 +31,15 @@ export async function verifyRemotePin(pin: string): Promise<boolean> {
 
 export type RemoteScope = ProfileId | 'commun';
 
+export interface RemoteStateEnvelope<T> {
+  data: T;
+  updatedAt: string;
+}
+
+export type SaveStateCasResult<T> =
+  | { ok: true; updatedAt: string }
+  | { ok: false; conflict: true; updatedAt: string | null; data: T | null };
+
 export async function fetchRemoteState<T>(
   profileId: RemoteScope,
   pin: string
@@ -42,6 +51,25 @@ export async function fetchRemoteState<T>(
   });
   if (error) throw error;
   return (data as T | null) ?? null;
+}
+
+export async function fetchRemoteStateWithVersion<T>(
+  profileId: RemoteScope,
+  pin: string
+): Promise<RemoteStateEnvelope<T> | null> {
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc('get_breeding_state_v2', {
+    p_profile_id: profileId,
+    p_pin: pin,
+  });
+  if (error) throw error;
+  if (!data || typeof data !== 'object') return null;
+  const env = data as { data?: T; updated_at?: string };
+  if (typeof env.updated_at !== 'string') return null;
+  return {
+    data: env.data as T,
+    updatedAt: env.updated_at,
+  };
 }
 
 export async function pushRemoteState<T>(
@@ -56,4 +84,37 @@ export async function pushRemoteState<T>(
     p_data: payload,
   });
   if (error) throw error;
+}
+
+export async function pushRemoteStateCas<T>(
+  profileId: RemoteScope,
+  pin: string,
+  payload: T,
+  expectedUpdatedAt: string | null
+): Promise<SaveStateCasResult<T>> {
+  if (!supabase) {
+    throw new Error('Supabase non configuré');
+  }
+  const { data, error } = await supabase.rpc('save_breeding_state_cas', {
+    p_profile_id: profileId,
+    p_pin: pin,
+    p_data: payload,
+    p_expected_updated_at: expectedUpdatedAt,
+  });
+  if (error) throw error;
+  const res = data as {
+    ok?: boolean;
+    conflict?: boolean;
+    updated_at?: string | null;
+    data?: T | null;
+  } | null;
+  if (res?.ok && typeof res.updated_at === 'string') {
+    return { ok: true, updatedAt: res.updated_at };
+  }
+  return {
+    ok: false,
+    conflict: true,
+    updatedAt: typeof res?.updated_at === 'string' ? res.updated_at : null,
+    data: (res?.data as T | null | undefined) ?? null,
+  };
 }

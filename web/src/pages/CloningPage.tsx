@@ -5,6 +5,7 @@ import type {
   MountDefinition,
   MountInstance,
   MountSalePrice,
+  SalePipelineItem,
   Species,
 } from '../core/types';
 import { ENCLOS_CAPACITY } from '../core/enclos';
@@ -23,6 +24,7 @@ interface Props {
   unlockedDefIds: string[];
   unlockedEnclos: number;
   mountSalePrices?: Record<string, MountSalePrice>;
+  salePipeline?: SalePipelineItem[];
   readOnly?: boolean;
   onClone: (mountAId: string, mountBId: string, chosenId: string) => MountInstance | null;
 }
@@ -46,6 +48,7 @@ export function CloningPage({
   unlockedDefIds,
   unlockedEnclos,
   mountSalePrices = {},
+  salePipeline = [],
   readOnly = false,
   onClone,
 }: Props) {
@@ -84,23 +87,36 @@ export function CloningPage({
   const shouldDerogate = fertileCount < totalEnclosSlots;
   const showDerogation = shouldDerogate || forceShowDerogation;
 
+  // Les montures actuellement dans le pipeline de vente (non vendues) sont exclues du clonage.
+  const inPipelineIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of salePipeline) {
+      if (item.mountId && item.status !== 'sold') set.add(item.mountId);
+    }
+    return set;
+  }, [salePipeline]);
+
   // Les stériles culs-de-sac non marquées « Invendable » sont réservées à la vente et exclues du clonage.
   const reservedForSaleIds = useMemo(() => {
     const set = new Set<string>();
     for (const m of mounts) {
+      if (inPipelineIds.has(m.id)) continue;
       if (m.state === 'sterile' && isDeadEndForSale(m.defId, utility.deadEndDefIds, mountSalePrices)) {
         set.add(m.id);
       }
     }
     return set;
-  }, [mounts, utility.deadEndDefIds, mountSalePrices]);
+  }, [mounts, inPipelineIds, utility.deadEndDefIds, mountSalePrices]);
 
   const candidates = useMemo(
     () =>
       mounts.filter(
-        (m) => !reservedForSaleIds.has(m.id) && (m.state === 'sterile' || includeNonSterile)
+        (m) =>
+          !inPipelineIds.has(m.id) &&
+          !reservedForSaleIds.has(m.id) &&
+          (m.state === 'sterile' || includeNonSterile)
       ),
-    [mounts, reservedForSaleIds, includeNonSterile]
+    [mounts, inPipelineIds, reservedForSaleIds, includeNonSterile]
   );
 
   const byGen = useMemo(() => {
@@ -185,7 +201,7 @@ export function CloningPage({
   }, [allPairs, safePairs]);
 
   const keepList = useMemo(() => {
-    const sterile = mounts.filter((m) => m.state === 'sterile');
+    const sterile = mounts.filter((m) => m.state === 'sterile' && !inPipelineIds.has(m.id));
     const safeIds = new Set<string>();
     for (const p of safePairs) {
       safeIds.add(p.a.id);
@@ -233,7 +249,7 @@ export function CloningPage({
         if (rank[x.verdict] !== rank[y.verdict]) return rank[x.verdict] - rank[y.verdict];
         return y.gen - x.gen;
       });
-  }, [mounts, safePairs, derogationPairs, byDefId, utility, showDerogation, reservedForSaleIds]);
+  }, [mounts, inPipelineIds, safePairs, derogationPairs, byDefId, utility, showDerogation, reservedForSaleIds]);
 
   const gensAvailable = useMemo(
     () => Array.from(byGen.keys()).sort((a, b) => b - a),

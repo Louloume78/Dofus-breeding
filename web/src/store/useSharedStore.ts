@@ -12,11 +12,12 @@ import { BREEDING_SIZES, legacyRequiredTierToFilter } from '../core/carburants';
 import type { FuelTierMix, MountSalePrice, MountSellability } from '../core/types';
 import type { ProfileId } from '../core/profiles';
 import {
-  fetchRemoteState,
+  fetchRemoteStateWithVersion,
   isInvalidPinError,
   isSupabaseConfigured,
-  pushRemoteState,
+  pushRemoteStateCas,
 } from '../core/supabase';
+import { mergeTimestampedSharedState } from '../core/merge';
 import { createDefaultSharedState, FUEL_DEFINITIONS } from '../data/shared';
 import type { SyncStatus } from './useBreedingStore';
 
@@ -254,67 +255,180 @@ export function useSharedStore(
   readOnly = false
 ) {
   const [state, setState] = useState<SharedState>(loadLocalShared);
+  const stateRef = useRef(state);
+  stateRef.current = state;
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(
     isSupabaseConfigured && pin ? 'loading' : 'local'
   );
-  const [remoteReady, setRemoteReady] = useState(!isSupabaseConfigured || !pin);
+  const [conflictUpdatedAt, setConflictUpdatedAt] = useState<string | null>(null);
+  const remoteReadyRef = useRef(!isSupabaseConfigured || !pin);
+  const remoteUpdatedAtRef = useRef<string | null>(null);
+  const baseSyncedRef = useRef<SharedState | null>(null);
   const lastPushedRef = useRef<string>('');
   const dirtyRef = useRef(false);
+  const skipNextPushRef = useRef(false);
+  const inFlightPushRef = useRef(false);
+  const debounceTimerRef = useRef<number | null>(null);
+  const onInvalidPinRef = useRef(onInvalidPin);
+  onInvalidPinRef.current = onInvalidPin;
+
+  const applyRemoteSnapshot = useCallback((normalized: SharedState, updatedAt: string | null) => {
+    const merged: SharedState = {
+      ...normalized,
+      fuelSettings: loadLocalFuelSettings(stateRef.current.fuelSettings),
+    };
+    const syncedPayload = stripLocalSettings(merged);
+    lastPushedRef.current = JSON.stringify(syncedPayload);
+    baseSyncedRef.current = merged;
+    remoteUpdatedAtRef.current = updatedAt;
+    dirtyRef.current = false;
+    skipNextPushRef.current = true;
+    setConflictUpdatedAt(null);
+    try {
+      localStorage.setItem(SHARED_STORAGE_KEY, JSON.stringify(merged));
+    } catch {
+      // ignore
+    }
+    setState(merged);
+  }, []);
+
+  const pullRemote = useCallback(
+    async (forceReplace = false) => {
+      if (!isSupabaseConfigured || !pin) return;
+      if (!forceReplace && dirtyRef.current) return;
+      try {
+        const env = await fetchRemoteStateWithVersion<Partial<SharedState>>('commun', pin);
+        if (!forceReplace && dirtyRef.current) return;
+        if (env) {
+          const isNewer = forceReplace || env.updatedAt !== remoteUpdatedAtRef.current;
+          if (isNewer) {
+            applyRemoteSnapshot(normalizeSharedState(env.data), env.updatedAt);
+          }
+          remoteReadyRef.current = true;
+          setConflictUpdatedAt(null);
+          setSyncStatus('synced');
+        } else {
+          // Ligne distante absente
+          remoteUpdatedAtRef.current = null;
+          baseSyncedRef.current = null;
+          remoteReadyRef.current = true;
+          if (readOnly) {
+            dirtyRef.current = false;
+            setSyncStatus('synced');
+          } else {
+            lastPushedRef.current = '';
+            dirtyRef.current = true;
+            setSyncStatus('saving');
+          }
+        }
+      } catch (err) {
+        if (isInvalidPinError(err)) {
+          onInvalidPinRef.current?.();
+          return;
+        }
+        console.error('Supabase shared fetch failed:', err);
+        setSyncStatus('error');
+      }
+    },
+    [pin, readOnly, applyRemoteSnapshot]
+  );
+
+  const flushPush = useCallback(
+    async (allowRetry = true) => {
+      if (readOnly || !isSupabaseConfigured || !pin || !remoteReadyRef.current) return;
+      if (inFlightPushRef.current) return;
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+
+      const current = stateRef.current;
+      const syncedPayload = stripLocalSettings(current);
+      const syncedSerialized = JSON.stringify(syncedPayload);
+      if (!dirtyRef.current && syncedSerialized === lastPushedRef.current) return;
+
+      inFlightPushRef.current = true;
+      setSyncStatus('saving');
+      try {
+        const res = await pushRemoteStateCas(
+          'commun',
+          pin,
+          syncedPayload,
+          remoteUpdatedAtRef.current
+        );
+        if (res.ok) {
+          remoteUpdatedAtRef.current = res.updatedAt;
+          baseSyncedRef.current = current;
+          lastPushedRef.current = syncedSerialized;
+          dirtyRef.current = JSON.stringify(stripLocalSettings(stateRef.current)) !== syncedSerialized;
+          setConflictUpdatedAt(null);
+          setSyncStatus(dirtyRef.current ? 'saving' : 'synced');
+          return;
+        }
+
+        // Conflit CAS : ne jamais écraser la DB aveuglément
+        if (!res.data || !res.updatedAt) {
+          setConflictUpdatedAt(res.updatedAt);
+          setSyncStatus('conflict');
+          return;
+        }
+
+        const remoteNormalized = normalizeSharedState(res.data);
+        const { merged, hasNonTimestampedConflict } = mergeTimestampedSharedState(
+          stateRef.current,
+          remoteNormalized,
+          baseSyncedRef.current
+        );
+
+        if (hasNonTimestampedConflict || !allowRetry) {
+          remoteUpdatedAtRef.current = res.updatedAt;
+          setConflictUpdatedAt(res.updatedAt);
+          setSyncStatus('conflict');
+          return;
+        }
+
+        // Tous les conflits étaient sur des champs horodatés (ou un seul côté a modifié le reste)
+        // → fusion automatique transparente puis 1 retry CAS avec le nouvel updatedAt
+        const mergedPayload = stripLocalSettings(merged);
+        const retryRes = await pushRemoteStateCas(
+          'commun',
+          pin,
+          mergedPayload,
+          res.updatedAt
+        );
+        if (retryRes.ok) {
+          applyRemoteSnapshot(merged, retryRes.updatedAt);
+          setSyncStatus('synced');
+        } else {
+          remoteUpdatedAtRef.current = retryRes.updatedAt;
+          setConflictUpdatedAt(retryRes.updatedAt);
+          setSyncStatus('conflict');
+        }
+      } catch (err) {
+        if (isInvalidPinError(err)) {
+          onInvalidPinRef.current?.();
+          return;
+        }
+        console.error('Supabase shared push failed:', err);
+        setSyncStatus('error');
+      } finally {
+        inFlightPushRef.current = false;
+      }
+    },
+    [pin, readOnly, applyRemoteSnapshot]
+  );
 
   // Pull remote state once on mount (if Supabase configured)
   useEffect(() => {
     if (!isSupabaseConfigured || !pin) {
       setSyncStatus('local');
-      setRemoteReady(true);
+      remoteReadyRef.current = true;
       return;
     }
-    let cancelled = false;
+    remoteReadyRef.current = false;
     setSyncStatus('loading');
-    fetchRemoteState<Partial<SharedState>>('commun', pin)
-      .then((remote) => {
-        if (cancelled) return;
-        if (remote) {
-          const normalized = normalizeSharedState(remote);
-          // Preserve this device's local fuelSettings so remote changes don't overwrite them
-          setState((prev) => {
-            const merged: SharedState = {
-              ...normalized,
-              fuelSettings: loadLocalFuelSettings(prev.fuelSettings),
-            };
-            const syncedPayload = stripLocalSettings(merged);
-            lastPushedRef.current = JSON.stringify(syncedPayload);
-            try {
-              localStorage.setItem(SHARED_STORAGE_KEY, JSON.stringify(merged));
-            } catch {
-              // ignore
-            }
-            return merged;
-          });
-          dirtyRef.current = false;
-          setSyncStatus('synced');
-        } else {
-          // Remote row not yet created — seed from local (only push if editable)
-          const local = loadLocalShared();
-          lastPushedRef.current = readOnly ? JSON.stringify(stripLocalSettings(local)) : '';
-          dirtyRef.current = !readOnly;
-          setSyncStatus(readOnly ? 'synced' : 'saving');
-        }
-        setRemoteReady(true);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        if (isInvalidPinError(err)) {
-          onInvalidPin?.();
-          return;
-        }
-        console.error('Supabase shared fetch failed:', err);
-        setSyncStatus('error');
-        setRemoteReady(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [pin, onInvalidPin, readOnly]);
+    void pullRemote(true);
+  }, [pin, pullRemote]);
 
   // Persist to localStorage & debounce push synced fields only to Supabase
   useEffect(() => {
@@ -327,29 +441,81 @@ export function useSharedStore(
       // ignore
     }
 
-    if (!isSupabaseConfigured || !pin || !remoteReady || readOnly) return;
+    if (!isSupabaseConfigured || !pin || !remoteReadyRef.current || readOnly) return;
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false;
+      return;
+    }
+    if (syncStatus === 'conflict') return;
     if (!dirtyRef.current && syncedSerialized === lastPushedRef.current) return;
 
     setSyncStatus('saving');
-    const timer = window.setTimeout(() => {
-      pushRemoteState('commun', pin, syncedPayload)
-        .then(() => {
-          lastPushedRef.current = syncedSerialized;
-          dirtyRef.current = false;
-          setSyncStatus('synced');
-        })
-        .catch((err) => {
-          if (isInvalidPinError(err)) {
-            onInvalidPin?.();
-            return;
-          }
-          console.error('Supabase shared push failed:', err);
-          setSyncStatus('error');
-        });
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+    }
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      void flushPush(true);
     }, 600);
 
-    return () => window.clearTimeout(timer);
-  }, [state, pin, remoteReady, readOnly, onInvalidPin]);
+    return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+    };
+  }, [state, pin, readOnly, syncStatus, flushPush]);
+
+  // Re-sync automatique au réveil d'un onglet / retour réseau + flush avant mise en veille
+  useEffect(() => {
+    if (!isSupabaseConfigured || !pin) return;
+
+    const handleWake = () => {
+      if (!remoteReadyRef.current) {
+        void pullRemote(true);
+        return;
+      }
+      if (dirtyRef.current && !readOnly && syncStatus !== 'conflict') {
+        void flushPush(true);
+      } else if (!dirtyRef.current) {
+        void pullRemote(false);
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        handleWake();
+      } else if (dirtyRef.current && !readOnly && syncStatus !== 'conflict') {
+        void flushPush(true);
+      }
+    };
+
+    const handlePageHide = () => {
+      if (dirtyRef.current && !readOnly && syncStatus !== 'conflict') {
+        void flushPush(true);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('focus', handleWake);
+    window.addEventListener('online', handleWake);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('focus', handleWake);
+      window.removeEventListener('online', handleWake);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
+  }, [pin, readOnly, syncStatus, pullRemote, flushPush]);
+
+  const refreshFromRemote = useCallback(() => {
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    setSyncStatus('loading');
+    void pullRemote(true);
+  }, [pullRemote]);
 
   const mutate = useCallback(
     (updater: (prev: SharedState) => SharedState) => {
@@ -737,6 +903,8 @@ export function useSharedStore(
   return {
     state,
     syncStatus,
+    conflictUpdatedAt,
+    refreshFromRemote,
     setFuelMarketPrice,
     touchFuelRow,
     touchFuelEffect,

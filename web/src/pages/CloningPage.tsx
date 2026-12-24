@@ -741,7 +741,7 @@ export function CloningPage({
                           <div>{gen}× {extractResourceName}</div>
                           {extVal !== null && (
                             <div className="text-[11px] font-bold text-rose-400">
-                              ≈ {extVal.toLocaleString('fr-FR')} k
+                              ≈ {extVal.toLocaleString('fr-FR')} ₭
                             </div>
                           )}
                         </td>
@@ -757,7 +757,7 @@ export function CloningPage({
                                 ) {
                                   onExtractMount(mount.id);
                                   setBanner(
-                                    `Extraction validée : ${formatMountRef(mount)} détruite → ${gen}× ${extractResourceName}${extVal !== null ? ` (≈ ${extVal.toLocaleString('fr-FR')} k)` : ''}.`
+                                    `Extraction validée : ${formatMountRef(mount)} détruite → ${gen}× ${extractResourceName}${extVal !== null ? ` (≈ ${extVal.toLocaleString('fr-FR')} ₭)` : ''}.`
                                   );
                                 }
                               }}

@@ -122,7 +122,7 @@ function SellabilityBadge({ value }: { value?: MountSellability }) {
 
 function formatKamas(value: number | null | undefined): string {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return '—';
-  return `${Math.round(value).toLocaleString('fr-FR')} k`;
+  return `${Math.round(value).toLocaleString('fr-FR')} ₭`;
 }
 
 function formatDateShort(iso?: string): string {
@@ -447,7 +447,7 @@ export function VentePage({
             Total vendu (brut)
           </div>
           <div className="mt-1 font-mono text-xl font-bold text-emerald-500">
-            {kpis.soldRevenue > 0 ? formatKamas(kpis.soldRevenue) : '0 k'}
+            {kpis.soldRevenue > 0 ? formatKamas(kpis.soldRevenue) : '0 ₭'}
           </div>
         </div>
       </div>
@@ -519,13 +519,13 @@ export function VentePage({
                           style={{ backgroundColor: opt.activeBg, color: opt.activeFg }}
                           title={`${opt.label} : ${formatKamas(sums[opt.value])}`}
                         >
-                          {opt.label.slice(0, 4)}. {sums[opt.value] > 0 ? formatKamas(sums[opt.value]) : '0 k'}
+                          {opt.label.slice(0, 4)}. {sums[opt.value] > 0 ? formatKamas(sums[opt.value]) : '0 ₭'}
                         </span>
                       ))}
                     </div>
                     <div className="flex items-center justify-between font-mono text-[11px] font-bold">
                       <span style={{ color: 'var(--text-faint)' }}>Total</span>
-                      <span>{totalSum > 0 ? formatKamas(totalSum) : '0 k'}</span>
+                      <span>{totalSum > 0 ? formatKamas(totalSum) : '0 ₭'}</span>
                     </div>
                   </div>
                 </div>
@@ -844,7 +844,7 @@ export function VentePage({
                           }
                           className="app-input w-full rounded-md px-2 py-1 text-right font-mono text-xs"
                         />
-                        <span style={{ color: 'var(--text-faint)' }}>k</span>
+                        <span style={{ color: 'var(--text-faint)' }}>₭</span>
                       </div>
                     </label>
                   );
@@ -1043,7 +1043,7 @@ export function VentePage({
                               }}
                               className="app-input w-28 rounded-md px-2 py-1 text-right font-mono text-xs"
                             />
-                            <span style={{ color: 'var(--text-faint)' }}>k</span>
+                            <span style={{ color: 'var(--text-faint)' }}>₭</span>
                           </div>
                         )}
                       </td>
@@ -1098,7 +1098,7 @@ export function VentePage({
                                 {preferSell ? 'Vendre' : 'Extraire'}
                               </span>
                               <span className="font-mono text-[10px]" style={{ color: 'var(--text-faint)' }}>
-                                {kPerDay.toLocaleString('fr-FR')} k/j
+                                {kPerDay.toLocaleString('fr-FR')} ₭/j
                               </span>
                             </div>
                           );

@@ -121,6 +121,7 @@ export interface Enclos {
   endAt?: number;       // epoch ms (RTC)
   notified?: boolean;   // browser notification already fired for current timer
   stage?: 1 | 2;        // 1 = 1er passage (2 jauges), 2 = 2e passage (3e jauge)
+  isXp?: boolean;       // enclos actuellement utilisé pour l'XP (exclu des places d'élevage)
 }
 
 export interface BreedInput {

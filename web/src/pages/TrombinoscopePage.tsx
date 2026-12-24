@@ -5,6 +5,9 @@ import {
   Coins,
   Download,
   EyeOff,
+  Hash,
+  LayoutGrid,
+  List,
   Lock,
   Pencil,
   Plus,
@@ -15,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Enclos, FertilityState, MountDefinition, MountInstance, SalePipelineItem, Sex, Species } from '../core/types';
-import type { ViewMode } from '../core/uiPrefs';
+import { loadTrombiLayout, saveTrombiLayout, type TrombiLayout, type ViewMode } from '../core/uiPrefs';
 import { buildCode, decodeCode, formatMountTag, getNextTagNumbers, nextState, normalizeText, stateLabel } from '../core/codes';
 import { GenBadge, MountTagBadge, SexBadge, StatePill } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
@@ -75,8 +78,26 @@ export function TrombinoscopePage({
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [targetEnclosId, setTargetEnclosId] = useState<number>(1);
 
+  // Local layout toggle (Cartes / Tableau), persisted in localStorage
+  const [layout, setLayout] = useState<TrombiLayout>(loadTrombiLayout);
+  const updateLayout = (next: TrombiLayout) => {
+    if (next === 'cards' && heavyEdit) {
+      const ok = window.confirm(
+        'Le mode édition lourde est actif. Passer en mode Cartes annulera les modifications non validées. Continuer ?'
+      );
+      if (!ok) return;
+      setHeavyDrafts({});
+      setHeavyEdit(false);
+      onHeavyEditChange?.(false);
+    }
+    setLayout(next);
+    saveTrombiLayout(next);
+  };
+
   // Add modal (Visuel mode) + Quick-add form (Rapide mode)
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [addTagNumber, setAddTagNumber] = useState('');
+  const [addTagError, setAddTagError] = useState<string | null>(null);
   const [addMode, setAddMode] = useState<'single' | 'paste'>('single');
   const [codeInput, setCodeInput] = useState('');
   const [pickedDefId, setPickedDefId] = useState<string>(catalog[0]?.id ?? '');
@@ -134,9 +155,6 @@ export function TrombinoscopePage({
 
   const decoded = useMemo(() => decodeCode(codeInput, catalog), [codeInput, catalog]);
 
-  const showNextTagBanner =
-    heavyEdit || addModalOpen || Boolean(editingMountId) || viewMode === 'fast';
-
   const nextTagNumbers = useMemo(() => {
     const extraUsed = new Set<number>();
     if (heavyEdit) {
@@ -147,9 +165,12 @@ export function TrombinoscopePage({
     } else if (editingMountId && editDraft) {
       const parsed = Number(editDraft.tagNumber.trim());
       if (Number.isInteger(parsed) && parsed > 0) extraUsed.add(parsed);
+    } else if (addModalOpen && qty === 1) {
+      const parsed = Number(addTagNumber.trim());
+      if (Number.isInteger(parsed) && parsed > 0) extraUsed.add(parsed);
     }
     return getNextTagNumbers(mounts, species, 3, extraUsed);
-  }, [mounts, species, heavyEdit, heavyDrafts, editingMountId, editDraft]);
+  }, [mounts, species, heavyEdit, heavyDrafts, editingMountId, editDraft, addModalOpen, qty, addTagNumber]);
 
   const stats = useMemo(() => {
     const males = mounts.filter((m) => m.sex === 'M').length;
@@ -230,12 +251,27 @@ export function TrombinoscopePage({
     if (!def) return;
     const code = `${def.genCode}${def.num}${pickedSex === 'M' ? '1' : '2'}`;
     const count = Math.max(1, Math.min(50, qty || 1));
+    let explicitTag: number | undefined;
+    if (count === 1 && addTagNumber.trim() !== '') {
+      const parsed = Math.floor(Number(addTagNumber.trim()));
+      if (!Number.isFinite(parsed) || parsed < 1) {
+        setAddTagError('Le numéro doit être un entier positif.');
+        return;
+      }
+      const duplicate = mounts.find((other) => other.tagNumber === parsed);
+      if (duplicate) {
+        setAddTagError(`Le numéro #${parsed} est déjà utilisé par une autre monture.`);
+        return;
+      }
+      explicitTag = parsed;
+    }
     const payloads: Array<Omit<MountInstance, 'id' | 'createdAt'>> = Array.from(
       { length: count },
       () => ({
         species,
         defId: def.id,
         code,
+        tagNumber: explicitTag,
         sex: pickedSex,
         state: addState,
         isWild,
@@ -247,6 +283,8 @@ export function TrombinoscopePage({
     onAddMountsBatch(payloads);
     setQty(1);
     setNote('');
+    setAddTagNumber('');
+    setAddTagError(null);
     setAddModalOpen(false);
     setFeedback({
       type: 'ok',
@@ -423,11 +461,46 @@ export function TrombinoscopePage({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex rounded-lg border p-0.5 text-xs"
+            style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
+            role="group"
+            aria-label="Disposition du trombinoscope"
+          >
+            <button
+              type="button"
+              onClick={() => updateLayout('cards')}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 font-medium transition"
+              style={
+                layout === 'cards'
+                  ? { backgroundColor: 'var(--surface)', color: 'var(--text)', boxShadow: '0 1px 2px rgba(0,0,0,0.18)' }
+                  : { color: 'var(--text-muted)' }
+              }
+            >
+              <LayoutGrid className="h-3.5 w-3.5" />
+              Cartes
+            </button>
+            <button
+              type="button"
+              onClick={() => updateLayout('table')}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1.5 font-medium transition"
+              style={
+                layout === 'table'
+                  ? { backgroundColor: 'var(--surface)', color: 'var(--text)', boxShadow: '0 1px 2px rgba(0,0,0,0.18)' }
+                  : { color: 'var(--text-muted)' }
+              }
+            >
+              <List className="h-3.5 w-3.5" />
+              Tableau
+            </button>
+          </div>
           {viewMode === 'visual' && (
             <button
               type="button"
               onClick={() => {
                 if (!byDefId.has(pickedDefId) && catalog[0]) setPickedDefId(catalog[0].id);
+                setAddTagNumber('');
+                setAddTagError(null);
                 setAddModalOpen(true);
               }}
               className="app-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs"
@@ -826,7 +899,7 @@ export function TrombinoscopePage({
                 <option value="state">Tri : État</option>
               </select>
             </label>
-            {viewMode === 'visual' && filtered.length > 0 && (
+            {layout === 'cards' && filtered.length > 0 && (
               <button
                 type="button"
                 onClick={toggleAllVisible}
@@ -851,7 +924,7 @@ export function TrombinoscopePage({
         >
           Aucune monture ne correspond aux filtres.
         </div>
-      ) : viewMode === 'visual' ? (
+      ) : layout === 'cards' ? (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((m) => {
             const def = byDefId.get(m.defId);
@@ -1502,6 +1575,47 @@ export function TrombinoscopePage({
               </button>
             </div>
 
+            {/* Numéro (nom) */}
+            <div>
+              <label className="mb-1.5 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+                Numéro (nom)
+              </label>
+              <div className="flex items-center gap-1.5">
+                <input
+                  type={qty > 1 ? 'text' : 'number'}
+                  min={qty > 1 ? undefined : 1}
+                  disabled={qty > 1}
+                  value={qty > 1 ? '' : addTagNumber}
+                  onChange={(e) => {
+                    setAddTagError(null);
+                    setAddTagNumber(e.target.value);
+                  }}
+                  placeholder={
+                    qty > 1
+                      ? 'Sera nommé selon numéro dispo'
+                      : `Auto (#${nextTagNumbers[0] ?? 1})`
+                  }
+                  className="app-input w-full rounded-lg px-3 py-2 font-mono text-xs disabled:cursor-not-allowed disabled:opacity-60"
+                />
+                <button
+                  type="button"
+                  disabled={qty > 1 || nextTagNumbers.length === 0}
+                  onClick={() => {
+                    setAddTagError(null);
+                    setAddTagNumber(String(nextTagNumbers[0]));
+                  }}
+                  title={`Appliquer le prochain numéro disponible (#${nextTagNumbers[0] ?? 1})`}
+                  className="app-chip inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Hash className="h-3.5 w-3.5" />
+                  {nextTagNumbers[0] ?? '—'}
+                </button>
+              </div>
+              {addTagError && (
+                <p className="mt-1 text-[11px] text-rose-400">{addTagError}</p>
+              )}
+            </div>
+
             {/* Sex + Qty */}
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -1713,17 +1827,32 @@ export function TrombinoscopePage({
                   <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
                     Numéro (nom)
                   </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={editDraft.tagNumber}
-                    onChange={(e) => {
-                      setEditError(null);
-                      setEditDraft({ ...editDraft, tagNumber: e.target.value });
-                    }}
-                    placeholder="Ex: 12"
-                    className="app-input w-full rounded-lg px-3 py-2 font-mono text-xs"
-                  />
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      min={1}
+                      value={editDraft.tagNumber}
+                      onChange={(e) => {
+                        setEditError(null);
+                        setEditDraft({ ...editDraft, tagNumber: e.target.value });
+                      }}
+                      placeholder="Ex: 12"
+                      className="app-input w-full rounded-lg px-3 py-2 font-mono text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={nextTagNumbers.length === 0}
+                      onClick={() => {
+                        setEditError(null);
+                        setEditDraft({ ...editDraft, tagNumber: String(nextTagNumbers[0]) });
+                      }}
+                      title={`Appliquer le prochain numéro disponible (#${nextTagNumbers[0] ?? 1})`}
+                      className="app-chip inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <Hash className="h-3.5 w-3.5" />
+                      {nextTagNumbers[0] ?? '—'}
+                    </button>
+                  </div>
                 </div>
                 <div>
                   <label className="mb-1 block text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
@@ -1873,7 +2002,7 @@ export function TrombinoscopePage({
         onClose={() => setPickerTarget(null)}
       />
 
-      {showNextTagBanner && <NextTagNumbersBanner numbers={nextTagNumbers} />}
+      <NextTagNumbersBanner numbers={nextTagNumbers} />
     </div>
   );
 }

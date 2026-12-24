@@ -11,7 +11,7 @@ export function NextTagNumbersBanner({ numbers, label = 'Prochains n° dispo' }:
   return (
     <aside
       aria-label={label}
-      className="pointer-events-auto fixed right-4 bottom-4 z-40 flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 shadow-lg backdrop-blur-md"
+      className="pointer-events-auto fixed right-4 bottom-4 z-[60] flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 shadow-lg backdrop-blur-md"
       style={{
         backgroundColor: 'color-mix(in srgb, var(--surface) 92%, transparent)',
         borderColor: 'var(--sp-border)',

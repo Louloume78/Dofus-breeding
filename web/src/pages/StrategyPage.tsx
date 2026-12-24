@@ -24,7 +24,7 @@ import type {
 import type { ViewMode } from '../core/uiPrefs';
 import { computeOptimalStrategy, computeRecipeUtility, isDeadEndForSale, type StrategyPairing } from '../core/optimizer';
 import { formatMountRef, getNextTagNumbers } from '../core/codes';
-import { GenBadge, GpLabel, MountTagBadge, SexBadge, StatePill } from '../components/MountBadge';
+import { GenBadge, GpLabel, MountTagBadge, SexBadge } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
 import { NextTagNumbersBanner } from '../components/NextTagNumbersBanner';
 import { Switch } from '../components/ui/Switch';
@@ -494,7 +494,6 @@ export function StrategyPage({
                 </div>
                 <div className="flex items-center gap-1.5">
                   <MountTagBadge mount={p.male} size="xs" />
-                  <StatePill state={p.male.state} />
                 </div>
                 <GpLabel
                   gp1={p.simulation.resolvedTree.gp1[0]}
@@ -516,7 +515,6 @@ export function StrategyPage({
                 </div>
                 <div className="flex items-center gap-1.5">
                   <MountTagBadge mount={p.female} size="xs" />
-                  <StatePill state={p.female.state} />
                 </div>
                 <GpLabel
                   gp1={p.simulation.resolvedTree.gp2[0]}

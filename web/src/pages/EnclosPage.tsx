@@ -63,6 +63,7 @@ interface Props {
   onStopTimer: (enclosId: number) => void;
   onMarkNotified: (enclosId: number) => void;
   onAdvanceStage: (enclosId: number) => void;
+  onToggleXp: (enclosId: number) => void;
   onValidateBatch: (enclosId: number) => void;
 }
 
@@ -116,6 +117,7 @@ export function EnclosPage({
   onStopTimer,
   onMarkNotified,
   onAdvanceStage,
+  onToggleXp,
   onValidateBatch,
 }: Props) {
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -376,18 +378,22 @@ export function EnclosPage({
               style={{
                 borderColor: isDone
                   ? 'var(--sp)'
-                  : isRunning
-                    ? 'var(--sp-border)'
-                    : 'var(--border)',
+                  : e.isXp
+                    ? 'rgba(168, 85, 247, 0.5)'
+                    : (e.stage ?? 1) === 2
+                      ? 'rgba(245, 158, 11, 0.5)'
+                      : isRunning
+                        ? 'var(--sp-border)'
+                        : 'var(--border)',
               }}
             >
               {/* Top row */}
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {locked ? (
                     <Lock className="h-4 w-4" style={{ color: 'var(--text-faint)' }} />
                   ) : (
-                    <Timer className="h-4 w-4" style={{ color: 'var(--sp)' }} />
+                    <Timer className="h-4 w-4" style={{ color: e.isXp ? '#c084fc' : 'var(--sp)' }} />
                   )}
                   <h2 className="font-bold">{e.label}</h2>
                   <span
@@ -396,6 +402,41 @@ export function EnclosPage({
                   >
                     {e.mountIds.length}/{ENCLOS_CAPACITY}
                   </span>
+                  {!locked && !e.isXp && (
+                    <span
+                      className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
+                        (e.stage ?? 1) === 2
+                          ? 'border-amber-500/40 bg-amber-500/15 text-amber-400'
+                          : 'border-sky-500/30 bg-sky-500/15 text-sky-400'
+                      }`}
+                      title={
+                        (e.stage ?? 1) === 2
+                          ? '2e passage : dernière jauge avant Féconde'
+                          : '1er passage : 2 jauges sur 3'
+                      }
+                    >
+                      Stage {e.stage ?? 1}/2
+                    </span>
+                  )}
+                  {!locked && (
+                    <button
+                      type="button"
+                      onClick={() => onToggleXp(e.id)}
+                      title="Marquer cet enclos comme utilisé pour de l'XP (exclu des places d'élevage disponibles)"
+                      className={`cursor-pointer rounded-md border px-2 py-0.5 text-[10px] font-semibold transition ${
+                        e.isXp
+                          ? 'border-purple-500/45 bg-purple-500/20 text-purple-300'
+                          : 'opacity-70 hover:opacity-100'
+                      }`}
+                      style={
+                        e.isXp
+                          ? undefined
+                          : { borderColor: 'var(--border)', color: 'var(--text-muted)' }
+                      }
+                    >
+                      {e.isXp ? 'Enclos XP ✓' : 'Mode XP'}
+                    </button>
+                  )}
                 </div>
 
                 {locked ? (
@@ -426,25 +467,21 @@ export function EnclosPage({
                     <span>
                       Durée : <strong style={{ color: 'var(--text)' }}>{formatDuration(e.durationSec)}</strong>
                     </span>
-                    {!locked && (
-                      <span
-                        className={`rounded-md border px-1.5 py-0.5 text-[10px] font-semibold ${
-                          (e.stage ?? 1) === 2
-                            ? 'border-amber-500/30 bg-amber-500/15 text-amber-400'
-                            : 'border-sky-500/30 bg-sky-500/15 text-sky-400'
-                        }`}
-                        title={
-                          (e.stage ?? 1) === 2
-                            ? '2e passage : dernière jauge à monter'
-                            : '1er passage : 2 jauges sur 3'
-                        }
-                      >
-                        Stage {e.stage ?? 1}/2
-                      </span>
-                    )}
                   </div>
                 )}
               </div>
+
+              {!locked && e.isXp && (
+                <div className="rounded-lg border border-purple-500/35 bg-purple-500/10 px-3 py-1.5 text-[11px] font-medium text-purple-300">
+                  Enclos dédié à l&apos;XP — retiré du calcul des places d&apos;élevage disponibles.
+                </div>
+              )}
+
+              {!locked && !e.isXp && (e.stage ?? 1) === 2 && (
+                <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-3 py-1.5 text-[11px] font-semibold text-amber-400">
+                  2e cycle en cours (Stage 2/2) — dernière jauge avant passage en Féconde.
+                </div>
+              )}
 
               {!locked && (
                 <>
@@ -728,10 +765,10 @@ export function EnclosPage({
                                 color: '#38bdf8',
                               }
                         }
-                        title="Valide le 1er passage (2 jauges) et prépare l'enclos pour le 2e passage (3e jauge)"
+                        title="Valide le 1er passage (2 jauges) et relance immédiatement le 2e cycle (3e jauge)"
                       >
                         <CheckCircle2 className="h-3.5 w-3.5" />
-                        Valider le 1er stage
+                        Valider le 1er stage (relancer 2/2)
                       </button>
                     )}
 

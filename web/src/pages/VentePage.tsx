@@ -4,12 +4,22 @@ import {
   ArrowRight,
   CheckCircle2,
   Coins,
+  FlaskConical,
   Plus,
   Search,
   Target,
   Trash2,
   X,
 } from 'lucide-react';
+import type { FuelMarketPrice } from '../core/carburants';
+import {
+  computeExtractionValue,
+  computeXpCycleEstimate,
+  EXTRACTION_RESOURCE_BY_SPECIES,
+  EXTRACTION_RESOURCES,
+  formatCycleDuration,
+} from '../core/extraction';
+import { FUEL_DEFINITIONS } from '../data/shared';
 import type {
   Goal,
   MountDefinition,
@@ -33,7 +43,11 @@ interface Props {
   unlockedDefIds: string[];
   salePipeline: SalePipelineItem[];
   mountSalePrices: Record<string, MountSalePrice>;
+  resourcePrices?: Record<string, number>;
+  fuelMarketPrices?: Record<string, FuelMarketPrice>;
+  breederLevel?: number;
   readOnly: boolean;
+  onSetResourcePrice?: (name: string, price: number) => void;
   onSetMountSalePrice: (defId: string, priceLvl200: number | null) => void;
   onSetMountSellability: (defId: string, sellability: MountSellability | null) => void;
   onAddToSalePipeline: (
@@ -47,6 +61,7 @@ interface Props {
   ) => void;
   onConfirmSaleItem: (id: string, soldPrice: number | undefined) => void;
   onRemoveSaleItem: (id: string) => void;
+  onExtractMount?: (mountId: string) => void;
   onAddGoal: (
     species: Species,
     targetDefId: string,
@@ -128,13 +143,18 @@ export function VentePage({
   unlockedDefIds,
   salePipeline,
   mountSalePrices,
+  resourcePrices = {},
+  fuelMarketPrices = {},
+  breederLevel = 1,
   readOnly,
+  onSetResourcePrice,
   onSetMountSalePrice,
   onSetMountSellability,
   onAddToSalePipeline,
   onUpdateSaleItem,
   onConfirmSaleItem,
   onRemoveSaleItem,
+  onExtractMount,
   onAddGoal,
 }: Props) {
   const [subTab, setSubTab] = useState<SubTab>('pipeline');
@@ -149,6 +169,7 @@ export function VentePage({
   >('all');
   const [priceSort, setPriceSort] = useState<'price-desc' | 'gen-asc' | 'name'>('price-desc');
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const [askPriceDrafts, setAskPriceDrafts] = useState<Record<string, string>>({});
   const [goalDraft, setGoalDraft] = useState<{ defId: string; qty: number } | null>(null);
   const [confirmSoldItem, setConfirmSoldItem] = useState<{
     item: SalePipelineItem;
@@ -181,6 +202,18 @@ export function VentePage({
   }, [salePipeline]);
 
   const mountById = useMemo(() => new Map(mounts.map((m) => [m.id, m])), [mounts]);
+
+  const xpCycle = useMemo(
+    () =>
+      computeXpCycleEstimate(
+        FUEL_DEFINITIONS,
+        fuelMarketPrices,
+        resourcePrices,
+        breederLevel
+      ),
+    [fuelMarketPrices, resourcePrices, breederLevel]
+  );
+  const extractResourceName = EXTRACTION_RESOURCE_BY_SPECIES[species];
 
   // KPIs
   const kpis = useMemo(() => {
@@ -329,15 +362,34 @@ export function VentePage({
     setGoalDraft(null);
   }
 
+  function commitAskPriceDraft(item: SalePipelineItem) {
+    if (readOnly) return;
+    const raw = askPriceDrafts[item.id];
+    if (raw === undefined) return;
+    const cleaned = raw.replace(/\s+/g, '').replace(',', '.');
+    const num = Number(cleaned);
+    onUpdateSaleItem(item.id, {
+      askPrice: cleaned && Number.isFinite(num) && num > 0 ? Math.round(num) : undefined,
+    });
+    setAskPriceDrafts((prev) => {
+      const next = { ...prev };
+      delete next[item.id];
+      return next;
+    });
+  }
+
   function handleConfirmSold() {
     if (!confirmSoldItem) return;
     const cleaned = confirmSoldItem.priceInput.replace(/\s+/g, '').replace(',', '.');
     const num = Number(cleaned);
     const finalPrice = Number.isFinite(num) && num > 0 ? Math.round(num) : undefined;
     onConfirmSaleItem(confirmSoldItem.item.id, finalPrice);
+    if (finalPrice !== undefined) {
+      onSetMountSalePrice(confirmSoldItem.item.defId, finalPrice);
+    }
     const def = byDefId.get(confirmSoldItem.item.defId);
     notify(
-      `Vente confirmée : ${def?.name ?? confirmSoldItem.item.defId} (${formatKamas(finalPrice ?? confirmSoldItem.item.askPrice)}).`
+      `Vente confirmée : ${def?.name ?? confirmSoldItem.item.defId} (${formatKamas(finalPrice ?? confirmSoldItem.item.askPrice)})${finalPrice !== undefined ? ' — prix HDV mis à jour' : ''}.`
     );
     setConfirmSoldItem(null);
   }
@@ -427,18 +479,55 @@ export function VentePage({
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
           {STATUS_COLUMNS.map((col) => {
             const colItems = speciesPipeline.filter((i) => i.status === col.id);
+            const sums: Record<MountSellability, number> = {
+              sellable: 0,
+              slow: 0,
+              unsellable: 0,
+            };
+            for (const item of colItems) {
+              const sellability = mountSalePrices[item.defId]?.sellability;
+              if (!sellability) continue; // Exclure ceux sans vendabilité définie
+              const rawPrice =
+                col.id === 'sold'
+                  ? (item.soldPrice ?? item.askPrice ?? mountSalePrices[item.defId]?.priceLvl200 ?? 0)
+                  : (item.askPrice ?? mountSalePrices[item.defId]?.priceLvl200 ?? 0);
+              if (Number.isFinite(rawPrice) && rawPrice > 0) {
+                sums[sellability] += rawPrice;
+              }
+            }
+            const totalSum = sums.sellable + sums.slow + sums.unsellable;
             return (
               <section key={col.id} className="app-card flex flex-col gap-2.5 rounded-2xl p-3">
-                <div className="flex items-center justify-between border-b pb-2" style={{ borderColor: 'var(--border)' }}>
-                  <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--sp-text)' }}>
-                    {col.label}
-                  </h3>
-                  <span
-                    className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
-                    style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
-                  >
-                    {colItems.length}
-                  </span>
+                <div className="space-y-2 border-b pb-2" style={{ borderColor: 'var(--border)' }}>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--sp-text)' }}>
+                      {col.label}
+                    </h3>
+                    <span
+                      className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
+                      style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
+                    >
+                      {colItems.length}
+                    </span>
+                  </div>
+                  <div className="space-y-1 text-[10px]">
+                    <div className="flex flex-wrap items-center gap-1">
+                      {SELLABILITY_OPTIONS.map((opt) => (
+                        <span
+                          key={opt.value}
+                          className="rounded px-1.5 py-0.5 font-mono font-semibold"
+                          style={{ backgroundColor: opt.activeBg, color: opt.activeFg }}
+                          title={`${opt.label} : ${formatKamas(sums[opt.value])}`}
+                        >
+                          {opt.label.slice(0, 4)}. {sums[opt.value] > 0 ? formatKamas(sums[opt.value]) : '0 k'}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="flex items-center justify-between font-mono text-[11px] font-bold">
+                      <span style={{ color: 'var(--text-faint)' }}>Total</span>
+                      <span>{totalSum > 0 ? formatKamas(totalSum) : '0 k'}</span>
+                    </div>
+                  </div>
                 </div>
 
                 {colItems.length === 0 ? (
@@ -501,14 +590,22 @@ export function VentePage({
                                 type="number"
                                 min={0}
                                 step={1000}
-                                defaultValue={estPrice ?? ''}
+                                value={
+                                  askPriceDrafts[item.id] !== undefined
+                                    ? askPriceDrafts[item.id]
+                                    : estPrice ?? ''
+                                }
                                 placeholder="kamas"
-                                title={sellOpt ? `Vendabilité : ${sellOpt.label}` : undefined}
-                                onBlur={(e) => {
-                                  const val = Number(e.target.value);
-                                  onUpdateSaleItem(item.id, {
-                                    askPrice: Number.isFinite(val) && val > 0 ? Math.round(val) : undefined,
-                                  });
+                                title={sellOpt ? `Prix de mise en vente · ${sellOpt.label}` : 'Prix de mise en vente'}
+                                onChange={(e) =>
+                                  setAskPriceDrafts((prev) => ({
+                                    ...prev,
+                                    [item.id]: e.target.value,
+                                  }))
+                                }
+                                onBlur={() => commitAskPriceDraft(item)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') e.currentTarget.blur();
                                 }}
                                 className="app-input w-28 rounded-md px-2 py-0.5 text-right font-mono text-xs font-bold"
                                 style={
@@ -672,14 +769,39 @@ export function VentePage({
                   </div>
 
                   {!readOnly && (
-                    <button
-                      type="button"
-                      onClick={() => handleAddCandidateToPipeline(mount)}
-                      className="app-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Ajouter au pipeline
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {sellability === 'unsellable' && onExtractMount && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const gen = def?.gen ?? 1;
+                            const extVal = computeExtractionValue(species, gen, resourcePrices);
+                            if (
+                              window.confirm(
+                                `Extraire #${formatMountTag(mount)} (${def?.name ?? mount.defId}) pour ${gen}× ${extractResourceName} ? La monture sera supprimée du Trombinoscope.`
+                              )
+                            ) {
+                              onExtractMount(mount.id);
+                              notify(
+                                `Extraction : #${formatMountTag(mount)} détruite → ${gen}× ${extractResourceName}${extVal !== null ? ` (≈ ${formatKamas(extVal)})` : ''}.`
+                              );
+                            }
+                          }}
+                          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/15 px-3 py-1.5 text-xs font-semibold text-rose-400 transition hover:bg-rose-500/25"
+                        >
+                          <FlaskConical className="h-3.5 w-3.5" />
+                          Extraire ({def?.gen ?? 1}×)
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleAddCandidateToPipeline(mount)}
+                        className="app-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Ajouter au pipeline
+                      </button>
+                    </div>
                   )}
                 </div>
               ))}
@@ -691,6 +813,66 @@ export function VentePage({
       {/* PRICES VIEW */}
       {subTab === 'prices' && (
         <div className="space-y-3">
+          {/* Extraction resources banner (shared in Commun) */}
+          <div className="app-card grid grid-cols-1 gap-3 rounded-2xl p-3.5 lg:grid-cols-12">
+            <div className="space-y-2 lg:col-span-7">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--sp-text)' }}>
+                <FlaskConical className="h-3.5 w-3.5" />
+                Ressources d&apos;extraction (partagées · Commun)
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                {EXTRACTION_RESOURCES.map((res) => {
+                  const val = resourcePrices[res.name] ?? 0;
+                  return (
+                    <label
+                      key={res.name}
+                      className="app-soft flex flex-col gap-1 rounded-xl p-2.5 text-xs"
+                    >
+                      <span className="truncate font-semibold" title={res.name}>
+                        {res.name}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="number"
+                          min={0}
+                          step={100}
+                          disabled={readOnly || !onSetResourcePrice}
+                          value={val > 0 ? val : ''}
+                          placeholder="0"
+                          onChange={(e) =>
+                            onSetResourcePrice?.(res.name, Math.max(0, Number(e.target.value) || 0))
+                          }
+                          className="app-input w-full rounded-md px-2 py-1 text-right font-mono text-xs"
+                        />
+                        <span style={{ color: 'var(--text-faint)' }}>k</span>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex flex-col justify-between gap-1.5 border-t pt-3 text-xs lg:col-span-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4" style={{ borderColor: 'var(--border)' }}>
+              <div className="font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                Cycle XP niv. 200 (classique · {xpCycle.totalPoints.toLocaleString('fr-FR')} pts)
+              </div>
+              <div className="text-[11px]" style={{ color: 'var(--text-faint)' }}>
+                Recharge type : 40k T3 + 60k T2 + 20k T1 ({xpCycle.recharges.toFixed(2)} recharges)
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-mono text-[11px]">
+                <span>
+                  Durée : <strong>{formatCycleDuration(xpCycle.durationSec)}</strong> ({xpCycle.durationDays.toFixed(2)} j)
+                </span>
+                <span>
+                  Enclos (10) : <strong>{formatKamas(xpCycle.costEnclos)}</strong>
+                </span>
+                <span>
+                  Coût / monture : <strong className="text-amber-500">{formatKamas(xpCycle.costPerMount)}</strong>
+                </span>
+              </div>
+            </div>
+          </div>
+
           <div className="app-card flex flex-wrap items-center gap-2 rounded-2xl p-3">
             <div className="relative min-w-[190px] flex-1">
               <Search
@@ -761,6 +943,8 @@ export function VentePage({
                   <th className="px-3 py-2.5 font-semibold">Utilité</th>
                   <th className="px-3 py-2.5 font-semibold">Se vend ?</th>
                   <th className="px-3 py-2.5 text-right font-semibold">Prix niv. 200 (brut)</th>
+                  <th className="px-3 py-2.5 text-right font-semibold">Extraction</th>
+                  <th className="px-3 py-2.5 text-center font-semibold">Balance</th>
                   <th className="px-3 py-2.5 text-right font-semibold">Maj</th>
                   <th className="px-3 py-2.5 text-right font-semibold">Objectif vente</th>
                 </tr>
@@ -862,6 +1046,63 @@ export function VentePage({
                             <span style={{ color: 'var(--text-faint)' }}>k</span>
                           </div>
                         )}
+                      </td>
+                      <td className="px-3 py-2 text-right font-mono text-[11px]" style={{ color: 'var(--text-faint)' }}>
+                        {(() => {
+                          const extVal = computeExtractionValue(species, d.gen, resourcePrices);
+                          return (
+                            <span title={`${d.gen}× ${extractResourceName}`}>
+                              {extVal !== null ? formatKamas(extVal) : '—'}
+                            </span>
+                          );
+                        })()}
+                      </td>
+                      <td className="px-3 py-2 text-center">
+                        {(() => {
+                          const extVal = computeExtractionValue(species, d.gen, resourcePrices);
+                          const sellPrice = entry?.priceLvl200 ?? null;
+                          if (entry?.sellability === 'unsellable') {
+                            return (
+                              <span
+                                className="rounded px-2 py-0.5 text-[10px] font-semibold"
+                                style={{ backgroundColor: 'rgba(244, 63, 94, 0.16)', color: '#f43f5e' }}
+                              >
+                                Extraire
+                              </span>
+                            );
+                          }
+                          if (entry?.sellability !== 'slow') {
+                            return <span style={{ color: 'var(--text-faint)' }}>—</span>;
+                          }
+                          if (sellPrice === null || extVal === null || xpCycle.costPerMount === null) {
+                            return (
+                              <span className="text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                                Prix manq.
+                              </span>
+                            );
+                          }
+                          const netSale = sellPrice - xpCycle.costPerMount;
+                          const kPerDay = Math.round(netSale / xpCycle.durationDays);
+                          const preferSell = netSale > extVal;
+                          return (
+                            <div className="inline-flex flex-col items-center gap-0.5">
+                              <span
+                                className="rounded px-2 py-0.5 text-[10px] font-semibold"
+                                style={
+                                  preferSell
+                                    ? { backgroundColor: 'rgba(16, 185, 129, 0.18)', color: '#10b981' }
+                                    : { backgroundColor: 'rgba(244, 63, 94, 0.18)', color: '#f43f5e' }
+                                }
+                                title={`Net vente : ${formatKamas(netSale)} vs Extraction : ${formatKamas(extVal)}`}
+                              >
+                                {preferSell ? 'Vendre' : 'Extraire'}
+                              </span>
+                              <span className="font-mono text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                                {kPerDay.toLocaleString('fr-FR')} k/j
+                              </span>
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-3 py-2 text-right font-mono text-[11px]" style={{ color: 'var(--text-faint)' }}>
                         {formatDateShort(entry?.updatedAt)}

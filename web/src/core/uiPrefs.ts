@@ -3,9 +3,11 @@ import type { Species } from './types';
 
 export type ThemeMode = 'dark' | 'light';
 export type ViewMode = 'visual' | 'fast';
+export type TrombiLayout = 'cards' | 'table';
 
 const THEME_KEY = 'dofus-breeding-theme';
 const VIEW_MODE_KEY = 'dofus-breeding-view-mode';
+const TROMBI_LAYOUT_KEY = 'dofus-breeding-trombi-layout';
 const LAST_SPECIES_KEY = 'dofus-breeding-last-species';
 const LAST_TAB_KEY = 'dofus-breeding-last-tab';
 
@@ -80,6 +82,23 @@ export function loadViewMode(): ViewMode {
 export function saveViewMode(mode: ViewMode): void {
   try {
     localStorage.setItem(VIEW_MODE_KEY, mode);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadTrombiLayout(): TrombiLayout {
+  try {
+    const raw = localStorage.getItem(TROMBI_LAYOUT_KEY);
+    return raw === 'table' ? 'table' : 'cards';
+  } catch {
+    return 'cards';
+  }
+}
+
+export function saveTrombiLayout(layout: TrombiLayout): void {
+  try {
+    localStorage.setItem(TROMBI_LAYOUT_KEY, layout);
   } catch {
     // ignore
   }

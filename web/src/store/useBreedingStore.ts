@@ -859,6 +859,7 @@ export function useBreedingStore(
 
   const advanceEnclosStage = useCallback(
     (enclosId: number) => {
+      const now = Date.now();
       commit((prev) => ({
         ...prev,
         enclos: prev.enclos.map((e) =>
@@ -866,11 +867,23 @@ export function useBreedingStore(
             ? {
                 ...e,
                 stage: 2,
-                startedAt: undefined,
-                endAt: undefined,
+                startedAt: now,
+                endAt: now + e.durationSec * 1000,
                 notified: false,
               }
             : e
+        ),
+      }));
+    },
+    [commit]
+  );
+
+  const toggleEnclosXp = useCallback(
+    (enclosId: number) => {
+      commit((prev) => ({
+        ...prev,
+        enclos: prev.enclos.map((e) =>
+          e.id === enclosId ? { ...e, isXp: !e.isXp } : e
         ),
       }));
     },
@@ -1130,6 +1143,7 @@ export function useBreedingStore(
     stopEnclosTimer,
     markEnclosNotified,
     advanceEnclosStage,
+    toggleEnclosXp,
     validateEnclosBatchFeconde,
     addGoal,
     updateGoal,

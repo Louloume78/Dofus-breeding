@@ -12,8 +12,6 @@ import {
   History,
   BarChart3,
   Coins,
-  LayoutGrid,
-  List,
   ListChecks,
   Lock,
   Moon,
@@ -45,13 +43,10 @@ import {
   loadLastSpecies,
   loadLastTab,
   loadThemeMode,
-  loadViewMode,
   saveLastSpecies,
   saveLastTab,
   saveThemeMode,
-  saveViewMode,
   type ThemeMode,
-  type ViewMode,
 } from './core/uiPrefs';
 import { getSpeciesRepresentativeSprite } from './core/sprites';
 import { unlockedEnclosCount } from './core/enclos';
@@ -75,18 +70,18 @@ import { CommunWorkspace } from './pages/CommunWorkspace';
 
 type TabId = 'trombi' | 'enclos' | 'inventory' | 'sim' | 'goals' | 'vente' | 'strategy' | 'balance' | 'cloning' | 'succes' | 'history' | 'stats' | 'catalog';
 
-const TAB_IDS: readonly TabId[] = ['trombi', 'enclos', 'inventory', 'strategy', 'cloning', 'balance', 'goals', 'vente', 'succes', 'sim', 'history', 'stats', 'catalog'];
+const TAB_IDS: readonly TabId[] = ['trombi', 'enclos', 'strategy', 'cloning', 'vente', 'goals', 'succes', 'balance', 'inventory', 'sim', 'history', 'stats', 'catalog'];
 
 const TABS: Array<{ id: TabId; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'trombi', label: 'Trombinoscope', icon: ListChecks },
   { id: 'enclos', label: 'Enclos', icon: Timer },
-  { id: 'inventory', label: 'Inventaire', icon: Package },
   { id: 'strategy', label: 'Accouplement', icon: Compass },
   { id: 'cloning', label: 'Clonage', icon: Dna },
-  { id: 'balance', label: 'Balance sexes', icon: Scale },
-  { id: 'goals', label: 'Objectifs', icon: Target },
   { id: 'vente', label: 'Vente', icon: Coins },
+  { id: 'goals', label: 'Objectifs', icon: Target },
   { id: 'succes', label: 'Succès', icon: Award },
+  { id: 'balance', label: 'Balance sexes', icon: Scale },
+  { id: 'inventory', label: 'Inventaire', icon: Package },
   { id: 'sim', label: 'Simulateur', icon: FlaskConical },
   { id: 'history', label: 'Historique', icon: History },
   { id: 'stats', label: 'Stats', icon: BarChart3 },
@@ -114,16 +109,11 @@ export default function App() {
     }
   });
   const [theme, setTheme] = useState<ThemeMode>(loadThemeMode);
-  const [viewMode, setViewMode] = useState<ViewMode>(loadViewMode);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     saveThemeMode(theme);
   }, [theme]);
-
-  useEffect(() => {
-    saveViewMode(viewMode);
-  }, [viewMode]);
 
   useEffect(() => {
     if (!document.documentElement.dataset.species) {
@@ -219,9 +209,7 @@ export default function App() {
       mode={session.mode}
       pin={pin}
       theme={theme}
-      viewMode={viewMode}
       onToggleTheme={toggleTheme}
-      onChangeViewMode={setViewMode}
       onInvalidPin={handleLock}
       onChangeMode={(nextMode) => handleSelectSession(profile.id, nextMode)}
       onSwitchProfile={handleSwitchProfile}
@@ -529,9 +517,7 @@ function BreedingWorkspace({
   mode,
   pin,
   theme,
-  viewMode,
   onToggleTheme,
-  onChangeViewMode,
   onInvalidPin,
   onChangeMode,
   onSwitchProfile,
@@ -540,9 +526,7 @@ function BreedingWorkspace({
   mode: AccessMode;
   pin: string | null;
   theme: ThemeMode;
-  viewMode: ViewMode;
   onToggleTheme: () => void;
-  onChangeViewMode: (next: ViewMode) => void;
   onInvalidPin: () => void;
   onChangeMode: (mode: AccessMode) => void;
   onSwitchProfile: () => void;
@@ -742,58 +726,6 @@ function BreedingWorkspace({
             >
               <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--sp)' }} />
               <span>{SPECIES_META[species].countLabel}</span>
-            </div>
-          </div>
-
-          {/* Global View Mode Toggle */}
-          <div>
-            <div
-              className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider"
-              style={{ color: 'var(--text-faint)' }}
-            >
-              Mode d'affichage
-            </div>
-            <div
-              className="grid grid-cols-2 gap-1 rounded-lg border p-1"
-              style={{ backgroundColor: 'var(--bg)', borderColor: 'var(--border)' }}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  if (viewMode !== 'visual' && !confirmLeaveHeavyEdit()) return;
-                  onChangeViewMode('visual');
-                }}
-                className="flex cursor-pointer items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition"
-                style={
-                  viewMode === 'visual'
-                    ? {
-                        backgroundColor: 'var(--surface)',
-                        color: 'var(--text)',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.18)',
-                      }
-                    : { color: 'var(--text-muted)' }
-                }
-              >
-                <LayoutGrid className="h-3.5 w-3.5" />
-                Visuel
-              </button>
-              <button
-                type="button"
-                onClick={() => onChangeViewMode('fast')}
-                className="flex cursor-pointer items-center justify-center gap-1.5 rounded-md py-1.5 text-xs font-semibold transition"
-                style={
-                  viewMode === 'fast'
-                    ? {
-                        backgroundColor: 'var(--surface)',
-                        color: 'var(--text)',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.18)',
-                      }
-                    : { color: 'var(--text-muted)' }
-                }
-              >
-                <List className="h-3.5 w-3.5" />
-                Rapide
-              </button>
             </div>
           </div>
         </div>
@@ -1014,7 +946,7 @@ function BreedingWorkspace({
             enclos={store.enclos}
             unlockedEnclos={syncedUnlockedEnclos}
             salePipeline={store.salePipeline}
-            viewMode={viewMode}
+            viewMode="visual"
             onAddMountsBatch={store.addMountsBatch}
             onUpdateState={store.updateMountState}
             onUpdateMount={store.updateMount}
@@ -1038,7 +970,7 @@ function BreedingWorkspace({
             goals={store.goals}
             unlockedDefIds={store.unlockedDefIds}
             mountSalePrices={shared.state.mountSalePrices ?? {}}
-            viewMode={viewMode}
+            viewMode="visual"
             onSetBreederLevel={handleSetBreederLevel}
             onAssignMounts={store.assignMountsToEnclos}
             onRemoveMount={store.removeMountFromEnclos}
@@ -1047,6 +979,7 @@ function BreedingWorkspace({
             onStopTimer={store.stopEnclosTimer}
             onMarkNotified={store.markEnclosNotified}
             onAdvanceStage={store.advanceEnclosStage}
+            onToggleXp={store.toggleEnclosXp}
             onValidateBatch={(enclosId) => {
               const target = store.enclos.find((en) => en.id === enclosId);
               store.validateEnclosBatchFeconde(enclosId);
@@ -1073,7 +1006,7 @@ function BreedingWorkspace({
             goals={store.goals}
             unlockedDefIds={store.unlockedDefIds}
             mountSalePrices={shared.state.mountSalePrices ?? {}}
-            viewMode={viewMode}
+            viewMode="visual"
             focusTarget={strategyFocus}
             onClearFocus={() => setStrategyFocus(null)}
             onOpenInSimulator={handleOpenInSimulator}
@@ -1098,10 +1031,13 @@ function BreedingWorkspace({
             goals={store.goals}
             unlockedDefIds={store.unlockedDefIds}
             unlockedEnclos={syncedUnlockedEnclos}
+            enclos={store.enclos}
             mountSalePrices={shared.state.mountSalePrices ?? {}}
             salePipeline={store.salePipeline}
             readOnly={readOnly}
             onClone={store.cloneMounts}
+            onExtractMount={store.deleteMount}
+            resourcePrices={shared.state.resourcePrices}
           />
         )}
         {tab === 'succes' && (
@@ -1119,7 +1055,7 @@ function BreedingWorkspace({
             catalog={catalog}
             mounts={speciesMounts}
             goals={store.goals}
-            viewMode={viewMode}
+            viewMode="visual"
             onAddGoal={store.addGoal}
             onDeleteGoal={store.deleteGoal}
             onOpenInStrategy={handleOpenGoalInStrategy}
@@ -1134,7 +1070,11 @@ function BreedingWorkspace({
             unlockedDefIds={store.unlockedDefIds}
             salePipeline={store.salePipeline}
             mountSalePrices={shared.state.mountSalePrices ?? {}}
+            resourcePrices={shared.state.resourcePrices}
+            fuelMarketPrices={shared.state.fuelMarketPrices}
+            breederLevel={syncedBreederLevel}
             readOnly={readOnly}
+            onSetResourcePrice={shared.setResourcePrice}
             onSetMountSalePrice={(defId, price) =>
               shared.setMountSalePrice(defId, price, profile.id)
             }
@@ -1145,6 +1085,7 @@ function BreedingWorkspace({
             onUpdateSaleItem={store.updateSalePipelineItem}
             onConfirmSaleItem={store.confirmSaleItem}
             onRemoveSaleItem={store.removeFromSalePipeline}
+            onExtractMount={store.deleteMount}
             onAddGoal={store.addGoal}
           />
         )}
@@ -1153,7 +1094,7 @@ function BreedingWorkspace({
             species={species}
             catalog={catalog}
             mounts={speciesMounts}
-            viewMode={viewMode}
+            viewMode="visual"
             preselectedPair={preselectedPair}
             onClearPreselect={() => setPreselectedPair(null)}
             onRecordBreeding={store.recordBreeding}
@@ -1166,7 +1107,7 @@ function BreedingWorkspace({
             catalog={catalog}
             mounts={speciesMounts}
             history={store.history}
-            viewMode={viewMode}
+            viewMode="visual"
             onUndoEvent={store.undoBreedingEvent}
           />
         )}
@@ -1179,7 +1120,7 @@ function BreedingWorkspace({
           />
         )}
         {tab === 'catalog' && (
-          <CatalogPage species={species} catalog={catalog} mounts={speciesMounts} viewMode={viewMode} />
+          <CatalogPage species={species} catalog={catalog} mounts={speciesMounts} viewMode="visual" />
         )}
       </main>
 

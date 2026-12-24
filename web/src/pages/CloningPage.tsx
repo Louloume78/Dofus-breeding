@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Dna, ShieldAlert, Sparkles } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Dna, FlaskConical, ShieldAlert, Sparkles } from 'lucide-react';
 import type {
+  Enclos,
   Goal,
   MountDefinition,
   MountInstance,
@@ -10,10 +11,11 @@ import type {
 } from '../core/types';
 import { ENCLOS_CAPACITY } from '../core/enclos';
 import { formatMountRef } from '../core/codes';
+import { computeExtractionValue, EXTRACTION_RESOURCE_BY_SPECIES } from '../core/extraction';
 import { resolveInstanceGps } from '../core/genetics';
 import { computeRecipeUtility, isDeadEndForSale } from '../core/optimizer';
 import { MountAvatar } from '../components/MountAvatar';
-import { GenBadge, GpLabel, MountTagBadge, SexBadge, StatePill } from '../components/MountBadge';
+import { GenBadge, GpLabel, MountTagBadge, SexBadge } from '../components/MountBadge';
 import { Switch } from '../components/ui/Switch';
 
 interface Props {
@@ -23,10 +25,13 @@ interface Props {
   goals: Goal[];
   unlockedDefIds: string[];
   unlockedEnclos: number;
+  enclos?: Enclos[];
   mountSalePrices?: Record<string, MountSalePrice>;
   salePipeline?: SalePipelineItem[];
+  resourcePrices?: Record<string, number>;
   readOnly?: boolean;
   onClone: (mountAId: string, mountBId: string, chosenId: string) => MountInstance | null;
+  onExtractMount?: (mountId: string) => void;
 }
 
 interface ClonePair {
@@ -47,10 +52,13 @@ export function CloningPage({
   goals,
   unlockedDefIds,
   unlockedEnclos,
+  enclos = [],
   mountSalePrices = {},
   salePipeline = [],
+  resourcePrices = {},
   readOnly = false,
   onClone,
+  onExtractMount,
 }: Props) {
   const byDefId = useMemo(() => new Map(catalog.map((d) => [d.id, d])), [catalog]);
   const byInstId = useMemo(() => new Map(mounts.map((m) => [m.id, m])), [mounts]);
@@ -83,7 +91,12 @@ export function CloningPage({
     [mounts]
   );
 
-  const totalEnclosSlots = unlockedEnclos * ENCLOS_CAPACITY;
+  const xpEnclosCount = useMemo(
+    () => enclos.filter((e) => e.id <= unlockedEnclos && Boolean(e.isXp)).length,
+    [enclos, unlockedEnclos]
+  );
+  const breedingEnclosCount = Math.max(0, unlockedEnclos - xpEnclosCount);
+  const totalEnclosSlots = breedingEnclosCount * ENCLOS_CAPACITY;
   const shouldDerogate = fertileCount < totalEnclosSlots;
   const showDerogation = shouldDerogate || forceShowDerogation;
 
@@ -251,6 +264,16 @@ export function CloningPage({
       });
   }, [mounts, inPipelineIds, safePairs, derogationPairs, byDefId, utility, showDerogation, reservedForSaleIds]);
 
+  const extractList = useMemo(
+    () => keepList.filter((item) => item.verdict === 'extract'),
+    [keepList]
+  );
+  const conserveList = useMemo(
+    () => keepList.filter((item) => item.verdict !== 'extract'),
+    [keepList]
+  );
+  const extractResourceName = EXTRACTION_RESOURCE_BY_SPECIES[species];
+
   const gensAvailable = useMemo(
     () => Array.from(byGen.keys()).sort((a, b) => b - a),
     [byGen]
@@ -307,37 +330,61 @@ export function CloningPage({
             </span>
             <GenBadge gen={p.gen} />
 
-            <div className="flex items-center gap-2">
-              <MountAvatar species={species} name={aDef?.name ?? p.a.defId} size="sm" />
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold">{aDef?.name ?? p.a.defId}</span>
-                  <SexBadge sex={p.a.sex} compact />
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <MountTagBadge mount={p.a} size="xs" />
-                  <StatePill state={p.a.state} />
-                </div>
-                <GpLabel gp1={aGps.gp1} gp2={aGps.gp2} isFallback={aGps.isFallback} className="max-w-[200px]" />
-              </div>
-            </div>
-
-            <span className="font-bold opacity-45">+</span>
-
-            <div className="flex items-center gap-2">
-              <MountAvatar species={species} name={bDef?.name ?? p.b.defId} size="sm" />
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold">{bDef?.name ?? p.b.defId}</span>
-                  <SexBadge sex={p.b.sex} compact />
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <MountTagBadge mount={p.b} size="xs" />
-                  <StatePill state={p.b.state} />
-                </div>
-                <GpLabel gp1={bGps.gp1} gp2={bGps.gp2} isFallback={bGps.isFallback} className="max-w-[200px]" />
-              </div>
-            </div>
+            {(
+              [
+                { inst: p.a, def: aDef, gps: aGps },
+                null,
+                { inst: p.b, def: bDef, gps: bGps },
+              ] as const
+            ).map((entry) => {
+              if (!entry) {
+                return (
+                  <span key="plus" className="font-bold opacity-45">
+                    +
+                  </span>
+                );
+              }
+              const { inst, def, gps } = entry;
+              const selected = !readOnly && chosenId === inst.id;
+              return (
+                <button
+                  key={inst.id}
+                  type="button"
+                  disabled={readOnly}
+                  onClick={() =>
+                    setWinnerChoice((prev) => ({ ...prev, [key]: inst.id }))
+                  }
+                  title={readOnly ? undefined : 'Cliquer pour conserver cette monture comme clone'}
+                  className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition ${
+                    readOnly ? 'cursor-default' : 'cursor-pointer hover:opacity-95'
+                  } ${selected ? 'app-chip-active' : 'app-chip'}`}
+                >
+                  <MountAvatar species={species} name={def?.name ?? inst.defId} size="sm" />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-xs font-bold">{def?.name ?? inst.defId}</span>
+                      <SexBadge sex={inst.sex} compact />
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-1.5">
+                      <MountTagBadge mount={inst} size="xs" />
+                      {selected && (
+                        <span
+                          className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                          style={{
+                            backgroundColor: 'var(--sp-soft)',
+                            color: 'var(--sp-text)',
+                          }}
+                        >
+                          <CheckCircle2 className="h-3 w-3" />
+                          Clone
+                        </span>
+                      )}
+                    </div>
+                    <GpLabel gp1={gps.gp1} gp2={gps.gp2} isFallback={gps.isFallback} className="max-w-[210px]" />
+                  </div>
+                </button>
+              );
+            })}
           </div>
 
           <span
@@ -367,55 +414,14 @@ export function CloningPage({
           </span>
 
           {!readOnly && (
-            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-stretch">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {(
-                  [
-                    { inst: p.a, def: aDef, gps: aGps },
-                    { inst: p.b, def: bDef, gps: bGps },
-                  ] as const
-                ).map(({ inst, def, gps }) => {
-                  const selected = chosenId === inst.id;
-                  return (
-                    <button
-                      key={inst.id}
-                      type="button"
-                      onClick={() =>
-                        setWinnerChoice((prev) => ({ ...prev, [key]: inst.id }))
-                      }
-                      className={`app-chip flex cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left transition ${
-                        selected ? 'app-chip-active' : ''
-                      }`}
-                    >
-                      <MountAvatar species={species} name={def?.name ?? inst.defId} size="xs" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5">
-                          <MountTagBadge mount={inst} size="xs" />
-                          <span className="truncate text-[11px] font-bold">
-                            {def?.name ?? inst.defId}
-                          </span>
-                          <SexBadge sex={inst.sex} compact />
-                        </div>
-                        <GpLabel
-                          gp1={gps.gp1}
-                          gp2={gps.gp2}
-                          isFallback={gps.isFallback}
-                          className="max-w-[220px]"
-                        />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-              <button
-                type="button"
-                onClick={() => handleClone(p)}
-                className="app-btn-primary inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs"
-              >
-                <Dna className="h-3.5 w-3.5" />
-                Cloner
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => handleClone(p)}
+              className="app-btn-primary inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs"
+            >
+              <Dna className="h-3.5 w-3.5" />
+              Cloner
+            </button>
           )}
         </div>
       </div>
@@ -477,7 +483,8 @@ export function CloningPage({
           <div>
             <strong>Dérogation 50/50 recommandée</strong> : vous avez{' '}
             <strong>{fertileCount}</strong> fertile{fertileCount > 1 ? 's' : ''} pour{' '}
-            <strong>{totalEnclosSlots}</strong> places d&apos;enclos disponibles ({unlockedEnclos} enclos).
+            <strong>{totalEnclosSlots}</strong> places d&apos;enclos disponibles ({breedingEnclosCount} enclos d&apos;élevage
+            {xpEnclosCount > 0 ? `, ${xpEnclosCount} réservé${xpEnclosCount > 1 ? 's' : ''} XP` : ''}).
             Mieux vaut tenter un clonage pour obtenir un fertile utile que combler un enclos avec des G1.
           </div>
         </div>
@@ -586,12 +593,12 @@ export function CloningPage({
       )}
 
       {/* Steriles to keep vs extract */}
-      {keepList.length > 0 && (
+      {conserveList.length > 0 && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <ShieldAlert className="h-4 w-4" style={{ color: 'var(--state-fertile-fg)' }} />
             <h2 className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
-              Stériles à conserver ({keepList.length})
+              Stériles à conserver ({conserveList.length})
             </h2>
           </div>
           <div className="app-card overflow-hidden rounded-2xl">
@@ -614,7 +621,7 @@ export function CloningPage({
                   </tr>
                 </thead>
                 <tbody>
-                  {keepList.map(({ mount, def, verdict, label }) => {
+                  {conserveList.map(({ mount, def, verdict, label }) => {
                     const gps = resolveInstanceGps(mount, byInstId, byDefId);
                     return (
                       <tr
@@ -669,6 +676,98 @@ export function CloningPage({
                             {label}
                           </span>
                         </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* À extraire (clonage sans intérêt / invendables restantes) */}
+      {extractList.length > 0 && (
+        <section className="space-y-3">
+          <div className="flex items-center gap-2">
+            <FlaskConical className="h-4 w-4 text-rose-400" />
+            <h2 className="text-xs font-bold uppercase tracking-wider text-rose-400">
+              À extraire — sans intérêt en clonage ({extractList.length})
+            </h2>
+          </div>
+          <div className="app-card overflow-hidden rounded-2xl">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead
+                  className="border-b uppercase tracking-wide"
+                  style={{
+                    borderColor: 'var(--border)',
+                    backgroundColor: 'var(--surface-2)',
+                    color: 'var(--text-faint)',
+                  }}
+                >
+                  <tr>
+                    <th className="px-4 py-2.5">Code</th>
+                    <th className="px-4 py-2.5">Gén</th>
+                    <th className="px-4 py-2.5">Variété</th>
+                    <th className="px-4 py-2.5">Sexe</th>
+                    <th className="px-4 py-2.5 text-right">Extraction</th>
+                    {!readOnly && onExtractMount && (
+                      <th className="px-4 py-2.5 text-right">Action</th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {extractList.map(({ mount, def, gen }) => {
+                    const extVal = computeExtractionValue(species, gen, resourcePrices);
+                    return (
+                      <tr
+                        key={mount.id}
+                        className="border-t transition"
+                        style={{ borderColor: 'var(--border)' }}
+                      >
+                        <td className="px-4 py-2">
+                          <MountTagBadge mount={mount} size="sm" />
+                        </td>
+                        <td className="px-4 py-2">{def && <GenBadge gen={def.gen} />}</td>
+                        <td className="px-4 py-2">
+                          <div className="flex items-center gap-2">
+                            <MountAvatar species={species} name={def?.name ?? mount.defId} size="xs" />
+                            <span className="font-medium">{def?.name ?? mount.defId}</span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-2"><SexBadge sex={mount.sex} compact /></td>
+                        <td className="px-4 py-2 text-right font-mono">
+                          <div>{gen}× {extractResourceName}</div>
+                          {extVal !== null && (
+                            <div className="text-[11px] font-bold text-rose-400">
+                              ≈ {extVal.toLocaleString('fr-FR')} k
+                            </div>
+                          )}
+                        </td>
+                        {!readOnly && onExtractMount && (
+                          <td className="px-4 py-2 text-right">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    `Extraire ${formatMountRef(mount)} (${def?.name ?? mount.defId}) pour ${gen}× ${extractResourceName} ? La monture sera supprimée du Trombinoscope.`
+                                  )
+                                ) {
+                                  onExtractMount(mount.id);
+                                  setBanner(
+                                    `Extraction validée : ${formatMountRef(mount)} détruite → ${gen}× ${extractResourceName}${extVal !== null ? ` (≈ ${extVal.toLocaleString('fr-FR')} k)` : ''}.`
+                                  );
+                                }
+                              }}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-500/40 bg-rose-500/15 px-2.5 py-1 text-[11px] font-semibold text-rose-400 transition hover:bg-rose-500/25"
+                            >
+                              <FlaskConical className="h-3 w-3" />
+                              Extraire
+                            </button>
+                          </td>
+                        )}
                       </tr>
                     );
                   })}

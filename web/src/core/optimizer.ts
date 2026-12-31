@@ -27,6 +27,23 @@ export function isDeadEndForSale(
   return deadEndDefIds.has(defId) && mountSalePrices[defId]?.sellability !== 'unsellable';
 }
 
+export interface UsefulOutcomeSummary {
+  defId: string;
+  name: string;
+  gen: number;
+  probability: number;
+}
+
+export interface ReservationInfo {
+  reservedMountId: string;
+  partner: MountInstance;
+  partnerName: string;
+  targetName: string;
+  targetGen: number;
+  probability: number;
+  reason: string;
+}
+
 export interface StrategyPairing {
   male: MountInstance;
   female: MountInstance;
@@ -36,7 +53,9 @@ export interface StrategyPairing {
   targetName: string;
   targetGen: number;
   maxParentGen: number;
-  targetProbability: number; // % chance to obtain the target mount (or gen-up total)
+  targetProbability: number; // % chance totale d'issue positive (somme des usefulOutcomes)
+  usefulOutcomes?: UsefulOutcomeSummary[]; // toutes les issues utiles qui composent targetProbability
+  reservedBy?: ReservationInfo; // renseigné si une monture féconde a un meilleur couple potentiel avec une fertile
   stepType: 'direct' | 'intermediate' | 'gen_up' | 'other';
   utilityReason?:
     | 'goal'
@@ -46,6 +65,16 @@ export interface StrategyPairing {
     | 'dead_end_sale'
     | 'dead_end';
   simulation: BreedingResult;
+}
+
+/**
+ * Un objectif est considéré atteint dès que le stock actif (fertile + feconde) >= targetCount.
+ */
+export function isGoalFulfilled(goal: Goal, stock: MountInstance[]): boolean {
+  const activeCount = stock.filter(
+    (m) => m.defId === goal.targetDefId && (m.state === 'fertile' || m.state === 'feconde')
+  ).length;
+  return activeCount >= goal.targetCount;
 }
 
 export interface RecipeUtilityInfo {
@@ -109,6 +138,7 @@ export function computeRecipeUtility(
   const missingGoalIntermediates = new Set<string>();
 
   for (const g of goals) {
+    if (isGoalFulfilled(g, stock)) continue;
     directGoalDefIds.add(g.targetDefId);
     goalRelevantDefIds.add(g.targetDefId);
     const tree = buildRecipeTree(g.targetDefId, g.targetCount, stock, catalog, 4);
@@ -267,11 +297,14 @@ export function computeOptimalStrategy(
   allowHigherGenForLower = false,
   unlockedDefIds: string[] = [],
   includeDeadEnds = false,
-  mountSalePrices: Record<string, MountSalePrice> = {}
+  mountSalePrices: Record<string, MountSalePrice> = {},
+  includeFallbackParents = false,
+  includeReserved = false
 ): StrategyPairing[] {
   const byDefId = new Map(catalog.map((d) => [d.id, d]));
   const byInstId = new Map(stock.map((m) => [m.id, m]));
-  const utility = computeRecipeUtility(catalog, goals, stock, unlockedDefIds);
+  const activeGoals = goals.filter((g) => !isGoalFulfilled(g, stock));
+  const utility = computeRecipeUtility(catalog, activeGoals, stock, unlockedDefIds);
 
   const eligible = stock.filter(
     (m) => m.state === 'feconde' || (includeFertile && m.state === 'fertile')
@@ -279,7 +312,143 @@ export function computeOptimalStrategy(
   const males = eligible.filter((m) => m.sex === 'M');
   const females = eligible.filter((m) => m.sex === 'F');
 
-  const sortedGoals = [...goals].sort((a, b) => {
+  // === Analyse de réservation (coût d'opportunité) ===
+  // Si on ne montre que les fécondes, on repère pour chaque monture féconde
+  // son meilleur usage strictement supérieur avec une partenaire fertile encore à préparer.
+  const bestPotentialByMount = new Map<
+    string,
+    { tier: number; partner: MountInstance; targetName: string; targetGen: number; probability: number; reason: string }
+  >();
+  if (!includeFertile) {
+    const allActive = stock.filter((m) => m.state === 'feconde' || m.state === 'fertile');
+    const allM = allActive.filter((m) => m.sex === 'M');
+    const allF = allActive.filter((m) => m.sex === 'F');
+    const directGoalSet = new Set(activeGoals.map((g) => g.targetDefId));
+    const goalInterSet = new Set<string>();
+    for (const g of activeGoals) {
+      const tree = buildRecipeTree(g.targetDefId, g.targetCount, stock, catalog, 4);
+      if (tree) {
+        const inter = new Map<string, number>();
+        collectIntermediateTargets(tree, inter);
+        for (const [defId, missing] of inter.entries()) {
+          if (missing > 0) goalInterSet.add(defId);
+        }
+      }
+    }
+
+    const recordPotential = (
+      fecondeMount: MountInstance,
+      fertilePartner: MountInstance,
+      tier: number,
+      targetName: string,
+      targetGen: number,
+      probability: number,
+      reason: string
+    ) => {
+      const cur = bestPotentialByMount.get(fecondeMount.id);
+      if (!cur || tier > cur.tier || (tier === cur.tier && probability > cur.probability)) {
+        bestPotentialByMount.set(fecondeMount.id, {
+          tier,
+          partner: fertilePartner,
+          targetName,
+          targetGen,
+          probability,
+          reason,
+        });
+      }
+    };
+
+    for (const m of allM) {
+      for (const f of allF) {
+        // On ne réserve qu'une monture féconde pour un partenaire fertile
+        const isMFertileOnly = m.state === 'feconde' && f.state === 'fertile';
+        const isFFertileOnly = f.state === 'feconde' && m.state === 'fertile';
+        if (!isMFertileOnly && !isFFertileOnly) continue;
+
+        const sim = simulateBreeding(
+          buildBreedInputFromInstance(m, byInstId),
+          buildBreedInputFromInstance(f, byInstId),
+          catalog
+        );
+        if (!sim || sim.outcomes.length === 0) continue;
+        const maxPG = Math.max(byDefId.get(m.defId)?.gen ?? 0, byDefId.get(f.defId)?.gen ?? 0);
+
+        let bestTier = 0;
+        let bestOut: (typeof sim.outcomes)[number] | null = null;
+        let bestProb = 0;
+        let bestReason = '';
+
+        for (const o of sim.outcomes) {
+          if (o.probability <= 0) continue;
+          if (o.defId === m.defId || o.defId === f.defId) continue;
+
+          if (directGoalSet.has(o.defId) && (allowHigherGenForLower || o.gen > maxPG)) {
+            if (bestTier < 3) {
+              bestTier = 3;
+              bestOut = o;
+              bestProb = o.probability;
+              bestReason = 'objectif direct';
+            } else if (bestTier === 3) {
+              bestProb += o.probability;
+            }
+          } else if (goalInterSet.has(o.defId) && (allowHigherGenForLower || o.gen > maxPG)) {
+            if (bestTier < 3) {
+              bestTier = 3;
+              bestOut = o;
+              bestProb = o.probability;
+              bestReason = 'étape objectif';
+            } else if (bestTier === 3) {
+              bestProb += o.probability;
+            }
+          } else if (o.gen > maxPG && utility.strictUsefulDefIds.has(o.defId)) {
+            const isNew = !utility.unlockedSet.has(o.defId);
+            const tier = isNew ? 2 : 1;
+            if (bestTier < tier) {
+              bestTier = tier;
+              bestOut = o;
+              bestProb = o.probability;
+              bestReason = isNew ? 'nouveau succès' : 'parent manquant';
+            } else if (bestTier === tier) {
+              bestProb += o.probability;
+            }
+          }
+        }
+
+        if (bestTier > 0 && bestOut) {
+          if (isMFertileOnly) {
+            recordPotential(m, f, bestTier, bestOut.name, bestOut.gen, Math.round(bestProb * 10) / 10, bestReason);
+          } else {
+            recordPotential(f, m, bestTier, bestOut.name, bestOut.gen, Math.round(bestProb * 10) / 10, bestReason);
+          }
+        }
+      }
+    }
+  }
+
+  const getReservationFor = (
+    male: MountInstance,
+    female: MountInstance,
+    pairingTier: number
+  ): ReservationInfo | undefined => {
+    if (includeFertile) return undefined;
+    for (const mount of [male, female]) {
+      const pot = bestPotentialByMount.get(mount.id);
+      if (pot && pot.tier > pairingTier) {
+        return {
+          reservedMountId: mount.id,
+          partner: pot.partner,
+          partnerName: byDefId.get(pot.partner.defId)?.name ?? pot.partner.defId,
+          targetName: pot.targetName,
+          targetGen: pot.targetGen,
+          probability: pot.probability,
+          reason: pot.reason,
+        };
+      }
+    }
+    return undefined;
+  };
+
+  const sortedGoals = [...activeGoals].sort((a, b) => {
     if (a.priority !== b.priority) return a.priority === 'high' ? -1 : 1;
     const ga = byDefId.get(a.targetDefId)?.gen ?? 0;
     const gb = byDefId.get(b.targetDefId)?.gen ?? 0;
@@ -327,6 +496,8 @@ export function computeOptimalStrategy(
         for (const t of targets) {
           const tDef = byDefId.get(t.defId);
           if (!tDef) continue;
+          // Règle : ne jamais utiliser une monture X pour obtenir X
+          if (t.defId === male.defId || t.defId === female.defId) continue;
           // Règle : ne jamais utiliser une monture de génération >= cible (ex: Gen 7 pour Gen 7 ou moins)
           if (!allowHigherGenForLower && maxParentGen >= tDef.gen) continue;
 
@@ -344,7 +515,15 @@ export function computeOptimalStrategy(
               targetName: tDef.name,
               targetGen: tDef.gen,
               maxParentGen,
-              targetProbability: outcome.probability,
+              targetProbability: Math.round(outcome.probability * 10) / 10,
+              usefulOutcomes: [
+                {
+                  defId: t.defId,
+                  name: tDef.name,
+                  gen: tDef.gen,
+                  probability: Math.round(outcome.probability * 10) / 10,
+                },
+              ],
               stepType: t.stepType,
               utilityReason: t.stepType === 'direct' ? 'goal' : 'intermediate',
               simulation: sim,
@@ -388,58 +567,98 @@ export function computeOptimalStrategy(
         byDefId.get(male.defId)?.gen ?? 0,
         byDefId.get(female.defId)?.gen ?? 0
       );
+      const isNotParent = (defId: string) => defId !== male.defId && defId !== female.defId;
 
       if (sim.targetGen > maxParentGen) {
-        const genUpOutcomes = sim.outcomes.filter((o) => o.gen > maxParentGen && o.probability > 0);
-        const strictBest = genUpOutcomes.find((o) => utility.strictUsefulDefIds.has(o.defId));
-        const fallbackBest = genUpOutcomes.find((o) => utility.fallbackParentDefIds.has(o.defId));
-        const topOutcome = strictBest ?? fallbackBest ?? sim.outcomes.find((o) => o.isTarget) ?? sim.outcomes[0];
+        const genUpOutcomes = sim.outcomes.filter(
+          (o) => o.gen > maxParentGen && o.probability > 0 && isNotParent(o.defId)
+        );
+        const strictOutcomes = genUpOutcomes
+          .filter((o) => utility.strictUsefulDefIds.has(o.defId))
+          .sort((a, b) => b.probability - a.probability);
+        const fallbackOutcomes = genUpOutcomes
+          .filter((o) => utility.fallbackParentDefIds.has(o.defId))
+          .sort((a, b) => b.probability - a.probability);
 
-        if (strictBest) {
-          const isNewSucces = !utility.unlockedSet.has(strictBest.defId);
-          const strictProb = genUpOutcomes
-            .filter((o) => utility.strictUsefulDefIds.has(o.defId))
-            .reduce((acc, o) => acc + o.probability, 0);
-          strictGenUpCandidates.push({
-            male,
-            female,
-            priorityGroup: 'gen_up',
-            targetDefId: strictBest.defId,
-            targetName: strictBest.name,
-            targetGen: strictBest.gen,
-            maxParentGen,
-            targetProbability: Math.round(strictProb * 10) / 10,
-            stepType: 'gen_up',
-            utilityReason: isNewSucces ? 'new_succes' : 'intermediate',
-            simulation: sim,
-          });
-        } else if (fallbackBest) {
-          const fbProb = genUpOutcomes
-            .filter((o) => utility.fallbackParentDefIds.has(o.defId))
-            .reduce((acc, o) => acc + o.probability, 0);
-          fallbackGenUpCandidates.push({
-            male,
-            female,
-            priorityGroup: 'gen_up',
-            targetDefId: fallbackBest.defId,
-            targetName: fallbackBest.name,
-            targetGen: fallbackBest.gen,
-            maxParentGen,
-            targetProbability: Math.round(fbProb * 10) / 10,
-            stepType: 'gen_up',
-            utilityReason: 'fallback_parent',
-            simulation: sim,
-          });
-        } else if (includeDeadEnds) {
+        const topOutcome =
+          strictOutcomes[0] ??
+          fallbackOutcomes[0] ??
+          sim.outcomes.find((o) => o.isTarget && isNotParent(o.defId)) ??
+          sim.outcomes.find((o) => isNotParent(o.defId)) ??
+          sim.outcomes[0];
+
+        if (strictOutcomes.length > 0) {
+          const hasNewSucces = strictOutcomes.some((o) => !utility.unlockedSet.has(o.defId));
+          const strictProb = strictOutcomes.reduce((acc, o) => acc + o.probability, 0);
+          const maxGen = Math.max(...strictOutcomes.map((o) => o.gen));
+          const tier = hasNewSucces ? 2 : 1;
+          const reservedBy = getReservationFor(male, female, tier);
+          if (!reservedBy || includeReserved) {
+            strictGenUpCandidates.push({
+              male,
+              female,
+              priorityGroup: 'gen_up',
+              targetDefId: strictOutcomes[0].defId,
+              targetName: strictOutcomes[0].name,
+              targetGen: maxGen,
+              maxParentGen,
+              targetProbability: Math.round(strictProb * 10) / 10,
+              usefulOutcomes: strictOutcomes.map((o) => ({
+                defId: o.defId,
+                name: o.name,
+                gen: o.gen,
+                probability: Math.round(o.probability * 10) / 10,
+              })),
+              reservedBy,
+              stepType: 'gen_up',
+              utilityReason: hasNewSucces ? 'new_succes' : 'intermediate',
+              simulation: sim,
+            });
+          }
+        } else if (fallbackOutcomes.length > 0 && includeFallbackParents) {
+          const fbProb = fallbackOutcomes.reduce((acc, o) => acc + o.probability, 0);
+          const maxGen = Math.max(...fallbackOutcomes.map((o) => o.gen));
+          const reservedBy = getReservationFor(male, female, 0);
+          if (!reservedBy || includeReserved) {
+            fallbackGenUpCandidates.push({
+              male,
+              female,
+              priorityGroup: 'gen_up',
+              targetDefId: fallbackOutcomes[0].defId,
+              targetName: fallbackOutcomes[0].name,
+              targetGen: maxGen,
+              maxParentGen,
+              targetProbability: Math.round(fbProb * 10) / 10,
+              usefulOutcomes: fallbackOutcomes.map((o) => ({
+                defId: o.defId,
+                name: o.name,
+                gen: o.gen,
+                probability: Math.round(o.probability * 10) / 10,
+              })),
+              reservedBy,
+              stepType: 'gen_up',
+              utilityReason: 'fallback_parent',
+              simulation: sim,
+            });
+          }
+        } else if (includeDeadEnds && isNotParent(topOutcome.defId)) {
           otherCandidates.push({
             male,
             female,
             priorityGroup: 'other',
             targetDefId: topOutcome.defId,
             targetName: topOutcome.name,
-            targetGen: sim.targetGen,
+            targetGen: topOutcome.gen,
             maxParentGen,
-            targetProbability: topOutcome.probability,
+            targetProbability: Math.round(topOutcome.probability * 10) / 10,
+            usefulOutcomes: [
+              {
+                defId: topOutcome.defId,
+                name: topOutcome.name,
+                gen: topOutcome.gen,
+                probability: Math.round(topOutcome.probability * 10) / 10,
+              },
+            ],
             stepType: 'other',
             utilityReason: 'dead_end',
             simulation: sim,
@@ -447,12 +666,18 @@ export function computeOptimalStrategy(
         }
       } else if (includeNoGenUp) {
         const strictOther = sim.outcomes.find(
-          (o) => utility.strictUsefulDefIds.has(o.defId) && o.probability > 0
+          (o) => isNotParent(o.defId) && utility.strictUsefulDefIds.has(o.defId) && o.probability > 0
         );
-        const fallbackOther = sim.outcomes.find(
-          (o) => utility.fallbackParentDefIds.has(o.defId) && o.probability > 0
-        );
-        const picked = strictOther ?? fallbackOther ?? (includeDeadEnds ? sim.outcomes[0] : undefined);
+        const fallbackOther =
+          includeFallbackParents
+            ? sim.outcomes.find(
+                (o) => isNotParent(o.defId) && utility.fallbackParentDefIds.has(o.defId) && o.probability > 0
+              )
+            : undefined;
+        const deadEndPick = includeDeadEnds
+          ? sim.outcomes.find((o) => isNotParent(o.defId) && o.probability > 0)
+          : undefined;
+        const picked = strictOther ?? fallbackOther ?? deadEndPick;
         if (!picked) continue;
 
         otherCandidates.push({
@@ -463,7 +688,15 @@ export function computeOptimalStrategy(
           targetName: picked.name,
           targetGen: picked.gen,
           maxParentGen,
-          targetProbability: picked.probability,
+          targetProbability: Math.round(picked.probability * 10) / 10,
+          usefulOutcomes: [
+            {
+              defId: picked.defId,
+              name: picked.name,
+              gen: picked.gen,
+              probability: Math.round(picked.probability * 10) / 10,
+            },
+          ],
           stepType: 'other',
           utilityReason: strictOther
             ? (!utility.unlockedSet.has(strictOther.defId) ? 'new_succes' : 'intermediate')
@@ -476,11 +709,30 @@ export function computeOptimalStrategy(
     }
   }
 
+  // Classement : nouveaux succès > parents manquants > parents déjà obtenus,
+  // puis score pondéré (probabilité totale positive × bonus de saut de génération),
+  // puis génération cible décroissante.
+  const utilityTier = (p: StrategyPairing) => {
+    if (p.utilityReason === 'new_succes') return 2;
+    if (p.utilityReason === 'intermediate') return 1;
+    return 0;
+  };
   const sortGenUp = (a: StrategyPairing, b: StrategyPairing) => {
+    const resA = a.reservedBy ? 1 : 0;
+    const resB = b.reservedBy ? 1 : 0;
+    if (resA !== resB) return resA - resB;
+
+    const tierA = utilityTier(a);
+    const tierB = utilityTier(b);
+    if (tierA !== tierB) return tierB - tierA;
+
+    const gainA = Math.max(1, a.targetGen - a.maxParentGen);
+    const gainB = Math.max(1, b.targetGen - b.maxParentGen);
+    const scoreA = a.targetProbability * (1 + (gainA - 1) * 0.25);
+    const scoreB = b.targetProbability * (1 + (gainB - 1) * 0.25);
+    if (Math.abs(scoreB - scoreA) > 0.5) return scoreB - scoreA;
+
     if (a.targetGen !== b.targetGen) return b.targetGen - a.targetGen;
-    const gainA = a.targetGen - a.maxParentGen;
-    const gainB = b.targetGen - b.maxParentGen;
-    if (gainA !== gainB) return gainB - gainA;
     return b.targetProbability - a.targetProbability;
   };
 
@@ -518,6 +770,9 @@ export function computeOptimalStrategy(
       const femaleSale = isDeadEndForSale(female.defId, utility.deadEndDefIds, mountSalePrices);
       if (!maleSale && !femaleSale) continue;
 
+      const reservedBy = getReservationFor(male, female, 0);
+      if (reservedBy && !includeReserved) continue;
+
       const sim = simulateBreeding(
         buildBreedInputFromInstance(male, byInstId),
         buildBreedInputFromInstance(female, byInstId),
@@ -548,7 +803,8 @@ export function computeOptimalStrategy(
           targetName: topOutcome.name,
           targetGen: topOutcome.gen,
           maxParentGen,
-          targetProbability: topOutcome.probability,
+          targetProbability: Math.round(topOutcome.probability * 10) / 10,
+          reservedBy,
           stepType: 'other',
           utilityReason: 'dead_end_sale',
           simulation: sim,

@@ -969,7 +969,7 @@ export function useBreedingStore(
   const updateSalePipelineItem = useCallback(
     (
       id: string,
-      patch: Partial<Pick<SalePipelineItem, 'status' | 'askPrice' | 'soldPrice'>>
+      patch: Partial<Pick<SalePipelineItem, 'status' | 'askPrice' | 'soldPrice' | 'xpBatchId'>>
     ) => {
       if (readOnly) return;
       const now = new Date().toISOString();

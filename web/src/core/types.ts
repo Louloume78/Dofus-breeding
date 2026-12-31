@@ -65,6 +65,7 @@ export interface SalePipelineItem {
   tagNumber?: number;
   sex: Sex;
   status: SaleStatus;
+  xpBatchId?: string;
   askPrice?: number;
   soldPrice?: number;
   createdAt: string;

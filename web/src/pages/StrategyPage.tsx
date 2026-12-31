@@ -2,11 +2,14 @@ import { useMemo, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Coins,
   Compass,
   HeartHandshake,
   Info,
   Plus,
+  ShieldAlert,
   Sparkles,
   Target,
   TrendingUp,
@@ -22,12 +25,33 @@ import type {
   Species,
 } from '../core/types';
 import type { ViewMode } from '../core/uiPrefs';
-import { computeOptimalStrategy, computeRecipeUtility, isDeadEndForSale, type StrategyPairing } from '../core/optimizer';
+import {
+  computeOptimalStrategy,
+  computeRecipeUtility,
+  isDeadEndForSale,
+  type StrategyPairing,
+} from '../core/optimizer';
 import { formatMountRef, getNextTagNumbers } from '../core/codes';
 import { GenBadge, GpLabel, MountTagBadge, SexBadge } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
 import { NextTagNumbersBanner } from '../components/NextTagNumbersBanner';
 import { Switch } from '../components/ui/Switch';
+
+const INITIAL_VISIBLE_OUTCOMES = 5;
+
+interface ValidatedPairEntry {
+  key: string;
+  eventId: string;
+  priorityGroup: StrategyPairing['priorityGroup'];
+  slotIndex: number;
+  male: MountInstance;
+  female: MountInstance;
+  outcomes: StrategyPairing['simulation']['outcomes'];
+  babies: Array<{ code: string; tagNumber?: number; defId: string; sex: Sex }>;
+  extraOpen: boolean;
+  extraDefId: string;
+  extraSex: Sex;
+}
 
 interface Props {
   species: Species;
@@ -69,27 +93,19 @@ export function StrategyPage({
   const [includeNoGenUp, setIncludeNoGenUp] = useState(false);
   const [allowHigherGenForLower, setAllowHigherGenForLower] = useState(false);
   const [includeDeadEnds, setIncludeDeadEnds] = useState(false);
+  const [includeFallbackParents, setIncludeFallbackParents] = useState(false);
+  const [includeReserved, setIncludeReserved] = useState(false);
 
   const [choices, setChoices] = useState<Record<string, { defId: string; sex: Sex }>>({});
   const [showAllFor, setShowAllFor] = useState<Record<string, boolean>>({});
+  const [expandedOutcomesFor, setExpandedOutcomesFor] = useState<Record<string, boolean>>({});
+  const [lastValidatedKey, setLastValidatedKey] = useState<string | null>(null);
+  const [validatedPairs, setValidatedPairs] = useState<ValidatedPairEntry[]>([]);
+
   const sortedCatalog = useMemo(
     () => [...catalog].sort((a, b) => a.gen - b.gen || a.name.localeCompare(b.name, 'fr')),
     [catalog]
   );
-  const [validatedPairs, setValidatedPairs] = useState<
-    Array<{
-      key: string;
-      eventId: string;
-      priorityGroup: StrategyPairing['priorityGroup'];
-      male: MountInstance;
-      female: MountInstance;
-      outcomes: StrategyPairing['simulation']['outcomes'];
-      babies: Array<{ code: string; defId: string; sex: Sex }>;
-      extraOpen: boolean;
-      extraDefId: string;
-      extraSex: Sex;
-    }>
-  >([]);
 
   const speciesGoals = useMemo(
     () => goals.filter((g) => g.species === species),
@@ -112,7 +128,9 @@ export function StrategyPage({
         allowHigherGenForLower,
         unlockedDefIds,
         includeDeadEnds,
-        mountSalePrices
+        mountSalePrices,
+        includeFallbackParents,
+        includeReserved
       ),
     [
       speciesGoals,
@@ -124,6 +142,8 @@ export function StrategyPage({
       unlockedDefIds,
       includeDeadEnds,
       mountSalePrices,
+      includeFallbackParents,
+      includeReserved,
     ]
   );
 
@@ -135,12 +155,10 @@ export function StrategyPage({
   const focusedDef = focusTarget ? byDefId.get(focusTarget.defId) : undefined;
   const focusedPairing = useMemo(() => {
     if (!focusTarget) return null;
-    // 1. Direct target match (highest probability first)
     const exact = pairings
       .filter((p) => p.targetDefId === focusTarget.defId)
       .sort((a, b) => b.targetProbability - a.targetProbability);
     if (exact.length > 0) return exact[0];
-    // 2. Any pairing whose simulation can yield the target variety
     const canProduce = pairings
       .map((p) => ({
         pairing: p,
@@ -150,7 +168,6 @@ export function StrategyPage({
       .filter((x) => x.prob > 0)
       .sort((a, b) => b.prob - a.prob);
     if (canProduce.length > 0) return canProduce[0].pairing;
-    // 3. Fallback: best pairing linked to the same goalId
     if (focusTarget.goalId) {
       const byGoal = pairings
         .filter((p) => p.goalId === focusTarget.goalId)
@@ -165,19 +182,24 @@ export function StrategyPage({
       p.targetGen > p.maxParentGen
         ? ` (G${p.maxParentGen} → G${p.targetGen})`
         : ` (G${p.targetGen})`;
+    const usefulNames =
+      p.usefulOutcomes && p.usefulOutcomes.length > 1
+        ? p.usefulOutcomes.map((o) => `${o.name} (${o.probability.toFixed(0)}%)`).join(' · ')
+        : p.targetName;
+
     if (p.priorityGroup === 'goal') {
       return p.stepType === 'direct'
         ? { text: `Objectif direct : ${p.targetName}${genInfo}`, tone: 'goal' }
         : { text: `Étape intermédiaire : ${p.targetName}${genInfo}`, tone: 'goal' };
     }
     if (p.utilityReason === 'new_succes') {
-      return { text: `Nouveau succès à débloquer : ${p.targetName}${genInfo}`, tone: 'succes' };
+      return { text: `Nouveau succès : ${usefulNames}${genInfo}`, tone: 'succes' };
     }
     if (p.utilityReason === 'intermediate') {
-      return { text: `Parent manquant pour : ${p.targetName}${genInfo}`, tone: 'succes' };
+      return { text: `Parent manquant : ${usefulNames}${genInfo}`, tone: 'succes' };
     }
     if (p.utilityReason === 'fallback_parent') {
-      return { text: `Dernier recours (parent déjà obtenu) : ${p.targetName}${genInfo}`, tone: 'warn' };
+      return { text: `Renfort de parent déjà obtenu : ${usefulNames}${genInfo}`, tone: 'warn' };
     }
     if (p.utilityReason === 'dead_end_sale') {
       const mSale = isDeadEndForSale(p.male.defId, utility.deadEndDefIds, mountSalePrices);
@@ -189,7 +211,7 @@ export function StrategyPage({
     if (p.utilityReason === 'dead_end') {
       return { text: `Déjà obtenu / cul-de-sac : ${p.targetName}${genInfo}`, tone: 'muted' };
     }
-    return { text: `Utile vers : ${p.targetName}${genInfo}`, tone: 'muted' };
+    return { text: `Utile vers : ${usefulNames}${genInfo}`, tone: 'muted' };
   }
 
   function getRowChoice(p: StrategyPairing) {
@@ -212,20 +234,30 @@ export function StrategyPage({
     setChoices((prev) => ({ ...prev, [key]: { ...cur, ...patch } }));
   }
 
-  function handleValidateRow(p: StrategyPairing) {
+  function handleValidateRow(p: StrategyPairing, slotIndex: number) {
     const ch = getRowChoice(p);
     const res = onRecordBreeding(species, p.male, p.female, ch.defId, ch.sex);
     if (res) {
+      const key = `${p.male.id}:${p.female.id}`;
+      setLastValidatedKey(key);
       setValidatedPairs((prev) => [
         ...prev,
         {
-          key: `${p.male.id}:${p.female.id}`,
+          key,
           eventId: res.event.id,
           priorityGroup: p.priorityGroup,
+          slotIndex,
           male: p.male,
           female: p.female,
           outcomes: p.simulation.outcomes,
-          babies: [{ code: formatMountRef(res.baby), defId: ch.defId, sex: ch.sex }],
+          babies: [
+            {
+              code: formatMountRef(res.baby),
+              tagNumber: res.baby.tagNumber,
+              defId: ch.defId,
+              sex: ch.sex,
+            },
+          ],
           extraOpen: false,
           extraDefId: ch.defId,
           extraSex: ch.sex,
@@ -253,16 +285,346 @@ export function StrategyPage({
     const def = byDefId.get(v.extraDefId);
     const fallbackCode = def ? `${def.genCode}${def.num}${v.extraSex === 'M' ? '1' : '2'}` : v.extraDefId;
     const displayRef = baby ? formatMountRef(baby) : fallbackCode;
+    setLastValidatedKey(key);
     setValidatedPairs((prev) =>
       prev.map((item) =>
         item.key === key
           ? {
               ...item,
               extraOpen: false,
-              babies: [...item.babies, { code: displayRef, defId: v.extraDefId, sex: v.extraSex }],
+              babies: [
+                ...item.babies,
+                {
+                  code: displayRef,
+                  tagNumber: baby?.tagNumber,
+                  defId: v.extraDefId,
+                  sex: v.extraSex,
+                },
+              ],
             }
           : item
       )
+    );
+  }
+
+  /**
+   * Pastilles de résultats : 5 visibles par défaut + flèche pour tout déplier
+   * avec barre de défilement horizontale + case "Autre" à la fin.
+   */
+  function renderOutcomeSelector(
+    selectorKey: string,
+    outcomes: StrategyPairing['simulation']['outcomes'],
+    selectedDefId: string,
+    onSelect: (defId: string) => void
+  ) {
+    const isAllMode = Boolean(showAllFor[selectorKey]);
+    const isExpanded = Boolean(expandedOutcomesFor[selectorKey]);
+    const hasMore = outcomes.length > INITIAL_VISIBLE_OUTCOMES;
+    const visibleOutcomes = isExpanded ? outcomes : outcomes.slice(0, INITIAL_VISIBLE_OUTCOMES);
+    const remainingCount = Math.max(0, outcomes.length - INITIAL_VISIBLE_OUTCOMES);
+
+    if (isAllMode) {
+      return (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <select
+            value={selectedDefId}
+            onChange={(e) => onSelect(e.target.value)}
+            className="app-input rounded-lg px-2.5 py-1.5 text-xs"
+          >
+            {sortedCatalog.map((d) => (
+              <option key={d.id} value={d.id}>
+                G{d.gen} · {d.name}
+              </option>
+            ))}
+          </select>
+          <label
+            className="ml-1 inline-flex cursor-pointer items-center gap-1 text-[10px] opacity-75 transition hover:opacity-100"
+            style={{ color: 'var(--text-faint)' }}
+            title="Afficher toutes les variétés (si les GP ne sont pas renseignés)"
+          >
+            <input
+              type="checkbox"
+              checked={isAllMode}
+              onChange={(e) =>
+                setShowAllFor((prev) => ({ ...prev, [selectorKey]: e.target.checked }))
+              }
+              className="h-3 w-3 cursor-pointer rounded"
+            />
+            <span>Autre</span>
+          </label>
+        </div>
+      );
+    }
+
+    if (viewMode !== 'visual') {
+      return (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <select
+            value={selectedDefId}
+            onChange={(e) => onSelect(e.target.value)}
+            className="app-input rounded-lg px-2.5 py-1.5 text-xs"
+          >
+            {outcomes.map((o) => (
+              <option key={o.defId} value={o.defId}>
+                {o.isTarget ? '★ ' : ''}G{o.gen} · {o.name} ({o.probability.toFixed(1)}%)
+              </option>
+            ))}
+          </select>
+          <label
+            className="ml-1 inline-flex cursor-pointer items-center gap-1 text-[10px] opacity-75 transition hover:opacity-100"
+            style={{ color: 'var(--text-faint)' }}
+            title="Afficher toutes les variétés (si les GP ne sont pas renseignés)"
+          >
+            <input
+              type="checkbox"
+              checked={isAllMode}
+              onChange={(e) =>
+                setShowAllFor((prev) => ({ ...prev, [selectorKey]: e.target.checked }))
+              }
+              className="h-3 w-3 cursor-pointer rounded"
+            />
+            <span>Autre</span>
+          </label>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className={`flex min-w-0 max-w-full items-center gap-1.5 ${
+          isExpanded ? 'flex-nowrap overflow-x-auto pb-1' : 'flex-wrap'
+        }`}
+      >
+        {isExpanded && hasMore && (
+          <button
+            type="button"
+            onClick={() =>
+              setExpandedOutcomesFor((prev) => ({ ...prev, [selectorKey]: false }))
+            }
+            className="app-chip inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full px-2 py-1 text-[10px] font-semibold"
+            title="Replier la liste"
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </button>
+        )}
+
+        {visibleOutcomes.map((o) => {
+          const active = selectedDefId === o.defId;
+          return (
+            <button
+              key={o.defId}
+              type="button"
+              onClick={() => onSelect(o.defId)}
+              className={`app-chip inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-1 text-xs ${
+                active ? 'app-chip-active' : ''
+              }`}
+              title={`G${o.gen} · ${o.name} (${o.probability.toFixed(1).replace('.', ',')} %)`}
+            >
+              <MountAvatar species={species} name={o.name} size="xs" />
+              <span className="max-w-[130px] truncate">{o.name}</span>
+              <span className="font-mono text-[10px] opacity-75">
+                {o.probability.toFixed(0)}%
+              </span>
+            </button>
+          );
+        })}
+
+        {!isExpanded && hasMore && (
+          <button
+            type="button"
+            onClick={() =>
+              setExpandedOutcomesFor((prev) => ({ ...prev, [selectorKey]: true }))
+            }
+            className="app-chip inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+            title={`Afficher les ${outcomes.length} possibilités`}
+          >
+            <span>+{remainingCount}</span>
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
+        )}
+
+        <label
+          className="ml-1 inline-flex shrink-0 cursor-pointer items-center gap-1 text-[10px] opacity-75 transition hover:opacity-100"
+          style={{ color: 'var(--text-faint)' }}
+          title="Afficher toutes les variétés (si les GP ne sont pas renseignés)"
+        >
+          <input
+            type="checkbox"
+            checked={isAllMode}
+            onChange={(e) =>
+              setShowAllFor((prev) => ({ ...prev, [selectorKey]: e.target.checked }))
+            }
+            className="h-3 w-3 cursor-pointer rounded"
+          />
+          <span>Autre</span>
+        </label>
+      </div>
+    );
+  }
+
+  function renderValidatedCard(v: ValidatedPairEntry) {
+    const mDef = byDefId.get(v.male.defId);
+    const fDef = byDefId.get(v.female.defId);
+    const isLatest = v.key === lastValidatedKey;
+
+    const cardStyle: React.CSSProperties = isLatest
+      ? {
+          background: 'rgba(16, 185, 129, 0.12)',
+          borderColor: 'rgba(16, 185, 129, 0.45)',
+        }
+      : {
+          background: 'var(--surface-2)',
+          borderColor: 'var(--border)',
+        };
+
+    const accentColor = isLatest ? '#059669' : 'var(--text-muted)';
+    const badgeBg = isLatest ? 'rgba(16, 185, 129, 0.2)' : 'rgba(148, 163, 184, 0.18)';
+    const badgeFg = isLatest ? '#047857' : 'var(--text-muted)';
+
+    return (
+      <div
+        key={`validated-${v.key}`}
+        className="app-card flex min-h-[112px] flex-col justify-between gap-3 rounded-2xl p-4"
+        style={cardStyle}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 text-sm">
+            <CheckCircle2 className="h-5 w-5 shrink-0" style={{ color: accentColor }} />
+
+            {/* Parents */}
+            <div className="flex items-center gap-1.5">
+              <MountAvatar species={species} name={mDef?.name ?? v.male.defId} size="xs" />
+              <span className="text-xs font-semibold">{mDef?.name ?? v.male.defId}</span>
+              <span className="font-mono text-[11px] opacity-70">{formatMountRef(v.male)}</span>
+            </div>
+            <span className="font-bold opacity-40">×</span>
+            <div className="flex items-center gap-1.5">
+              <MountAvatar species={species} name={fDef?.name ?? v.female.defId} size="xs" />
+              <span className="text-xs font-semibold">{fDef?.name ?? v.female.defId}</span>
+              <span className="font-mono text-[11px] opacity-70">{formatMountRef(v.female)}</span>
+            </div>
+
+            <ArrowRight className="h-4 w-4 opacity-50" />
+
+            {/* Babies with prominent new tag numbers */}
+            <div className="flex flex-wrap items-center gap-2">
+              {v.babies.map((b, i) => {
+                const bDef = byDefId.get(b.defId);
+                return (
+                  <div
+                    key={`${b.code}-${i}`}
+                    className="inline-flex items-center gap-1.5 rounded-xl border px-2 py-1"
+                    style={{
+                      backgroundColor: isLatest ? 'rgba(255,255,255,0.65)' : 'var(--surface)',
+                      borderColor: isLatest ? 'rgba(16, 185, 129, 0.35)' : 'var(--border)',
+                    }}
+                  >
+                    <MountAvatar species={species} name={bDef?.name ?? b.defId} size="xs" />
+                    <span className="text-xs font-bold">{bDef?.name ?? b.defId}</span>
+                    <SexBadge sex={b.sex} compact />
+                    <span
+                      className="rounded-md px-2 py-0.5 font-mono text-xs font-extrabold shadow-xs"
+                      style={{
+                        backgroundColor: isLatest ? '#059669' : 'var(--text-muted)',
+                        color: '#ffffff',
+                      }}
+                    >
+                      {b.tagNumber ? `#${b.tagNumber}` : b.code}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <span
+            className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+            style={{ background: badgeBg, color: badgeFg }}
+          >
+            {isLatest ? 'Dernier accouplement validé' : 'Validé'}
+          </span>
+        </div>
+
+        <div
+          className="flex flex-wrap items-center justify-between gap-2.5 border-t pt-3"
+          style={{
+            borderColor: isLatest ? 'rgba(16, 185, 129, 0.28)' : 'var(--border)',
+          }}
+        >
+          {!v.extraOpen ? (
+            <>
+              <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                {v.babies.length} bébé{v.babies.length > 1 ? 's' : ''} ajouté{v.babies.length > 1 ? 's' : ''} au stock (parents passés en Stérile).
+              </span>
+              <button
+                type="button"
+                onClick={() => updateValidated(v.key, { extraOpen: true })}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold text-white transition hover:opacity-90"
+                style={{ backgroundColor: isLatest ? '#059669' : '#64748b' }}
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {v.babies.length >= 2 ? 'Ajouter un autre bébé' : 'Créer un 2nd bébé'}
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                <span className="mr-1 shrink-0 text-[11px] font-medium" style={{ color: accentColor }}>
+                  {v.babies.length + 1}ᵉ bébé :
+                </span>
+                {renderOutcomeSelector(
+                  `extra:${v.key}`,
+                  v.outcomes,
+                  v.extraDefId,
+                  (defId) => updateValidated(v.key, { extraDefId: defId })
+                )}
+              </div>
+
+              <div className="ml-auto flex items-center gap-2">
+                <div className="app-soft flex overflow-hidden rounded-lg p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => updateValidated(v.key, { extraSex: 'M' })}
+                    className={`cursor-pointer rounded px-2 py-1 text-[11px] font-bold transition ${
+                      v.extraSex === 'M'
+                        ? 'bg-sky-500/25 text-sky-600 dark:text-sky-300'
+                        : 'opacity-60 hover:opacity-100'
+                    }`}
+                  >
+                    M
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateValidated(v.key, { extraSex: 'F' })}
+                    className={`cursor-pointer rounded px-2 py-1 text-[11px] font-bold transition ${
+                      v.extraSex === 'F'
+                        ? 'bg-pink-500/25 text-pink-600 dark:text-pink-300'
+                        : 'opacity-60 hover:opacity-100'
+                    }`}
+                  >
+                    F
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleAddExtraBabyRow(v.key)}
+                  className="cursor-pointer rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                >
+                  Valider
+                </button>
+                <button
+                  type="button"
+                  onClick={() => updateValidated(v.key, { extraOpen: false })}
+                  className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium opacity-75 hover:opacity-100"
+                  style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
+                >
+                  Annuler
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
     );
   }
 
@@ -272,8 +634,32 @@ export function StrategyPage({
     list: StrategyPairing[],
     groupKey: StrategyPairing['priorityGroup']
   ) {
-    const groupValidated = validatedPairs.filter((v) => v.priorityGroup === groupKey);
+    const groupValidated = validatedPairs
+      .filter((v) => v.priorityGroup === groupKey)
+      .sort((a, b) => a.slotIndex - b.slotIndex);
     if (list.length === 0 && groupValidated.length === 0) return null;
+
+    // Interleave validated cards right back at their original slotIndex
+    const items: Array<
+      | { kind: 'validated'; entry: ValidatedPairEntry; key: string }
+      | { kind: 'active'; pairing: StrategyPairing; displayIdx: number; slotIndex: number; key: string }
+    > = list.map((p, idx) => ({
+      kind: 'active',
+      pairing: p,
+      displayIdx: idx,
+      slotIndex: idx,
+      key: `${p.male.id}:${p.female.id}`,
+    }));
+
+    for (const v of groupValidated) {
+      const targetPos = Math.min(v.slotIndex, items.length);
+      items.splice(targetPos, 0, {
+        kind: 'validated',
+        entry: v,
+        key: `validated-${v.key}`,
+      });
+    }
+
     return (
       <section className="space-y-3">
         <div className="flex items-center gap-2">
@@ -284,181 +670,27 @@ export function StrategyPage({
         </div>
 
         <div className="space-y-3">
-          {groupValidated.map((v) => {
-            const mDef = byDefId.get(v.male.defId);
-            const fDef = byDefId.get(v.female.defId);
-            const babiesLabel = v.babies
-              .map((b) => `${byDefId.get(b.defId)?.name ?? b.defId} (${b.code})`)
-              .join(' + ');
-            const topOutcomes = v.outcomes.slice(0, 6);
-            return (
-              <div
-                key={`validated-${v.key}`}
-                className="app-card flex min-h-[126px] flex-col justify-between gap-3 rounded-2xl p-4"
-                style={{
-                  background: 'rgba(16, 185, 129, 0.14)',
-                  borderColor: 'rgba(16, 185, 129, 0.45)',
-                }}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2 text-sm font-semibold" style={{ color: '#059669' }}>
-                    <CheckCircle2 className="h-5 w-5 shrink-0" />
-                    <span>
-                      {mDef?.name ?? v.male.defId} ({formatMountRef(v.male)}) + {fDef?.name ?? v.female.defId} ({formatMountRef(v.female)}) ={' '}
-                      {babiesLabel}
-                    </span>
-                  </div>
-                  <span
-                    className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-                    style={{ background: 'rgba(16, 185, 129, 0.2)', color: '#047857' }}
-                  >
-                    Accouplement validé
-                  </span>
-                </div>
-
-                <div
-                  className="flex flex-wrap items-center justify-between gap-2.5 border-t pt-3"
-                  style={{ borderColor: 'rgba(16, 185, 129, 0.28)' }}
-                >
-                  {!v.extraOpen ? (
-                    <>
-                      <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                        {v.babies.length} bébé{v.babies.length > 1 ? 's' : ''} ajouté{v.babies.length > 1 ? 's' : ''} au stock (parents passés en Stérile).
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => updateValidated(v.key, { extraOpen: true })}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        {v.babies.length >= 2 ? 'Ajouter un autre bébé' : 'Créer un 2nd bébé'}
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="mr-1 text-[11px] font-medium" style={{ color: '#047857' }}>
-                          {v.babies.length + 1}ᵉ bébé :
-                        </span>
-                        {showAllFor[`extra:${v.key}`] ? (
-                          <select
-                            value={v.extraDefId}
-                            onChange={(e) => updateValidated(v.key, { extraDefId: e.target.value })}
-                            className="app-input rounded-lg px-2.5 py-1.5 text-xs"
-                          >
-                            {sortedCatalog.map((d) => (
-                              <option key={d.id} value={d.id}>
-                                G{d.gen} · {d.name}
-                              </option>
-                            ))}
-                          </select>
-                        ) : viewMode === 'visual' ? (
-                          topOutcomes.map((o) => {
-                            const active = v.extraDefId === o.defId;
-                            return (
-                              <button
-                                key={o.defId}
-                                type="button"
-                                onClick={() => updateValidated(v.key, { extraDefId: o.defId })}
-                                className={`app-chip inline-flex cursor-pointer items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-1 text-xs ${
-                                  active ? 'app-chip-active' : ''
-                                }`}
-                              >
-                                <MountAvatar species={species} name={o.name} size="xs" />
-                                <span className="max-w-[130px] truncate">{o.name}</span>
-                                <span className="font-mono text-[10px] opacity-75">
-                                  {o.probability.toFixed(0)}%
-                                </span>
-                              </button>
-                            );
-                          })
-                        ) : (
-                          <select
-                            value={v.extraDefId}
-                            onChange={(e) => updateValidated(v.key, { extraDefId: e.target.value })}
-                            className="app-input rounded-lg px-2.5 py-1.5 text-xs"
-                          >
-                            {v.outcomes.map((o) => (
-                              <option key={o.defId} value={o.defId}>
-                                {o.isTarget ? '★ ' : ''}G{o.gen} · {o.name} ({o.probability.toFixed(1)}%)
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                        <label
-                          className="ml-1 inline-flex cursor-pointer items-center gap-1 text-[10px] opacity-70 transition hover:opacity-100"
-                          title="Afficher toutes les variétés (si les GP ne sont pas renseignés)"
-                        >
-                          <input
-                            type="checkbox"
-                            checked={Boolean(showAllFor[`extra:${v.key}`])}
-                            onChange={(e) =>
-                              setShowAllFor((prev) => ({
-                                ...prev,
-                                [`extra:${v.key}`]: e.target.checked,
-                              }))
-                            }
-                            className="h-3 w-3 cursor-pointer rounded"
-                          />
-                          <span>Autre</span>
-                        </label>
-                      </div>
-
-                      <div className="ml-auto flex items-center gap-2">
-                        <div className="app-soft flex overflow-hidden rounded-lg p-0.5">
-                          <button
-                            type="button"
-                            onClick={() => updateValidated(v.key, { extraSex: 'M' })}
-                            className={`cursor-pointer rounded px-2 py-1 text-[11px] font-bold transition ${
-                              v.extraSex === 'M' ? 'bg-sky-500/25 text-sky-600 dark:text-sky-300' : 'opacity-60 hover:opacity-100'
-                            }`}
-                          >
-                            M
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => updateValidated(v.key, { extraSex: 'F' })}
-                            className={`cursor-pointer rounded px-2 py-1 text-[11px] font-bold transition ${
-                              v.extraSex === 'F' ? 'bg-pink-500/25 text-pink-600 dark:text-pink-300' : 'opacity-60 hover:opacity-100'
-                            }`}
-                          >
-                            F
-                          </button>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleAddExtraBabyRow(v.key)}
-                          className="cursor-pointer rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500"
-                        >
-                          Valider
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => updateValidated(v.key, { extraOpen: false })}
-                          className="cursor-pointer rounded-lg px-2.5 py-1.5 text-xs font-medium opacity-75 hover:opacity-100"
-                          style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
-                        >
-                          Annuler
-                        </button>
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            );
-          })}
-          {list.map((p, idx) => renderPairingCard(p, idx, false))}
+          {items.map((item) =>
+            item.kind === 'validated'
+              ? renderValidatedCard(item.entry)
+              : renderPairingCard(item.pairing, item.displayIdx, false, item.slotIndex)
+          )}
         </div>
       </section>
     );
   }
 
-  function renderPairingCard(p: StrategyPairing, idx: number, highlight = false) {
+  function renderPairingCard(
+    p: StrategyPairing,
+    idx: number,
+    highlight = false,
+    slotIndex = idx
+  ) {
     const mDef = byDefId.get(p.male.defId);
     const fDef = byDefId.get(p.female.defId);
     const tDef = byDefId.get(p.targetDefId);
     const ch = getRowChoice(p);
-    const topOutcomes = p.simulation.outcomes.slice(0, 6);
+    const rowKey = `${p.male.id}:${p.female.id}`;
     const reason = getPairingReason(p);
     const reasonStyle: React.CSSProperties =
       reason.tone === 'goal'
@@ -468,6 +700,16 @@ export function StrategyPage({
           : reason.tone === 'warn'
             ? { backgroundColor: 'var(--state-fertile-bg)', color: 'var(--state-fertile-fg)', borderColor: 'var(--state-fertile-bd)' }
             : { backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)', borderColor: 'var(--border)' };
+
+    const usefulList =
+      p.usefulOutcomes && p.usefulOutcomes.length > 0
+        ? p.usefulOutcomes
+        : tDef
+          ? [{ defId: tDef.id, name: tDef.name, gen: p.targetGen, probability: p.targetProbability }]
+          : [];
+    const usefulTooltip = usefulList
+      .map((u) => `G${u.gen} · ${u.name} : ${u.probability.toFixed(1).replace('.', ',')} %`)
+      .join('\n');
 
     return (
       <div
@@ -527,8 +769,22 @@ export function StrategyPage({
           </div>
 
           <div className="flex items-center gap-2.5">
-            <div className="flex items-center gap-1.5">
-              {tDef && <MountAvatar species={species} name={tDef.name} size="sm" />}
+            <div className="flex items-center gap-1.5" title={usefulTooltip}>
+              <div className="flex -space-x-1.5">
+                {usefulList.slice(0, 4).map((u) => (
+                  <div key={u.defId} className="rounded-full ring-2 ring-[var(--surface)]">
+                    <MountAvatar species={species} name={u.name} size="sm" />
+                  </div>
+                ))}
+                {usefulList.length > 4 && (
+                  <span
+                    className="flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold ring-2 ring-[var(--surface)]"
+                    style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
+                  >
+                    +{usefulList.length - 4}
+                  </span>
+                )}
+              </div>
               <GenBadge gen={p.targetGen} />
               <span className="font-mono text-sm font-bold tabular-nums" style={{ color: 'var(--sp-text)' }}>
                 {p.targetProbability.toFixed(1).replace('.', ',')} %
@@ -545,7 +801,7 @@ export function StrategyPage({
           </div>
         </div>
 
-        {/* Always-visible reason banner (Visual & Fast, mobile & desktop) */}
+        {/* Always-visible reason banner */}
         <div
           className="inline-flex w-full items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold"
           style={reasonStyle}
@@ -553,6 +809,27 @@ export function StrategyPage({
           <Info className="h-3.5 w-3.5 shrink-0" />
           <span className="min-w-0 break-words">{reason.text}</span>
         </div>
+
+        {/* Reservation warning (only visible when includeReserved is active) */}
+        {p.reservedBy && (
+          <div
+            className="inline-flex w-full items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold"
+            style={{
+              backgroundColor: 'rgba(245, 158, 11, 0.12)',
+              borderColor: 'rgba(245, 158, 11, 0.35)',
+              color: '#d97706',
+            }}
+          >
+            <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-w-0 break-words">
+              Monture réservée : meilleure utilisation potentielle avec{' '}
+              <strong>
+                {p.reservedBy.partnerName} ({formatMountRef(p.reservedBy.partner)})
+              </strong>{' '}
+              → {p.reservedBy.targetName} (G{p.reservedBy.targetGen}, {p.reservedBy.probability.toFixed(0)} % · {p.reservedBy.reason}).
+            </span>
+          </div>
+        )}
 
         {/* Probability bar */}
         <div
@@ -573,73 +850,16 @@ export function StrategyPage({
           className="flex flex-wrap items-center justify-between gap-2.5 border-t pt-3"
           style={{ borderColor: 'var(--border)' }}
         >
-          <div className="flex flex-wrap items-center gap-1.5">
-            {showAllFor[`${p.male.id}:${p.female.id}`] ? (
-              <select
-                value={ch.defId}
-                onChange={(e) => updateChoice(p, { defId: e.target.value })}
-                className="app-input rounded-lg px-2.5 py-1.5 text-xs"
-              >
-                {sortedCatalog.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    G{d.gen} · {d.name}
-                  </option>
-                ))}
-              </select>
-            ) : viewMode === 'visual' ? (
-              topOutcomes.map((o) => {
-                const active = ch.defId === o.defId;
-                return (
-                  <button
-                    key={o.defId}
-                    type="button"
-                    onClick={() => updateChoice(p, { defId: o.defId })}
-                    className={`app-chip inline-flex cursor-pointer items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-1 text-xs ${
-                      active ? 'app-chip-active' : ''
-                    }`}
-                  >
-                    <MountAvatar species={species} name={o.name} size="xs" />
-                    <span className="max-w-[130px] truncate">{o.name}</span>
-                    <span className="font-mono text-[10px] opacity-75">
-                      {o.probability.toFixed(0)}%
-                    </span>
-                  </button>
-                );
-              })
-            ) : (
-              <select
-                value={ch.defId}
-                onChange={(e) => updateChoice(p, { defId: e.target.value })}
-                className="app-input rounded-lg px-2.5 py-1.5 text-xs"
-              >
-                {p.simulation.outcomes.map((o) => (
-                  <option key={o.defId} value={o.defId}>
-                    {o.isTarget ? '★ ' : ''}G{o.gen} · {o.name} ({o.probability.toFixed(1)}%)
-                  </option>
-                ))}
-              </select>
+          <div className="min-w-0 flex-1">
+            {renderOutcomeSelector(
+              rowKey,
+              p.simulation.outcomes,
+              ch.defId,
+              (defId) => updateChoice(p, { defId })
             )}
-            <label
-              className="ml-1 inline-flex cursor-pointer items-center gap-1 text-[10px] opacity-70 transition hover:opacity-100"
-              style={{ color: 'var(--text-faint)' }}
-              title="Afficher toutes les variétés (si les GP ne sont pas renseignés)"
-            >
-              <input
-                type="checkbox"
-                checked={Boolean(showAllFor[`${p.male.id}:${p.female.id}`])}
-                onChange={(e) =>
-                  setShowAllFor((prev) => ({
-                    ...prev,
-                    [`${p.male.id}:${p.female.id}`]: e.target.checked,
-                  }))
-                }
-                className="h-3 w-3 cursor-pointer rounded"
-              />
-              <span>Autre</span>
-            </label>
           </div>
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-2">
             <div
               className="inline-flex overflow-hidden rounded-lg border"
               style={{ borderColor: 'var(--border)' }}
@@ -665,7 +885,7 @@ export function StrategyPage({
 
             <button
               type="button"
-              onClick={() => handleValidateRow(p)}
+              onClick={() => handleValidateRow(p, slotIndex)}
               className="app-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs"
             >
               <HeartHandshake className="h-3.5 w-3.5" />
@@ -683,7 +903,7 @@ export function StrategyPage({
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Stratégie optimale</h1>
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-            Calcul automatique sans doublons : <strong>1)</strong> objectifs · <strong>2)</strong> montée de génération · validation directe.
+            Calcul automatique sans doublons : <strong>1)</strong> objectifs actifs · <strong>2)</strong> montée de génération (% positif total) · validation directe sur place.
           </p>
         </div>
         <div className="app-card flex flex-wrap items-center gap-1 rounded-xl px-2 py-1">
@@ -695,9 +915,19 @@ export function StrategyPage({
             label="Gén. ≥ cible"
           />
           <Switch
+            checked={includeFallbackParents}
+            onChange={setIncludeFallbackParents}
+            label="Parents déjà obtenus"
+          />
+          <Switch
+            checked={includeReserved}
+            onChange={setIncludeReserved}
+            label="Montures réservées"
+          />
+          <Switch
             checked={includeDeadEnds}
             onChange={setIncludeDeadEnds}
-            label="Déjà obtenus / culs-de-sac"
+            label="Culs-de-sac"
           />
         </div>
       </div>
@@ -737,7 +967,7 @@ export function StrategyPage({
               <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--sp-text)' }}>
                 Meilleur accouplement prêt à valider
               </div>
-              {renderPairingCard(focusedPairing, 0, true)}
+              {renderPairingCard(focusedPairing, 0, true, 0)}
             </div>
           ) : (
             <div className="app-soft flex flex-wrap items-center justify-between gap-3 rounded-2xl border-dashed p-5 text-xs">
@@ -764,7 +994,7 @@ export function StrategyPage({
         <div className="app-soft rounded-2xl border-dashed p-10 text-center">
           <Compass className="mx-auto mb-2 h-8 w-8 opacity-40" />
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-            Aucun accouplement pertinent trouvé avec le stock disponible. Vérifie les sexes/états ou active « Sans montée gén. ».
+            Aucun accouplement pertinent trouvé avec le stock disponible. Vérifie les sexes/états ou active « Sans montée gén. » / « Montures réservées ».
           </p>
         </div>
       ) : (

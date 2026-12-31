@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, Dna, FlaskConical, ShieldAlert, Sparkles } from 'lucide-react';
+import { ArrowRight, AlertTriangle, CheckCircle2, Dna, FlaskConical, ShieldAlert, Sparkles } from 'lucide-react';
 import type {
   Enclos,
   Goal,
@@ -67,6 +67,20 @@ export function CloningPage({
   const [genFilter, setGenFilter] = useState<string>('all');
   const [winnerChoice, setWinnerChoice] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
+  const [lastCloneKey, setLastCloneKey] = useState<string | null>(null);
+  const [validatedClones, setValidatedClones] = useState<
+    Array<{
+      key: string;
+      section: 'safe' | 'derog' | 'normal';
+      slotIndex: number;
+      a: MountInstance;
+      b: MountInstance;
+      clone: MountInstance;
+      aName: string;
+      bName: string;
+      cloneName: string;
+    }>
+  >([]);
 
   const speciesGoals = useMemo(
     () => goals.filter((g) => g.species === species),
@@ -289,18 +303,131 @@ export function CloningPage({
     return `${p.a.id}:${p.b.id}`;
   }
 
-  function handleClone(p: ClonePair) {
-    const chosenId = winnerChoice[pairKey(p)] ?? p.a.id;
+  function handleClone(p: ClonePair, section: 'safe' | 'derog' | 'normal', slotIndex: number) {
+    const key = pairKey(p);
+    const chosenId = winnerChoice[key] ?? p.a.id;
     const clone = onClone(p.a.id, p.b.id, chosenId);
     if (clone) {
-      const def = byDefId.get(clone.defId);
-      setBanner(
-        `Clonage validé : ${formatMountRef(p.a)} + ${formatMountRef(p.b)} détruites → clone ${formatMountRef(clone)} (${def?.name ?? clone.defId}) créé en Fertile.`
-      );
+      const aName = byDefId.get(p.a.defId)?.name ?? p.a.defId;
+      const bName = byDefId.get(p.b.defId)?.name ?? p.b.defId;
+      const cloneName = byDefId.get(clone.defId)?.name ?? clone.defId;
+      setLastCloneKey(key);
+      setValidatedClones((prev) => [
+        ...prev,
+        {
+          key,
+          section,
+          slotIndex,
+          a: p.a,
+          b: p.b,
+          clone,
+          aName,
+          bName,
+          cloneName,
+        },
+      ]);
     }
   }
 
-  function renderPairRow(p: ClonePair, idx: number, variant: 'safe' | 'derog' | 'normal') {
+  function renderValidatedCloneCard(
+    v: (typeof validatedClones)[number]
+  ) {
+    const isLatest = v.key === lastCloneKey;
+    return (
+      <div
+        key={`clone-done-${v.section}-${v.key}`}
+        className="app-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4"
+        style={
+          isLatest
+            ? {
+                background: 'rgba(16, 185, 129, 0.12)',
+                borderColor: 'rgba(16, 185, 129, 0.45)',
+              }
+            : {
+                background: 'var(--surface-2)',
+                borderColor: 'var(--border)',
+              }
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2.5 text-sm">
+          <CheckCircle2
+            className="h-5 w-5 shrink-0"
+            style={{ color: isLatest ? '#059669' : 'var(--text-muted)' }}
+          />
+          <div className="flex items-center gap-1.5">
+            <MountAvatar species={species} name={v.aName} size="xs" />
+            <span className="text-xs font-semibold">{v.aName}</span>
+            <span className="font-mono text-[11px] opacity-70">{formatMountRef(v.a)}</span>
+          </div>
+          <span className="font-bold opacity-40">+</span>
+          <div className="flex items-center gap-1.5">
+            <MountAvatar species={species} name={v.bName} size="xs" />
+            <span className="text-xs font-semibold">{v.bName}</span>
+            <span className="font-mono text-[11px] opacity-70">{formatMountRef(v.b)}</span>
+          </div>
+          <ArrowRight className="h-4 w-4 opacity-50" />
+          <div
+            className="inline-flex items-center gap-1.5 rounded-xl border px-2 py-1"
+            style={{
+              backgroundColor: isLatest ? 'rgba(255,255,255,0.65)' : 'var(--surface)',
+              borderColor: isLatest ? 'rgba(16, 185, 129, 0.35)' : 'var(--border)',
+            }}
+          >
+            <MountAvatar species={species} name={v.cloneName} size="xs" />
+            <span className="text-xs font-bold">{v.cloneName}</span>
+            <SexBadge sex={v.clone.sex} compact />
+            <span
+              className="rounded-md px-2 py-0.5 font-mono text-xs font-extrabold"
+              style={{
+                backgroundColor: isLatest ? '#059669' : 'var(--text-muted)',
+                color: '#ffffff',
+              }}
+            >
+              {v.clone.tagNumber ? `#${v.clone.tagNumber}` : formatMountRef(v.clone)}
+            </span>
+          </div>
+        </div>
+        <span
+          className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+          style={
+            isLatest
+              ? { background: 'rgba(16, 185, 129, 0.2)', color: '#047857' }
+              : { background: 'rgba(148, 163, 184, 0.18)', color: 'var(--text-muted)' }
+          }
+        >
+          {isLatest ? 'Clonage validé · Fertile' : 'Cloné · Fertile'}
+        </span>
+      </div>
+    );
+  }
+
+  function renderSectionRows(
+    list: ClonePair[],
+    variant: 'safe' | 'derog' | 'normal'
+  ) {
+    const done = validatedClones
+      .filter((v) => v.section === variant)
+      .sort((a, b) => a.slotIndex - b.slotIndex);
+    const items: Array<
+      | { kind: 'done'; entry: (typeof validatedClones)[number] }
+      | { kind: 'pair'; pair: ClonePair; displayIdx: number; slotIndex: number }
+    > = list.map((pair, idx) => ({ kind: 'pair', pair, displayIdx: idx, slotIndex: idx }));
+    for (const v of done) {
+      items.splice(Math.min(v.slotIndex, items.length), 0, { kind: 'done', entry: v });
+    }
+    return items.map((item) =>
+      item.kind === 'done'
+        ? renderValidatedCloneCard(item.entry)
+        : renderPairRow(item.pair, item.displayIdx, variant, item.slotIndex)
+    );
+  }
+
+  function renderPairRow(
+    p: ClonePair,
+    idx: number,
+    variant: 'safe' | 'derog' | 'normal',
+    slotIndex = idx
+  ) {
     const aDef = byDefId.get(p.a.defId);
     const bDef = byDefId.get(p.b.defId);
     const aGps = resolveInstanceGps(p.a, byInstId, byDefId);
@@ -416,7 +543,7 @@ export function CloningPage({
           {!readOnly && (
             <button
               type="button"
-              onClick={() => handleClone(p)}
+              onClick={() => handleClone(p, variant, slotIndex)}
               className="app-btn-primary inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs"
             >
               <Dna className="h-3.5 w-3.5" />
@@ -560,13 +687,13 @@ export function CloningPage({
             Priorité 1 · Clones sûrs — 100 % identiques ({safePairs.length})
           </h2>
         </div>
-        {safePairs.length === 0 ? (
+        {safePairs.length === 0 && !validatedClones.some((v) => v.section === 'safe') ? (
           <div className="app-soft rounded-2xl border-dashed p-8 text-center text-sm" style={{ color: 'var(--text-muted)' }}>
             Aucun doublon stérile de même variété disponible pour un clonage 100 % garanti.
           </div>
         ) : (
           <div className="space-y-2.5">
-            {safePairs.map((p, idx) => renderPairRow(p, idx, 'safe'))}
+            {renderSectionRows(safePairs, 'safe')}
           </div>
         )}
       </section>
@@ -580,13 +707,13 @@ export function CloningPage({
               Priorité 2 · Dérogation 50/50 — même génération ({derogationPairs.length})
             </h2>
           </div>
-          {derogationPairs.length === 0 ? (
+          {derogationPairs.length === 0 && !validatedClones.some((v) => v.section === 'derog') ? (
             <div className="app-soft rounded-2xl border-dashed p-6 text-center text-xs" style={{ color: 'var(--text-muted)' }}>
               Aucune paire supplémentaire de même génération disponible.
             </div>
           ) : (
             <div className="space-y-2.5">
-              {derogationPairs.map((p, idx) => renderPairRow(p, idx, 'derog'))}
+              {renderSectionRows(derogationPairs, 'derog')}
             </div>
           )}
         </section>
@@ -802,13 +929,13 @@ export function CloningPage({
             </select>
           )}
         </div>
-        {filteredAllPairs.length === 0 ? (
+        {filteredAllPairs.length === 0 && !validatedClones.some((v) => v.section === 'normal') ? (
           <div className="app-soft rounded-2xl border-dashed p-6 text-center text-xs" style={{ color: 'var(--text-faint)' }}>
             Aucun clonage possible avec ces filtres.
           </div>
         ) : (
           <div className="max-h-[520px] space-y-2 overflow-y-auto pr-1">
-            {filteredAllPairs.slice(0, 80).map((p, idx) => renderPairRow(p, idx, 'normal'))}
+            {renderSectionRows(filteredAllPairs.slice(0, 80), 'normal')}
             {filteredAllPairs.length > 80 && (
               <div className="py-2 text-center text-xs" style={{ color: 'var(--text-faint)' }}>
                 Affichage limité aux 80 premières paires — filtre par génération pour affiner.

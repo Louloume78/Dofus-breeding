@@ -57,7 +57,7 @@ interface Props {
   ) => void;
   onUpdateSaleItem: (
     id: string,
-    patch: Partial<Pick<SalePipelineItem, 'status' | 'askPrice' | 'soldPrice'>>
+    patch: Partial<Pick<SalePipelineItem, 'status' | 'askPrice' | 'soldPrice' | 'xpBatchId'>>
   ) => void;
   onConfirmSaleItem: (id: string, soldPrice: number | undefined) => void;
   onRemoveSaleItem: (id: string) => void;
@@ -158,6 +158,9 @@ export function VentePage({
   onAddGoal,
 }: Props) {
   const [subTab, setSubTab] = useState<SubTab>('pipeline');
+  const [extraXpBatches, setExtraXpBatches] = useState<string[]>([]);
+  const [draggingSaleId, setDraggingSaleId] = useState<string | null>(null);
+  const [dragOverBatchKey, setDragOverBatchKey] = useState<string | null>(null);
   const [candFilter, setCandFilter] = useState<
     'saleable' | 'sterile' | 'confirmed_sellable' | 'unsellable' | 'all'
   >('saleable');
@@ -534,6 +537,250 @@ export function VentePage({
                   <p className="py-6 text-center text-xs" style={{ color: 'var(--text-faint)' }}>
                     Aucune monture
                   </p>
+                ) : col.id === 'to_xp' ? (
+                  (() => {
+                    const batchSet = new Set<string>(extraXpBatches);
+                    for (const it of colItems) {
+                      if (it.xpBatchId) batchSet.add(it.xpBatchId);
+                    }
+                    const batchIds = Array.from(batchSet);
+                    const unassigned = colItems.filter((it) => !it.xpBatchId);
+
+                    const moveItemToBatch = (itemId: string, targetBatchId: string | undefined) => {
+                      if (readOnly) return;
+                      if (targetBatchId) {
+                        const curCount = colItems.filter(
+                          (it) => it.xpBatchId === targetBatchId && it.id !== itemId
+                        ).length;
+                        if (curCount >= 10) {
+                          notify('Ce lot XP est déjà plein (10/10).');
+                          return;
+                        }
+                      }
+                      onUpdateSaleItem(itemId, { xpBatchId: targetBatchId });
+                    };
+
+                    const renderMiniCard = (item: SalePipelineItem) => {
+                      const def = byDefId.get(item.defId);
+                      const liveMount = item.mountId ? mountById.get(item.mountId) : undefined;
+                      const estPrice =
+                        item.askPrice ?? mountSalePrices[item.defId]?.priceLvl200 ?? null;
+                      const sellability = mountSalePrices[item.defId]?.sellability;
+                      const sellOpt = sellability
+                        ? SELLABILITY_OPTIONS.find((o) => o.value === sellability)
+                        : undefined;
+                      return (
+                        <div
+                          key={item.id}
+                          draggable={!readOnly}
+                          onDragStart={(e) => {
+                            setDraggingSaleId(item.id);
+                            e.dataTransfer.setData('text/plain', item.id);
+                            e.dataTransfer.effectAllowed = 'move';
+                          }}
+                          onDragEnd={() => {
+                            setDraggingSaleId(null);
+                            setDragOverBatchKey(null);
+                          }}
+                          className={`app-soft space-y-1.5 rounded-lg p-2 transition ${
+                            !readOnly ? 'cursor-grab active:cursor-grabbing' : ''
+                          } ${draggingSaleId === item.id ? 'opacity-50' : ''}`}
+                        >
+                          <div className="flex items-start justify-between gap-1.5">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <MountAvatar species={species} name={def?.name ?? item.defId} size="xs" />
+                              <div className="min-w-0">
+                                <div className="truncate text-[11px] font-bold">
+                                  {def?.name ?? item.defId}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1">
+                                  {item.tagNumber ? (
+                                    <span className="font-mono text-[10px] font-bold opacity-80">
+                                      #{item.tagNumber}
+                                    </span>
+                                  ) : null}
+                                  <SexBadge sex={item.sex} compact />
+                                  {def && <GenBadge gen={def.gen} />}
+                                  {liveMount && <StatePill state={liveMount.state} />}
+                                </div>
+                              </div>
+                            </div>
+                            {!readOnly && (
+                              <button
+                                type="button"
+                                onClick={() => onRemoveSaleItem(item.id)}
+                                title="Retirer du pipeline"
+                                className="cursor-pointer rounded p-0.5 opacity-60 transition hover:bg-rose-500/15 hover:text-rose-400 hover:opacity-100"
+                              >
+                                <Trash2 className="h-3 w-3" />
+                              </button>
+                            )}
+                          </div>
+                          <div className="flex items-center justify-between text-[10px]">
+                            <span
+                              className="font-mono font-bold"
+                              style={sellOpt ? { color: sellOpt.activeFg } : undefined}
+                            >
+                              {formatKamas(estPrice)}
+                            </span>
+                            {!readOnly && (
+                              <div className="flex items-center gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateSaleItem(item.id, { status: 'to_prepare', xpBatchId: undefined })
+                                  }
+                                  className="app-chip cursor-pointer rounded px-1.5 py-0.5 text-[10px]"
+                                  title="Remettre en À préparer"
+                                >
+                                  <ArrowLeft className="h-2.5 w-2.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onUpdateSaleItem(item.id, { status: 'listed', xpBatchId: undefined })
+                                  }
+                                  className="app-btn-primary cursor-pointer rounded px-1.5 py-0.5 text-[10px]"
+                                  title="Passer en vente"
+                                >
+                                  <ArrowRight className="h-2.5 w-2.5" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    };
+
+                    const renderDropBox = (
+                      boxKey: string,
+                      label: string,
+                      itemsInBox: SalePipelineItem[],
+                      batchId: string | undefined,
+                      isBatchBox: boolean
+                    ) => {
+                      const isOver = dragOverBatchKey === boxKey;
+                      const isFull = isBatchBox && itemsInBox.length >= 10;
+                      return (
+                        <div
+                          key={boxKey}
+                          onDragOver={(e) => {
+                            if (readOnly) return;
+                            e.preventDefault();
+                            e.dataTransfer.dropEffect = 'move';
+                            if (dragOverBatchKey !== boxKey) setDragOverBatchKey(boxKey);
+                          }}
+                          onDragLeave={() => {
+                            if (dragOverBatchKey === boxKey) setDragOverBatchKey(null);
+                          }}
+                          onDrop={(e) => {
+                            if (readOnly) return;
+                            e.preventDefault();
+                            const itemId = e.dataTransfer.getData('text/plain') || draggingSaleId;
+                            setDragOverBatchKey(null);
+                            setDraggingSaleId(null);
+                            if (itemId) moveItemToBatch(itemId, batchId);
+                          }}
+                          className="space-y-1.5 rounded-xl border p-2 transition"
+                          style={{
+                            borderColor: isOver
+                              ? 'var(--sp)'
+                              : isFull
+                                ? 'rgba(16, 185, 129, 0.45)'
+                                : 'var(--border)',
+                            backgroundColor: isOver
+                              ? 'var(--sp-soft)'
+                              : isFull
+                                ? 'rgba(16, 185, 129, 0.06)'
+                                : 'transparent',
+                            borderStyle: isBatchBox ? 'solid' : 'dashed',
+                          }}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                              {label}
+                            </span>
+                            <span
+                              className="rounded-full px-1.5 py-0.5 font-mono text-[10px] font-bold"
+                              style={
+                                isFull
+                                  ? { backgroundColor: 'rgba(16, 185, 129, 0.2)', color: '#059669' }
+                                  : { backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }
+                              }
+                            >
+                              {isBatchBox ? `${itemsInBox.length}/10` : itemsInBox.length}
+                            </span>
+                          </div>
+                          {itemsInBox.length === 0 ? (
+                            <p className="py-2 text-center text-[10px]" style={{ color: 'var(--text-faint)' }}>
+                              Glisser des montures ici
+                            </p>
+                          ) : (
+                            <div className="space-y-1.5">{itemsInBox.map(renderMiniCard)}</div>
+                          )}
+                          {!readOnly && isBatchBox && itemsInBox.length > 0 && (
+                            <div className="flex items-center justify-between gap-1 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  for (const it of itemsInBox) {
+                                    onUpdateSaleItem(it.id, { status: 'to_prepare', xpBatchId: undefined });
+                                  }
+                                }}
+                                className="app-chip inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 text-[10px]"
+                                title="Remettre tout le lot à préparer"
+                              >
+                                <ArrowLeft className="h-2.5 w-2.5" />
+                                Lot
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  for (const it of itemsInBox) {
+                                    onUpdateSaleItem(it.id, { status: 'listed', xpBatchId: undefined });
+                                  }
+                                }}
+                                className="app-btn-primary inline-flex cursor-pointer items-center gap-1 rounded px-2 py-0.5 text-[10px] font-semibold"
+                                title="Passer tout le lot en vente"
+                              >
+                                Lot en vente
+                                <ArrowRight className="h-2.5 w-2.5" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    };
+
+                    return (
+                      <div className="space-y-2.5">
+                        {batchIds.map((bid, bIdx) =>
+                          renderDropBox(
+                            `batch:${bid}`,
+                            `Lot XP ${bIdx + 1}`,
+                            colItems.filter((it) => it.xpBatchId === bid),
+                            bid,
+                            true
+                          )
+                        )}
+                        {(unassigned.length > 0 || batchIds.length > 0) &&
+                          renderDropBox('unassigned', 'À classer', unassigned, undefined, false)}
+                        {!readOnly && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const newId = `xp-${Date.now().toString(36)}-${batchIds.length + 1}`;
+                              setExtraXpBatches((prev) => [...prev, newId]);
+                            }}
+                            className="app-chip inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-semibold"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            Nouveau lot XP (max 10)
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()
                 ) : (
                   <div className="space-y-2">
                     {colItems.map((item) => {

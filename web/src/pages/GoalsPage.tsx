@@ -241,6 +241,7 @@ export function GoalsPage({
             const tree = buildRecipeTree(goal.targetDefId, goal.targetCount, mounts, catalog, 3);
             if (!tree) return null;
             const owned = tree.ownedFertile + tree.ownedFeconde;
+            const fulfilled = owned >= goal.targetCount;
             const pct = Math.min(100, Math.round((owned / goal.targetCount) * 100));
             return (
               <div
@@ -267,6 +268,11 @@ export function GoalsPage({
                 className={`app-card space-y-3 rounded-2xl p-4 transition ${
                   onOpenInStrategy ? 'cursor-pointer hover:border-amber-500/50' : ''
                 }`}
+                style={
+                  fulfilled
+                    ? { borderColor: 'rgba(16, 185, 129, 0.45)', background: 'rgba(16, 185, 129, 0.05)' }
+                    : undefined
+                }
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-3">
@@ -275,6 +281,11 @@ export function GoalsPage({
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="font-bold">{tree.def.name}</h3>
                         <GenBadge gen={tree.def.gen} />
+                        {fulfilled && (
+                          <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-600 dark:text-emerald-400">
+                            Atteint ✓
+                          </span>
+                        )}
                         {goal.purpose === 'vente' && (
                           <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-500">
                             Vente

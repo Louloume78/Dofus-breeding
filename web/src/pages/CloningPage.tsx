@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { ArrowRight, AlertTriangle, CheckCircle2, Dna, FlaskConical, ShieldAlert, Sparkles } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { ArrowRight, AlertTriangle, CheckCircle2, Dna, FlaskConical, ShieldAlert, Sparkles, Undo2 } from 'lucide-react';
 import type {
   Enclos,
   Goal,
@@ -31,6 +31,13 @@ interface Props {
   resourcePrices?: Record<string, number>;
   readOnly?: boolean;
   onClone: (mountAId: string, mountBId: string, chosenId: string) => MountInstance | null;
+  onUndoClone?: (
+    cloneId: string,
+    mountA: MountInstance,
+    mountB: MountInstance,
+    aEnclosIds?: number[],
+    bEnclosIds?: number[]
+  ) => void;
   onExtractMount?: (mountId: string) => void;
 }
 
@@ -58,6 +65,7 @@ export function CloningPage({
   resourcePrices = {},
   readOnly = false,
   onClone,
+  onUndoClone,
   onExtractMount,
 }: Props) {
   const byDefId = useMemo(() => new Map(catalog.map((d) => [d.id, d])), [catalog]);
@@ -75,12 +83,48 @@ export function CloningPage({
       slotIndex: number;
       a: MountInstance;
       b: MountInstance;
+      aEnclosIds: number[];
+      bEnclosIds: number[];
       clone: MountInstance;
       aName: string;
       bName: string;
       cloneName: string;
     }>
   >([]);
+
+  // Ordre et numérotation figés par section tant qu'on reste sur l'onglet avec les mêmes filtres
+  const filterSignature = `${species}|${includeNonSterile}|${genFilter}|${forceShowDerogation}`;
+  const frozenOrderRef = useRef<{
+    signature: string;
+    sections: Record<'safe' | 'derog' | 'normal', { map: Map<string, number>; next: number }>;
+  }>({
+    signature: filterSignature,
+    sections: {
+      safe: { map: new Map(), next: 1 },
+      derog: { map: new Map(), next: 1 },
+      normal: { map: new Map(), next: 1 },
+    },
+  });
+  if (frozenOrderRef.current.signature !== filterSignature) {
+    frozenOrderRef.current = {
+      signature: filterSignature,
+      sections: {
+        safe: { map: new Map(), next: 1 },
+        derog: { map: new Map(), next: 1 },
+        normal: { map: new Map(), next: 1 },
+      },
+    };
+  }
+
+  function getOrAssignCloneSlot(section: 'safe' | 'derog' | 'normal', key: string): number {
+    const bucket = frozenOrderRef.current.sections[section];
+    const existing = bucket.map.get(key);
+    if (existing !== undefined) return existing;
+    const assigned = bucket.next;
+    bucket.map.set(key, assigned);
+    bucket.next += 1;
+    return assigned;
+  }
 
   const speciesGoals = useMemo(
     () => goals.filter((g) => g.species === species),
@@ -92,9 +136,18 @@ export function CloningPage({
     [catalog, speciesGoals, mounts, unlockedDefIds]
   );
 
+  // Les montures actuellement dans le pipeline de vente (non vendues) sont exclues du clonage et du compteur de stériles.
+  const inPipelineIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of salePipeline) {
+      if (item.mountId && item.status !== 'sold') set.add(item.mountId);
+    }
+    return set;
+  }, [salePipeline]);
+
   const sterileCount = useMemo(
-    () => mounts.filter((m) => m.state === 'sterile').length,
-    [mounts]
+    () => mounts.filter((m) => m.state === 'sterile' && !inPipelineIds.has(m.id)).length,
+    [mounts, inPipelineIds]
   );
   const fertileCount = useMemo(
     () => mounts.filter((m) => m.state === 'fertile').length,
@@ -113,15 +166,6 @@ export function CloningPage({
   const totalEnclosSlots = breedingEnclosCount * ENCLOS_CAPACITY;
   const shouldDerogate = fertileCount < totalEnclosSlots;
   const showDerogation = shouldDerogate || forceShowDerogation;
-
-  // Les montures actuellement dans le pipeline de vente (non vendues) sont exclues du clonage.
-  const inPipelineIds = useMemo(() => {
-    const set = new Set<string>();
-    for (const item of salePipeline) {
-      if (item.mountId && item.status !== 'sold') set.add(item.mountId);
-    }
-    return set;
-  }, [salePipeline]);
 
   // Les stériles culs-de-sac non marquées « Invendable » sont réservées à la vente et exclues du clonage.
   const reservedForSaleIds = useMemo(() => {
@@ -306,6 +350,8 @@ export function CloningPage({
   function handleClone(p: ClonePair, section: 'safe' | 'derog' | 'normal', slotIndex: number) {
     const key = pairKey(p);
     const chosenId = winnerChoice[key] ?? p.a.id;
+    const aEnclosIds = enclos.filter((e) => e.mountIds.includes(p.a.id)).map((e) => e.id);
+    const bEnclosIds = enclos.filter((e) => e.mountIds.includes(p.b.id)).map((e) => e.id);
     const clone = onClone(p.a.id, p.b.id, chosenId);
     if (clone) {
       const aName = byDefId.get(p.a.defId)?.name ?? p.a.defId;
@@ -320,6 +366,8 @@ export function CloningPage({
           slotIndex,
           a: p.a,
           b: p.b,
+          aEnclosIds,
+          bEnclosIds,
           clone,
           aName,
           bName,
@@ -327,6 +375,18 @@ export function CloningPage({
         },
       ]);
     }
+  }
+
+  function handleUndoValidatedClone(v: (typeof validatedClones)[number]) {
+    if (!onUndoClone || readOnly) return;
+    onUndoClone(v.clone.id, v.a, v.b, v.aEnclosIds, v.bEnclosIds);
+    setValidatedClones((prev) => {
+      const next = prev.filter((item) => item.key !== v.key);
+      setLastCloneKey((cur) =>
+        cur === v.key ? (next.length > 0 ? next[next.length - 1].key : null) : cur
+      );
+      return next;
+    });
   }
 
   function renderValidatedCloneCard(
@@ -350,6 +410,16 @@ export function CloningPage({
         }
       >
         <div className="flex flex-wrap items-center gap-2.5 text-sm">
+          <span
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+            style={
+              isLatest
+                ? { backgroundColor: '#059669', color: '#ffffff' }
+                : { backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }
+            }
+          >
+            {v.slotIndex}
+          </span>
           <CheckCircle2
             className="h-5 w-5 shrink-0"
             style={{ color: isLatest ? '#059669' : 'var(--text-muted)' }}
@@ -387,16 +457,34 @@ export function CloningPage({
             </span>
           </div>
         </div>
-        <span
-          className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-          style={
-            isLatest
-              ? { background: 'rgba(16, 185, 129, 0.2)', color: '#047857' }
-              : { background: 'rgba(148, 163, 184, 0.18)', color: 'var(--text-muted)' }
-          }
-        >
-          {isLatest ? 'Clonage validé · Fertile' : 'Cloné · Fertile'}
-        </span>
+        <div className="flex items-center gap-2">
+          {isLatest && onUndoClone && !readOnly && (
+            <button
+              type="button"
+              onClick={() => handleUndoValidatedClone(v)}
+              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition hover:opacity-85"
+              style={{
+                borderColor: 'rgba(239, 68, 68, 0.4)',
+                backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                color: '#dc2626',
+              }}
+              title="Annuler immédiatement ce clonage et restaurer les 2 montures"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              Annuler
+            </button>
+          )}
+          <span
+            className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+            style={
+              isLatest
+                ? { background: 'rgba(16, 185, 129, 0.2)', color: '#047857' }
+                : { background: 'rgba(148, 163, 184, 0.18)', color: 'var(--text-muted)' }
+            }
+          >
+            {isLatest ? 'Clonage validé · Fertile' : 'Cloné · Fertile'}
+          </span>
+        </div>
       </div>
     );
   }
@@ -405,20 +493,25 @@ export function CloningPage({
     list: ClonePair[],
     variant: 'safe' | 'derog' | 'normal'
   ) {
-    const done = validatedClones
-      .filter((v) => v.section === variant)
-      .sort((a, b) => a.slotIndex - b.slotIndex);
+    const done = validatedClones.filter((v) => v.section === variant);
     const items: Array<
-      | { kind: 'done'; entry: (typeof validatedClones)[number] }
-      | { kind: 'pair'; pair: ClonePair; displayIdx: number; slotIndex: number }
-    > = list.map((pair, idx) => ({ kind: 'pair', pair, displayIdx: idx, slotIndex: idx }));
-    for (const v of done) {
-      items.splice(Math.min(v.slotIndex, items.length), 0, { kind: 'done', entry: v });
-    }
+      | { kind: 'done'; entry: (typeof validatedClones)[number]; order: number }
+      | { kind: 'pair'; pair: ClonePair; order: number }
+    > = [
+      ...list.map((pair) => {
+        const order = getOrAssignCloneSlot(variant, pairKey(pair));
+        return { kind: 'pair' as const, pair, order };
+      }),
+      ...done.map((entry) => ({
+        kind: 'done' as const,
+        entry,
+        order: entry.slotIndex,
+      })),
+    ].sort((a, b) => a.order - b.order);
     return items.map((item) =>
       item.kind === 'done'
         ? renderValidatedCloneCard(item.entry)
-        : renderPairRow(item.pair, item.displayIdx, variant, item.slotIndex)
+        : renderPairRow(item.pair, item.order - 1, variant, item.order)
     );
   }
 

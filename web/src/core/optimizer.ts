@@ -44,6 +44,8 @@ export interface ReservationInfo {
   reason: string;
 }
 
+export type StrategyPoolMode = 'feconde' | 'feconde_fertile' | 'inventory' | 'sandbox';
+
 export interface StrategyPairing {
   male: MountInstance;
   female: MountInstance;
@@ -56,6 +58,7 @@ export interface StrategyPairing {
   targetProbability: number; // % chance totale d'issue positive (somme des usefulOutcomes)
   usefulOutcomes?: UsefulOutcomeSummary[]; // toutes les issues utiles qui composent targetProbability
   reservedBy?: ReservationInfo; // renseigné si une monture féconde a un meilleur couple potentiel avec une fertile
+  isVirtual?: boolean; // true en mode Bac à sable (couples théoriques du catalogue)
   stepType: 'direct' | 'intermediate' | 'gen_up' | 'other';
   utilityReason?:
     | 'goal'
@@ -292,7 +295,7 @@ export function computeOptimalStrategy(
   goals: Goal[],
   stock: MountInstance[],
   catalog: MountDefinition[],
-  includeFertile: boolean,
+  poolMode: StrategyPoolMode,
   includeNoGenUp = false,
   allowHigherGenForLower = false,
   unlockedDefIds: string[] = [],
@@ -302,15 +305,58 @@ export function computeOptimalStrategy(
   includeReserved = false
 ): StrategyPairing[] {
   const byDefId = new Map(catalog.map((d) => [d.id, d]));
-  const byInstId = new Map(stock.map((m) => [m.id, m]));
+  const isSandbox = poolMode === 'sandbox';
   const activeGoals = goals.filter((g) => !isGoalFulfilled(g, stock));
   const utility = computeRecipeUtility(catalog, activeGoals, stock, unlockedDefIds);
 
-  const eligible = stock.filter(
-    (m) => m.state === 'feconde' || (includeFertile && m.state === 'fertile')
-  );
+  const defOrderIndex = new Map<string, number>();
+  catalog.forEach((d, idx) => defOrderIndex.set(d.id, idx));
+
+  const virtualMounts: MountInstance[] = isSandbox
+    ? catalog.flatMap((def) => {
+        const sp = stock[0]?.species ?? goals[0]?.species ?? 'dd';
+        const now = '';
+        return [
+          {
+            id: `sandbox:M:${def.id}`,
+            species: sp,
+            defId: def.id,
+            code: `${def.genCode}${def.num}1`,
+            sex: 'M' as const,
+            state: 'feconde' as const,
+            isWild: false,
+            createdAt: now,
+          },
+          {
+            id: `sandbox:F:${def.id}`,
+            species: sp,
+            defId: def.id,
+            code: `${def.genCode}${def.num}2`,
+            sex: 'F' as const,
+            state: 'feconde' as const,
+            isWild: false,
+            createdAt: now,
+          },
+        ];
+      })
+    : [];
+
+  const eligible = isSandbox
+    ? virtualMounts
+    : stock.filter((m) => {
+        if (poolMode === 'feconde') return m.state === 'feconde';
+        if (poolMode === 'feconde_fertile') return m.state === 'feconde' || m.state === 'fertile';
+        return true; // 'inventory' : fécondes + fertiles + stériles
+      });
+  const byInstId = new Map(eligible.map((m) => [m.id, m]));
   const males = eligible.filter((m) => m.sex === 'M');
   const females = eligible.filter((m) => m.sex === 'F');
+  const shouldSkipSymmetric = (male: MountInstance, female: MountInstance) => {
+    if (!isSandbox) return false;
+    return (defOrderIndex.get(male.defId) ?? 0) > (defOrderIndex.get(female.defId) ?? 0);
+  };
+  const isDeadEndMismatch = (male: MountInstance, female: MountInstance) =>
+    utility.deadEndDefIds.has(male.defId) !== utility.deadEndDefIds.has(female.defId);
 
   // === Analyse de réservation (coût d'opportunité) ===
   // Si on ne montre que les fécondes, on repère pour chaque monture féconde
@@ -319,7 +365,7 @@ export function computeOptimalStrategy(
     string,
     { tier: number; partner: MountInstance; targetName: string; targetGen: number; probability: number; reason: string }
   >();
-  if (!includeFertile) {
+  if (poolMode === 'feconde') {
     const allActive = stock.filter((m) => m.state === 'feconde' || m.state === 'fertile');
     const allM = allActive.filter((m) => m.sex === 'M');
     const allF = allActive.filter((m) => m.sex === 'F');
@@ -360,6 +406,7 @@ export function computeOptimalStrategy(
 
     for (const m of allM) {
       for (const f of allF) {
+        if (isDeadEndMismatch(m, f)) continue;
         // On ne réserve qu'une monture féconde pour un partenaire fertile
         const isMFertileOnly = m.state === 'feconde' && f.state === 'fertile';
         const isFFertileOnly = f.state === 'feconde' && m.state === 'fertile';
@@ -430,7 +477,7 @@ export function computeOptimalStrategy(
     female: MountInstance,
     pairingTier: number
   ): ReservationInfo | undefined => {
-    if (includeFertile) return undefined;
+    if (poolMode !== 'feconde') return undefined;
     for (const mount of [male, female]) {
       const pot = bestPotentialByMount.get(mount.id);
       if (pot && pot.tier > pairingTier) {
@@ -476,9 +523,11 @@ export function computeOptimalStrategy(
 
     const candidates: StrategyPairing[] = [];
     for (const male of males) {
-      if (usedIds.has(male.id)) continue;
+      if (!isSandbox && usedIds.has(male.id)) continue;
       for (const female of females) {
-        if (usedIds.has(female.id)) continue;
+        if (!isSandbox && usedIds.has(female.id)) continue;
+        if (shouldSkipSymmetric(male, female)) continue;
+        if (isDeadEndMismatch(male, female)) continue;
         const sim = simulateBreeding(
           buildBreedInputFromInstance(male, byInstId),
           buildBreedInputFromInstance(female, byInstId),
@@ -526,6 +575,7 @@ export function computeOptimalStrategy(
               ],
               stepType: t.stepType,
               utilityReason: t.stepType === 'direct' ? 'goal' : 'intermediate',
+              isVirtual: isSandbox,
               simulation: sim,
             };
           }
@@ -539,11 +589,22 @@ export function computeOptimalStrategy(
       return b.targetProbability - a.targetProbability;
     });
 
-    for (const c of candidates) {
-      if (usedIds.has(c.male.id) || usedIds.has(c.female.id)) continue;
-      usedIds.add(c.male.id);
-      usedIds.add(c.female.id);
-      pairings.push(c);
+    if (isSandbox) {
+      // En bac à sable, on garde le meilleur couple théorique par cible distincte
+      const seenTargets = new Set<string>();
+      for (const c of candidates) {
+        if (seenTargets.has(c.targetDefId)) continue;
+        seenTargets.add(c.targetDefId);
+        pairings.push(c);
+        if (seenTargets.size >= 8) break;
+      }
+    } else {
+      for (const c of candidates) {
+        if (usedIds.has(c.male.id) || usedIds.has(c.female.id)) continue;
+        usedIds.add(c.male.id);
+        usedIds.add(c.female.id);
+        pairings.push(c);
+      }
     }
   }
 
@@ -553,9 +614,10 @@ export function computeOptimalStrategy(
   const otherCandidates: StrategyPairing[] = [];
 
   for (const male of males) {
-    if (usedIds.has(male.id)) continue;
+    if (!isSandbox && usedIds.has(male.id)) continue;
     for (const female of females) {
-      if (usedIds.has(female.id)) continue;
+      if (!isSandbox && usedIds.has(female.id)) continue;
+      if (shouldSkipSymmetric(male, female)) continue;
       const sim = simulateBreeding(
         buildBreedInputFromInstance(male, byInstId),
         buildBreedInputFromInstance(female, byInstId),
@@ -737,97 +799,121 @@ export function computeOptimalStrategy(
   };
 
   strictGenUpCandidates.sort(sortGenUp);
-  for (const c of strictGenUpCandidates) {
-    if (usedIds.has(c.male.id) || usedIds.has(c.female.id)) continue;
-    usedIds.add(c.male.id);
-    usedIds.add(c.female.id);
-    pairings.push(c);
+  if (isSandbox) {
+    const seenPairs = new Set<string>();
+    let added = 0;
+    for (const c of strictGenUpCandidates) {
+      const k = `${c.targetDefId}:${c.male.defId}:${c.female.defId}`;
+      if (seenPairs.has(k)) continue;
+      seenPairs.add(k);
+      pairings.push({ ...c, isVirtual: true });
+      added += 1;
+      if (added >= 40) break;
+    }
+  } else {
+    for (const c of strictGenUpCandidates) {
+      if (usedIds.has(c.male.id) || usedIds.has(c.female.id)) continue;
+      usedIds.add(c.male.id);
+      usedIds.add(c.female.id);
+      pairings.push(c);
+    }
   }
 
   fallbackGenUpCandidates.sort(sortGenUp);
-  for (const c of fallbackGenUpCandidates) {
-    if (usedIds.has(c.male.id) || usedIds.has(c.female.id)) continue;
-    usedIds.add(c.male.id);
-    usedIds.add(c.female.id);
-    pairings.push(c);
+  if (isSandbox) {
+    let added = 0;
+    for (const c of fallbackGenUpCandidates) {
+      pairings.push({ ...c, isVirtual: true });
+      added += 1;
+      if (added >= 20) break;
+    }
+  } else {
+    for (const c of fallbackGenUpCandidates) {
+      if (usedIds.has(c.male.id) || usedIds.has(c.female.id)) continue;
+      usedIds.add(c.male.id);
+      usedIds.add(c.female.id);
+      pairings.push(c);
+    }
   }
 
   // === PRIORITÉ 3 : Reproduction vente (culs-de-sac fécondes non invendables) ===
   // Apparie en priorité deux culs-de-sac entre elles (les 2 parents deviennent stériles à vendre),
   // puis sinon une cul-de-sac avec une autre monture féconde restante, peu importe le bébé.
-  const saleBreedCandidates: Array<{
-    pairing: StrategyPairing;
-    bothDeadEndSale: boolean;
-    rankSum: number;
-    priceSum: number;
-  }> = [];
+  if (!isSandbox) {
+    const saleBreedCandidates: Array<{
+      pairing: StrategyPairing;
+      bothDeadEndSale: boolean;
+      rankSum: number;
+      priceSum: number;
+    }> = [];
 
-  for (const male of males) {
-    if (usedIds.has(male.id)) continue;
-    const maleSale = isDeadEndForSale(male.defId, utility.deadEndDefIds, mountSalePrices);
-    for (const female of females) {
-      if (usedIds.has(female.id)) continue;
-      const femaleSale = isDeadEndForSale(female.defId, utility.deadEndDefIds, mountSalePrices);
-      if (!maleSale && !femaleSale) continue;
+    for (const male of males) {
+      if (usedIds.has(male.id)) continue;
+      const maleSale = isDeadEndForSale(male.defId, utility.deadEndDefIds, mountSalePrices);
+      for (const female of females) {
+        if (usedIds.has(female.id)) continue;
+        const femaleSale = isDeadEndForSale(female.defId, utility.deadEndDefIds, mountSalePrices);
+        if (!maleSale || !femaleSale) continue;
 
-      const reservedBy = getReservationFor(male, female, 0);
-      if (reservedBy && !includeReserved) continue;
+        const reservedBy = getReservationFor(male, female, 0);
+        if (reservedBy && !includeReserved) continue;
 
-      const sim = simulateBreeding(
-        buildBreedInputFromInstance(male, byInstId),
-        buildBreedInputFromInstance(female, byInstId),
-        catalog
-      );
-      if (!sim || sim.outcomes.length === 0) continue;
+        const sim = simulateBreeding(
+          buildBreedInputFromInstance(male, byInstId),
+          buildBreedInputFromInstance(female, byInstId),
+          catalog
+        );
+        if (!sim || sim.outcomes.length === 0) continue;
 
-      const maxParentGen = Math.max(
-        byDefId.get(male.defId)?.gen ?? 0,
-        byDefId.get(female.defId)?.gen ?? 0
-      );
-      const topOutcome = sim.outcomes.find((o) => o.isTarget) ?? sim.outcomes[0];
-      const maleEntry = mountSalePrices[male.defId];
-      const femaleEntry = mountSalePrices[female.defId];
-      const rankSum =
-        (maleSale ? sellabilityRank(maleEntry?.sellability) : 4) +
-        (femaleSale ? sellabilityRank(femaleEntry?.sellability) : 4);
-      const priceSum =
-        (maleSale ? (maleEntry?.priceLvl200 ?? 0) : 0) +
-        (femaleSale ? (femaleEntry?.priceLvl200 ?? 0) : 0);
+        const maxParentGen = Math.max(
+          byDefId.get(male.defId)?.gen ?? 0,
+          byDefId.get(female.defId)?.gen ?? 0
+        );
+        const topOutcome = sim.outcomes.find((o) => o.isTarget) ?? sim.outcomes[0];
+        const maleEntry = mountSalePrices[male.defId];
+        const femaleEntry = mountSalePrices[female.defId];
+        const rankSum =
+          (maleSale ? sellabilityRank(maleEntry?.sellability) : 4) +
+          (femaleSale ? sellabilityRank(femaleEntry?.sellability) : 4);
+        const priceSum =
+          (maleSale ? (maleEntry?.priceLvl200 ?? 0) : 0) +
+          (femaleSale ? (femaleEntry?.priceLvl200 ?? 0) : 0);
 
-      saleBreedCandidates.push({
-        pairing: {
-          male,
-          female,
-          priorityGroup: 'sale_breed',
-          targetDefId: topOutcome.defId,
-          targetName: topOutcome.name,
-          targetGen: topOutcome.gen,
-          maxParentGen,
-          targetProbability: Math.round(topOutcome.probability * 10) / 10,
-          reservedBy,
-          stepType: 'other',
-          utilityReason: 'dead_end_sale',
-          simulation: sim,
-        },
-        bothDeadEndSale: maleSale && femaleSale,
-        rankSum,
-        priceSum,
-      });
+        saleBreedCandidates.push({
+          pairing: {
+            male,
+            female,
+            priorityGroup: 'sale_breed',
+            targetDefId: topOutcome.defId,
+            targetName: topOutcome.name,
+            targetGen: topOutcome.gen,
+            maxParentGen,
+            targetProbability: Math.round(topOutcome.probability * 10) / 10,
+            reservedBy,
+            stepType: 'other',
+            utilityReason: 'dead_end_sale',
+            simulation: sim,
+          },
+          bothDeadEndSale: maleSale && femaleSale,
+          rankSum,
+          priceSum,
+        });
+      }
     }
-  }
 
-  saleBreedCandidates.sort((a, b) => {
-    if (a.bothDeadEndSale !== b.bothDeadEndSale) return a.bothDeadEndSale ? -1 : 1;
-    if (a.rankSum !== b.rankSum) return a.rankSum - b.rankSum;
-    if (b.priceSum !== a.priceSum) return b.priceSum - a.priceSum;
-    return b.pairing.maxParentGen - a.pairing.maxParentGen;
-  });
+    saleBreedCandidates.sort((a, b) => {
+      if (a.bothDeadEndSale !== b.bothDeadEndSale) return a.bothDeadEndSale ? -1 : 1;
+      if (a.rankSum !== b.rankSum) return a.rankSum - b.rankSum;
+      if (b.priceSum !== a.priceSum) return b.priceSum - a.priceSum;
+      return b.pairing.maxParentGen - a.pairing.maxParentGen;
+    });
 
-  for (const c of saleBreedCandidates) {
-    if (usedIds.has(c.pairing.male.id) || usedIds.has(c.pairing.female.id)) continue;
-    usedIds.add(c.pairing.male.id);
-    usedIds.add(c.pairing.female.id);
-    pairings.push(c.pairing);
+    for (const c of saleBreedCandidates) {
+      if (usedIds.has(c.pairing.male.id) || usedIds.has(c.pairing.female.id)) continue;
+      usedIds.add(c.pairing.male.id);
+      usedIds.add(c.pairing.female.id);
+      pairings.push(c.pairing);
+    }
   }
 
   if (includeNoGenUp || includeDeadEnds) {
@@ -835,11 +921,20 @@ export function computeOptimalStrategy(
       if (a.targetGen !== b.targetGen) return b.targetGen - a.targetGen;
       return b.targetProbability - a.targetProbability;
     });
-    for (const c of otherCandidates) {
-      if (usedIds.has(c.male.id) || usedIds.has(c.female.id)) continue;
-      usedIds.add(c.male.id);
-      usedIds.add(c.female.id);
-      pairings.push(c);
+    if (isSandbox) {
+      let added = 0;
+      for (const c of otherCandidates) {
+        pairings.push({ ...c, isVirtual: true });
+        added += 1;
+        if (added >= 40) break;
+      }
+    } else {
+      for (const c of otherCandidates) {
+        if (usedIds.has(c.male.id) || usedIds.has(c.female.id)) continue;
+        usedIds.add(c.male.id);
+        usedIds.add(c.female.id);
+        pairings.push(c);
+      }
     }
   }
 

@@ -172,22 +172,13 @@ export function TrombinoscopePage({
     return getNextTagNumbers(mounts, species, 3, extraUsed);
   }, [mounts, species, heavyEdit, heavyDrafts, editingMountId, editDraft, addModalOpen, qty, addTagNumber]);
 
-  const stats = useMemo(() => {
-    const males = mounts.filter((m) => m.sex === 'M').length;
-    const females = mounts.filter((m) => m.sex === 'F').length;
-    const fertile = mounts.filter((m) => m.state === 'fertile').length;
-    const feconde = mounts.filter((m) => m.state === 'feconde').length;
-    const sterile = mounts.filter((m) => m.state === 'sterile').length;
-    return { total: mounts.length, males, females, fertile, feconde, sterile };
-  }, [mounts]);
-
-  const enclosByMountId = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const e of enclos) {
-      for (const id of e.mountIds) map.set(id, e.id);
+  const inPipelineIds = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of salePipeline) {
+      if (item.mountId && item.status !== 'sold') set.add(item.mountId);
     }
-    return map;
-  }, [enclos]);
+    return set;
+  }, [salePipeline]);
 
   const inXpPipelineIds = useMemo(() => {
     const set = new Set<string>();
@@ -196,6 +187,23 @@ export function TrombinoscopePage({
     }
     return set;
   }, [salePipeline]);
+
+  const stats = useMemo(() => {
+    const males = mounts.filter((m) => m.sex === 'M').length;
+    const females = mounts.filter((m) => m.sex === 'F').length;
+    const fertile = mounts.filter((m) => m.state === 'fertile').length;
+    const feconde = mounts.filter((m) => m.state === 'feconde').length;
+    const sterile = mounts.filter((m) => m.state === 'sterile' && !inPipelineIds.has(m.id)).length;
+    return { total: mounts.length, males, females, fertile, feconde, sterile };
+  }, [mounts, inPipelineIds]);
+
+  const enclosByMountId = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const e of enclos) {
+      for (const id of e.mountIds) map.set(id, e.id);
+    }
+    return map;
+  }, [enclos]);
 
   const filtered = useMemo(() => {
     const q = normalizeText(search);

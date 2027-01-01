@@ -1006,12 +1006,16 @@ function BreedingWorkspace({
             goals={store.goals}
             unlockedDefIds={store.unlockedDefIds}
             mountSalePrices={shared.state.mountSalePrices ?? {}}
+            breederLevel={syncedBreederLevel}
+            readOnly={readOnly}
+            onSetBreederLevel={handleSetBreederLevel}
             viewMode="visual"
             focusTarget={strategyFocus}
             onClearFocus={() => setStrategyFocus(null)}
             onOpenInSimulator={handleOpenInSimulator}
             onRecordBreeding={store.recordBreeding}
             onAddExtraBaby={store.addExtraBabyToEvent}
+            onUndoEvent={store.undoBreedingEvent}
           />
         )}
         {tab === 'balance' && (
@@ -1036,6 +1040,7 @@ function BreedingWorkspace({
             salePipeline={store.salePipeline}
             readOnly={readOnly}
             onClone={store.cloneMounts}
+            onUndoClone={store.undoClone}
             onExtractMount={store.deleteMount}
             resourcePrices={shared.state.resourcePrices}
           />

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
@@ -13,6 +13,7 @@ import {
   Sparkles,
   Target,
   TrendingUp,
+  Undo2,
   X,
 } from 'lucide-react';
 import type {
@@ -30,9 +31,10 @@ import {
   computeRecipeUtility,
   isDeadEndForSale,
   type StrategyPairing,
+  type StrategyPoolMode,
 } from '../core/optimizer';
 import { formatMountRef, getNextTagNumbers } from '../core/codes';
-import { GenBadge, GpLabel, MountTagBadge, SexBadge } from '../components/MountBadge';
+import { GenBadge, GpLabel, MountTagBadge, SexBadge, StatePill } from '../components/MountBadge';
 import { MountAvatar } from '../components/MountAvatar';
 import { NextTagNumbersBanner } from '../components/NextTagNumbersBanner';
 import { Switch } from '../components/ui/Switch';
@@ -60,6 +62,9 @@ interface Props {
   goals: Goal[];
   unlockedDefIds: string[];
   mountSalePrices?: Record<string, MountSalePrice>;
+  breederLevel?: number;
+  readOnly?: boolean;
+  onSetBreederLevel?: (lvl: number) => void;
   viewMode: ViewMode;
   focusTarget?: { defId: string; goalId?: string; isIntermediate?: boolean } | null;
   onClearFocus?: () => void;
@@ -72,6 +77,7 @@ interface Props {
     babySex: Sex
   ) => { event: BreedingEvent; baby: MountInstance } | null;
   onAddExtraBaby: (eventId: string, babyDefId: string, babySex: Sex) => MountInstance | null;
+  onUndoEvent?: (eventId: string) => void;
 }
 
 export function StrategyPage({
@@ -81,18 +87,20 @@ export function StrategyPage({
   goals,
   unlockedDefIds,
   mountSalePrices = {},
+  breederLevel,
+  readOnly = false,
+  onSetBreederLevel,
   viewMode,
   focusTarget,
   onClearFocus,
   onOpenInSimulator,
   onRecordBreeding,
   onAddExtraBaby,
+  onUndoEvent,
 }: Props) {
   const byDefId = useMemo(() => new Map(catalog.map((d) => [d.id, d])), [catalog]);
-  const [includeFertile, setIncludeFertile] = useState(false);
-  const [includeNoGenUp, setIncludeNoGenUp] = useState(false);
-  const [allowHigherGenForLower, setAllowHigherGenForLower] = useState(false);
-  const [includeDeadEnds, setIncludeDeadEnds] = useState(false);
+  const [poolMode, setPoolMode] = useState<StrategyPoolMode>('feconde');
+  const [flexibleMode, setFlexibleMode] = useState(false);
   const [includeFallbackParents, setIncludeFallbackParents] = useState(false);
   const [includeReserved, setIncludeReserved] = useState(false);
 
@@ -101,6 +109,54 @@ export function StrategyPage({
   const [expandedOutcomesFor, setExpandedOutcomesFor] = useState<Record<string, boolean>>({});
   const [lastValidatedKey, setLastValidatedKey] = useState<string | null>(null);
   const [validatedPairs, setValidatedPairs] = useState<ValidatedPairEntry[]>([]);
+
+  // Ordre et numérotation figés par groupe tant qu'on reste sur l'onglet avec les mêmes filtres
+  const filterSignature = `${species}|${poolMode}|${flexibleMode}|${includeFallbackParents}|${includeReserved}`;
+  const frozenOrderRef = useRef<{
+    signature: string;
+    groups: Record<StrategyPairing['priorityGroup'], { map: Map<string, number>; next: number }>;
+  }>({
+    signature: filterSignature,
+    groups: {
+      goal: { map: new Map(), next: 1 },
+      gen_up: { map: new Map(), next: 1 },
+      sale_breed: { map: new Map(), next: 1 },
+      other: { map: new Map(), next: 1 },
+    },
+  });
+  if (frozenOrderRef.current.signature !== filterSignature) {
+    frozenOrderRef.current = {
+      signature: filterSignature,
+      groups: {
+        goal: { map: new Map(), next: 1 },
+        gen_up: { map: new Map(), next: 1 },
+        sale_breed: { map: new Map(), next: 1 },
+        other: { map: new Map(), next: 1 },
+      },
+    };
+  }
+
+  function getOrAssignSlotNumber(groupKey: StrategyPairing['priorityGroup'], key: string): number {
+    const bucket = frozenOrderRef.current.groups[groupKey];
+    const existing = bucket.map.get(key);
+    if (existing !== undefined) return existing;
+    const assigned = bucket.next;
+    bucket.map.set(key, assigned);
+    bucket.next += 1;
+    return assigned;
+  }
+
+  function handleUndoValidated(v: ValidatedPairEntry) {
+    if (!onUndoEvent) return;
+    onUndoEvent(v.eventId);
+    setValidatedPairs((prev) => {
+      const next = prev.filter((item) => item.key !== v.key);
+      setLastValidatedKey((cur) =>
+        cur === v.key ? (next.length > 0 ? next[next.length - 1].key : null) : cur
+      );
+      return next;
+    });
+  }
 
   const sortedCatalog = useMemo(
     () => [...catalog].sort((a, b) => a.gen - b.gen || a.name.localeCompare(b.name, 'fr')),
@@ -123,11 +179,11 @@ export function StrategyPage({
         speciesGoals,
         mounts,
         catalog,
-        includeFertile,
-        includeNoGenUp,
-        allowHigherGenForLower,
+        poolMode,
+        flexibleMode,
+        flexibleMode,
         unlockedDefIds,
-        includeDeadEnds,
+        false,
         mountSalePrices,
         includeFallbackParents,
         includeReserved
@@ -136,11 +192,9 @@ export function StrategyPage({
       speciesGoals,
       mounts,
       catalog,
-      includeFertile,
-      includeNoGenUp,
-      allowHigherGenForLower,
+      poolMode,
+      flexibleMode,
       unlockedDefIds,
-      includeDeadEnds,
       mountSalePrices,
       includeFallbackParents,
       includeReserved,
@@ -392,7 +446,7 @@ export function StrategyPage({
     return (
       <div
         className={`flex min-w-0 max-w-full items-center gap-1.5 ${
-          isExpanded ? 'flex-nowrap overflow-x-auto pb-1' : 'flex-wrap'
+          isExpanded ? 'flex-nowrap overflow-x-auto pt-1 pb-3.5' : 'flex-wrap'
         }`}
       >
         {isExpanded && hasMore && (
@@ -489,6 +543,16 @@ export function StrategyPage({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2.5 text-sm">
+            <span
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+              style={
+                isLatest
+                  ? { backgroundColor: '#059669', color: '#ffffff' }
+                  : { backgroundColor: 'var(--surface)', color: 'var(--text-muted)' }
+              }
+            >
+              {v.slotIndex}
+            </span>
             <CheckCircle2 className="h-5 w-5 shrink-0" style={{ color: accentColor }} />
 
             {/* Parents */}
@@ -537,12 +601,30 @@ export function StrategyPage({
             </div>
           </div>
 
-          <span
-            className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-            style={{ background: badgeBg, color: badgeFg }}
-          >
-            {isLatest ? 'Dernier accouplement validé' : 'Validé'}
-          </span>
+          <div className="flex items-center gap-2">
+            {isLatest && onUndoEvent && !readOnly && (
+              <button
+                type="button"
+                onClick={() => handleUndoValidated(v)}
+                className="inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition hover:opacity-85"
+                style={{
+                  borderColor: 'rgba(239, 68, 68, 0.4)',
+                  backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                  color: '#dc2626',
+                }}
+                title="Annuler immédiatement cet accouplement et restaurer les parents"
+              >
+                <Undo2 className="h-3.5 w-3.5" />
+                Annuler
+              </button>
+            )}
+            <span
+              className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+              style={{ background: badgeBg, color: badgeFg }}
+            >
+              {isLatest ? 'Dernier accouplement validé' : 'Validé'}
+            </span>
+          </div>
         </div>
 
         <div
@@ -634,31 +716,26 @@ export function StrategyPage({
     list: StrategyPairing[],
     groupKey: StrategyPairing['priorityGroup']
   ) {
-    const groupValidated = validatedPairs
-      .filter((v) => v.priorityGroup === groupKey)
-      .sort((a, b) => a.slotIndex - b.slotIndex);
+    const groupValidated = validatedPairs.filter((v) => v.priorityGroup === groupKey);
     if (list.length === 0 && groupValidated.length === 0) return null;
 
-    // Interleave validated cards right back at their original slotIndex
+    // Assign and freeze slot numbers per pair key so order and numbers never shift on validation
     const items: Array<
-      | { kind: 'validated'; entry: ValidatedPairEntry; key: string }
-      | { kind: 'active'; pairing: StrategyPairing; displayIdx: number; slotIndex: number; key: string }
-    > = list.map((p, idx) => ({
-      kind: 'active',
-      pairing: p,
-      displayIdx: idx,
-      slotIndex: idx,
-      key: `${p.male.id}:${p.female.id}`,
-    }));
-
-    for (const v of groupValidated) {
-      const targetPos = Math.min(v.slotIndex, items.length);
-      items.splice(targetPos, 0, {
-        kind: 'validated',
+      | { kind: 'validated'; entry: ValidatedPairEntry; order: number; key: string }
+      | { kind: 'active'; pairing: StrategyPairing; order: number; key: string }
+    > = [
+      ...list.map((p) => {
+        const key = `${p.male.id}:${p.female.id}`;
+        const order = getOrAssignSlotNumber(groupKey, key);
+        return { kind: 'active' as const, pairing: p, order, key };
+      }),
+      ...groupValidated.map((v) => ({
+        kind: 'validated' as const,
         entry: v,
+        order: v.slotIndex,
         key: `validated-${v.key}`,
-      });
-    }
+      })),
+    ].sort((a, b) => a.order - b.order);
 
     return (
       <section className="space-y-3">
@@ -673,7 +750,7 @@ export function StrategyPage({
           {items.map((item) =>
             item.kind === 'validated'
               ? renderValidatedCard(item.entry)
-              : renderPairingCard(item.pairing, item.displayIdx, false, item.slotIndex)
+              : renderPairingCard(item.pairing, item.order - 1, false, item.order)
           )}
         </div>
       </section>
@@ -733,9 +810,19 @@ export function StrategyPage({
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-bold">{mDef?.name}</span>
                   <SexBadge sex="M" compact />
+                  {!p.isVirtual && poolMode !== 'feconde' && <StatePill state={p.male.state} />}
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <MountTagBadge mount={p.male} size="xs" />
+                  {p.isVirtual ? (
+                    <span
+                      className="rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                      style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
+                    >
+                      Catalogue
+                    </span>
+                  ) : (
+                    <MountTagBadge mount={p.male} size="xs" />
+                  )}
                 </div>
                 <GpLabel
                   gp1={p.simulation.resolvedTree.gp1[0]}
@@ -754,9 +841,19 @@ export function StrategyPage({
                 <div className="flex items-center gap-1.5">
                   <span className="text-xs font-bold">{fDef?.name}</span>
                   <SexBadge sex="F" compact />
+                  {!p.isVirtual && poolMode !== 'feconde' && <StatePill state={p.female.state} />}
                 </div>
                 <div className="flex items-center gap-1.5">
-                  <MountTagBadge mount={p.female} size="xs" />
+                  {p.isVirtual ? (
+                    <span
+                      className="rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                      style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
+                    >
+                      Catalogue
+                    </span>
+                  ) : (
+                    <MountTagBadge mount={p.female} size="xs" />
+                  )}
                 </div>
                 <GpLabel
                   gp1={p.simulation.resolvedTree.gp2[0]}
@@ -790,14 +887,24 @@ export function StrategyPage({
                 {p.targetProbability.toFixed(1).replace('.', ',')} %
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => onOpenInSimulator(p.male.id, p.female.id)}
-              className="app-chip inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-medium"
-            >
-              Simulateur
-              <ArrowRight className="h-3 w-3" />
-            </button>
+            {!p.isVirtual && (
+              <button
+                type="button"
+                onClick={() => onOpenInSimulator(p.male.id, p.female.id)}
+                className="app-chip inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-medium"
+              >
+                Simulateur
+                <ArrowRight className="h-3 w-3" />
+              </button>
+            )}
+            {p.isVirtual && (
+              <span
+                className="rounded-full px-2.5 py-1 text-[10px] font-semibold"
+                style={{ backgroundColor: 'var(--sp-soft)', color: 'var(--sp-text)' }}
+              >
+                Théorique
+              </span>
+            )}
           </div>
         </div>
 
@@ -883,14 +990,34 @@ export function StrategyPage({
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => handleValidateRow(p, slotIndex)}
-              className="app-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs"
-            >
-              <HeartHandshake className="h-3.5 w-3.5" />
-              Valider
-            </button>
+            {p.isVirtual ? (
+              <span
+                className="rounded-lg px-3 py-1.5 text-xs font-medium"
+                style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
+              >
+                Bac à sable
+              </span>
+            ) : p.male.state === 'sterile' || p.female.state === 'sterile' ? (
+              <button
+                type="button"
+                disabled
+                title="Au moins une monture est stérile : il faut la cloner avant de pouvoir valider cet accouplement."
+                className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold opacity-55"
+                style={{ backgroundColor: 'var(--surface-2)', color: 'var(--text-muted)' }}
+              >
+                <HeartHandshake className="h-3.5 w-3.5" />
+                À cloner
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => handleValidateRow(p, slotIndex)}
+                className="app-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs"
+              >
+                <HeartHandshake className="h-3.5 w-3.5" />
+                Valider
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -900,35 +1027,86 @@ export function StrategyPage({
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">Stratégie optimale</h1>
+        <div className="space-y-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="text-2xl font-bold tracking-tight">Stratégie optimale</h1>
+            {typeof breederLevel === 'number' && (
+              <div
+                className="app-card inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs"
+                title="Niveau du métier Éleveur (synchronisé avec Enclos et Commun)"
+              >
+                <span className="font-semibold" style={{ color: 'var(--text-muted)' }}>
+                  Éleveur Niv.
+                </span>
+                {readOnly || !onSetBreederLevel ? (
+                  <span className="font-mono text-sm font-bold" style={{ color: 'var(--sp-text)' }}>
+                    {breederLevel}
+                  </span>
+                ) : (
+                  <input
+                    type="number"
+                    min={0}
+                    max={200}
+                    value={breederLevel}
+                    onChange={(e) => onSetBreederLevel(Number(e.target.value))}
+                    className="app-input w-14 rounded-md px-1.5 py-0.5 text-center font-mono text-sm font-bold"
+                    style={{ color: 'var(--sp-text)' }}
+                  />
+                )}
+              </div>
+            )}
+          </div>
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
             Calcul automatique sans doublons : <strong>1)</strong> objectifs actifs · <strong>2)</strong> montée de génération (% positif total) · validation directe sur place.
           </p>
         </div>
-        <div className="app-card flex flex-wrap items-center gap-1 rounded-xl px-2 py-1">
-          <Switch checked={includeFertile} onChange={setIncludeFertile} label="Inclure Fertiles" />
-          <Switch checked={includeNoGenUp} onChange={setIncludeNoGenUp} label="Sans montée gén." />
-          <Switch
-            checked={allowHigherGenForLower}
-            onChange={setAllowHigherGenForLower}
-            label="Gén. ≥ cible"
-          />
-          <Switch
-            checked={includeFallbackParents}
-            onChange={setIncludeFallbackParents}
-            label="Parents déjà obtenus"
-          />
-          <Switch
-            checked={includeReserved}
-            onChange={setIncludeReserved}
-            label="Montures réservées"
-          />
-          <Switch
-            checked={includeDeadEnds}
-            onChange={setIncludeDeadEnds}
-            label="Culs-de-sac"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="app-card inline-flex flex-wrap items-center gap-1 rounded-xl p-1"
+            role="group"
+            aria-label="Source des montures"
+          >
+            {(
+              [
+                { id: 'feconde', label: 'Fécondes' },
+                { id: 'feconde_fertile', label: 'Fécondes + Fertiles' },
+                { id: 'inventory', label: 'Inventaire' },
+                { id: 'sandbox', label: 'Bac à sable' },
+              ] as const
+            ).map((opt) => {
+              const active = poolMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setPoolMode(opt.id)}
+                  className={`cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                    active ? 'app-btn-primary' : 'hover:opacity-85'
+                  }`}
+                  style={!active ? { color: 'var(--text-muted)' } : undefined}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          <div className="app-card flex flex-wrap items-center gap-1 rounded-xl px-2 py-1">
+            <Switch
+              checked={flexibleMode}
+              onChange={setFlexibleMode}
+              label="Mode souple"
+            />
+            <Switch
+              checked={includeFallbackParents}
+              onChange={setIncludeFallbackParents}
+              label="Parents déjà obtenus"
+            />
+            <Switch
+              checked={includeReserved}
+              onChange={setIncludeReserved}
+              label="Montures réservées"
+            />
+          </div>
         </div>
       </div>
 
@@ -967,19 +1145,27 @@ export function StrategyPage({
               <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--sp-text)' }}>
                 Meilleur accouplement prêt à valider
               </div>
-              {renderPairingCard(focusedPairing, 0, true, 0)}
+              {(() => {
+                const fKey = `${focusedPairing.male.id}:${focusedPairing.female.id}`;
+                const fOrder = getOrAssignSlotNumber(focusedPairing.priorityGroup, fKey);
+                return renderPairingCard(focusedPairing, fOrder - 1, true, fOrder);
+              })()}
             </div>
           ) : (
             <div className="app-soft flex flex-wrap items-center justify-between gap-3 rounded-2xl border-dashed p-5 text-xs">
               <div style={{ color: 'var(--text-muted)' }}>
-                {includeFertile
-                  ? `Aucun couple compatible trouvé dans le stock actuel (fécondes et fertiles) pour produire ${focusedDef?.name ?? 'cette variété'}.`
-                  : `Aucun couple prêt avec des montures fécondes pour produire ${focusedDef?.name ?? 'cette variété'}.`}
+                {poolMode === 'sandbox'
+                  ? `Aucune combinaison théorique directe trouvée dans le catalogue pour produire ${focusedDef?.name ?? 'cette variété'}.`
+                  : poolMode === 'inventory'
+                    ? `Aucun couple compatible trouvé dans tout l'inventaire pour produire ${focusedDef?.name ?? 'cette variété'}.`
+                    : poolMode === 'feconde_fertile'
+                      ? `Aucun couple compatible trouvé dans le stock actuel (fécondes et fertiles) pour produire ${focusedDef?.name ?? 'cette variété'}.`
+                      : `Aucun couple prêt avec des montures fécondes pour produire ${focusedDef?.name ?? 'cette variété'}.`}
               </div>
-              {!includeFertile && (
+              {poolMode === 'feconde' && (
                 <button
                   type="button"
-                  onClick={() => setIncludeFertile(true)}
+                  onClick={() => setPoolMode('feconde_fertile')}
                   className="app-btn-primary cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold"
                 >
                   Inclure les fertiles
@@ -994,7 +1180,7 @@ export function StrategyPage({
         <div className="app-soft rounded-2xl border-dashed p-10 text-center">
           <Compass className="mx-auto mb-2 h-8 w-8 opacity-40" />
           <p className="text-sm" style={{ color: 'var(--text-muted)' }}>
-            Aucun accouplement pertinent trouvé avec le stock disponible. Vérifie les sexes/états ou active « Sans montée gén. » / « Montures réservées ».
+            Aucun accouplement pertinent trouvé avec le stock disponible. Vérifie les sexes/états ou active « Mode souple » / « Montures réservées ».
           </p>
         </div>
       ) : (

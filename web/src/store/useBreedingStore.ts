@@ -524,6 +524,42 @@ export function useBreedingStore(
     [commit, readOnly]
   );
 
+  const undoClone = useCallback(
+    (
+      cloneId: string,
+      mountA: MountInstance,
+      mountB: MountInstance,
+      aEnclosIds: number[] = [],
+      bEnclosIds: number[] = []
+    ) => {
+      if (readOnly) return;
+      const aSet = new Set(aEnclosIds);
+      const bSet = new Set(bEnclosIds);
+      commit((prev) => {
+        const remaining = prev.mounts.filter((m) => m.id !== cloneId);
+        const existingIds = new Set(remaining.map((m) => m.id));
+        const restored: MountInstance[] = [];
+        if (!existingIds.has(mountA.id)) restored.push(mountA);
+        if (!existingIds.has(mountB.id) && mountB.id !== mountA.id) restored.push(mountB);
+        return {
+          ...prev,
+          mounts: [...restored, ...remaining],
+          enclos: prev.enclos.map((e) => {
+            const nextIds = e.mountIds.filter((mid) => mid !== cloneId);
+            if (aSet.has(e.id) && !nextIds.includes(mountA.id) && nextIds.length < ENCLOS_CAPACITY) {
+              nextIds.push(mountA.id);
+            }
+            if (bSet.has(e.id) && !nextIds.includes(mountB.id) && nextIds.length < ENCLOS_CAPACITY) {
+              nextIds.push(mountB.id);
+            }
+            return { ...e, mountIds: nextIds };
+          }),
+        };
+      });
+    },
+    [commit, readOnly]
+  );
+
   const recordBreeding = useCallback(
     (
       species: Species,
@@ -1132,6 +1168,7 @@ export function useBreedingStore(
     updateMount,
     deleteMount,
     cloneMounts,
+    undoClone,
     recordBreeding,
     addExtraBabyToEvent,
     undoBreedingEvent,
